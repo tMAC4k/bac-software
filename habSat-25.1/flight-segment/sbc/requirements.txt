@@ -1,0 +1,5 @@
+firebase-admin
+python-dotenv
+toml
+smbus2
+picamera2

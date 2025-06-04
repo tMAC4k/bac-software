@@ -1,21 +1,14 @@
-from machine import UART, Pin
-import utime
-import time
-from math import radians, sin, cos, sqrt, atan2
-
-
 class NMEAParser:
     def parse(self, line):
         if not line.startswith('$'):
             return None
-
         fields = line.strip().split(',')
         try:
-            if fields[0] == '$GNGGA' and len(fields) >= 10:
+            if fields[0].endswith('GGA') and len(fields) >= 10:
                 return self._parse_gga(fields)
-            elif fields[0] == '$GNRMC' and len(fields) >= 10:
+            elif fields[0].endswith('RMC') and len(fields) >= 10:
                 return self._parse_rmc(fields)
-        except Exception:
+        except:
             return None
         return None
 
@@ -23,12 +16,9 @@ class NMEAParser:
         return {
             'type': 'GGA',
             'time': f[1],
-            'time_utc': None,  # filled in by RMC
             'lat': self._coord(f[2], f[3]),
             'lon': self._coord(f[4], f[5]),
             'fix': int(f[6]) if f[6].isdigit() else 0,
-            'sats': int(f[7]) if f[7].isdigit() else 0,
-            'hdop': float(f[8]) if f[8] else None,
             'alt': float(f[9]) if f[9] else None,
         }
 
@@ -37,15 +27,10 @@ class NMEAParser:
         ts = self._nmea_timestamp(f[1], f[9])
         return {
             'type': 'RMC',
-            'time': f[1],
-            'time_utc': ts,
-            'status': f[2],
+            'timestamp': ts,
             'lat': self._coord(f[3], f[4]),
             'lon': self._coord(f[5], f[6]),
-            'speed_knots': knots,
             'speed_mps': knots * 0.514444,
-            'heading': float(f[8]) if f[8] else 0.0,
-            'date': f[9]
         }
 
     def _coord(self, value, direction):
@@ -54,39 +39,17 @@ class NMEAParser:
         deg = int(value[:2]) if len(value) > 4 else 0
         min = float(value[2:])
         coord = deg + min / 60.0
-        if direction in ('S', 'W'):
-            coord *= -1
-        return coord
+        return -coord if direction in ('S', 'W') else coord
 
     def _nmea_timestamp(self, t_str, d_str):
-        if not t_str or not d_str or len(d_str) != 6:
-            return None
+        import utime
         try:
             hh = int(t_str[0:2])
             mm = int(t_str[2:4])
-            ss = int(float(t_str[4:]))  # handles .00
+            ss = int(float(t_str[4:]))
             dd = int(d_str[0:2])
             mo = int(d_str[2:4])
             yy = int(d_str[4:6]) + 2000
-            return time.mktime((yy, mo, dd, hh, mm, ss, 0, 0))
-        except Exception:
+            return utime.mktime((yy, mo, dd, hh, mm, ss, 0, 0))
+        except:
             return None
-
-
-# === Main loop ===
-
-uart = UART(0, tx=Pin(0), rx=Pin(1), baudrate=38400)
-parser = NMEAParser()
-
-while True:
-    if uart.any():
-        line = uart.readline()
-        if line:
-            try:
-                decoded = line.decode('ascii').strip()
-                parsed = parser.parse(decoded)
-                if parsed:
-                    print(parsed)
-            except UnicodeError:
-                pass
-    utime.sleep_ms(100)
