@@ -123,6 +123,7 @@ celerybeat.pid
 # Environments
 .env
 .venv
+*.env/
 env/
 venv/
 ENV/
@@ -163,3 +164,5 @@ cython_debug/
 
 # Secrets
 secrets.py
+secrets.env
+*key.json
