@@ -85,22 +85,24 @@ METERING_MODES = {
     "matrix": 3
 }
 
-# === Create Boot Folder Structure ===
-os.makedirs(BASE_DIR, exist_ok=True)
-boot_ids = [int(f.split("_")[1]) for f in os.listdir(BASE_DIR) if f.startswith("boot_") and f.split("_")[1].isdigit()]
-boot_id = max(boot_ids) + 1 if boot_ids else 1
-boot_folder = os.path.join(BASE_DIR, f"boot_{boot_id:03}")
-os.makedirs(boot_folder)
-log_dir = os.path.join(boot_folder, "logs")
-os.makedirs(log_dir)
-cam0_dir = os.path.join(boot_folder, "cam0")
-os.makedirs(cam0_dir)
-cam1_dir = os.path.join(boot_folder, "cam1")
-os.makedirs(cam1_dir)
+def setup_boot_structure():
+    os.makedirs(BASE_DIR, exist_ok=True)
+    boot_ids = [int(f.split("_")[1]) for f in os.listdir(BASE_DIR) if f.startswith("boot_") and f.split("_")[1].isdigit()]
+    boot_id = max(boot_ids) + 1 if boot_ids else 1
+    boot_folder = os.path.join(BASE_DIR, f"boot_{boot_id:03}")
+    os.makedirs(boot_folder)
+    log_dir = os.path.join(boot_folder, "logs")
+    os.makedirs(log_dir)
+    cam0_dir = os.path.join(boot_folder, "cam0")
+    os.makedirs(cam0_dir)
+    cam1_dir = os.path.join(boot_folder, "cam1")
+    os.makedirs(cam1_dir)
 
-# === Log File Setup ===
-log_prefix = f"log_{BOARD_NAME}_"
-log_file = os.path.join(log_dir, f"{log_prefix}{boot_id:04}.txt")
+    log_prefix = f"log_{BOARD_NAME}_"
+    log_file = os.path.join(log_dir, f"{log_prefix}{boot_id:04}.txt")
+
+    return boot_id, boot_folder, log_dir, cam0_dir, cam1_dir, log_file
+
 
 def log_line(timestamp, data, bus):
     if bno086.init_bno086(bus):
@@ -162,6 +164,19 @@ def get_wifi_rssi():
                     return int(parts[1].split()[0])
     except:
         return None
+
+def get_wifi_link_quality(interface='wlan0'):
+    try:
+        with open('/proc/net/wireless', 'r') as f:
+            lines = f.readlines()
+
+        for line in lines:
+            if interface in line:
+                parts = line.split()
+                quality_str = parts[2].strip('.')
+                return round(float(quality_str))
+    except:
+        return None
     
 def get_cpu_load():
     try:
@@ -221,7 +236,7 @@ def upload_image(local_path, remote_path):
 
     
 # === INA260 ===
-INA260_ADDRESSES = [0x40, 0x41]
+INA260_ADDRESSES = [0x40, 0x44]
 
 def read_ina260(bus, address):
     try:
@@ -243,25 +258,64 @@ def wifi_connected():
 
 ## === Flight Phase Detection ===
 def get_current_phase():
-    countdown_hour = flight_cfg.get("countdown_hour", 11)
-    countdown_minute = flight_cfg.get("countdown_minute", 50)
-    liftoff_hour = flight_cfg.get("liftoff_hour", 12)
-    liftoff_minute = flight_cfg.get("liftoff_minute", 0)
+    # Initialize persistent state once
+    if not hasattr(get_current_phase, "_flight_times"):
+        get_current_phase._flight_times = {
+            "countdown_hour": None,
+            "countdown_minute": None,
+            "liftoff_hour": None,
+            "liftoff_minute": None,
+            "_last_fetch": 0,
+            "_last_phase": None
+        }
+
+    state = get_current_phase._flight_times
+    now = datetime.utcnow()
+    current_ts = time.time()
+
+    # Fetch updates if needed
+    if current_ts - state["_last_fetch"] > 10:
+        try:
+            time_doc = db.collection("Flight").document("Time").get()
+            if time_doc.exists:
+                data = time_doc.to_dict()
+                changed = False
+                for key in ("countdown_hour", "countdown_minute", "liftoff_hour", "liftoff_minute"):
+                    old = state.get(key)
+                    new = data.get(key, old)
+                    if new != old:
+                        print(f"[firebase] {key} changed: {old} to {new}")
+                        state[key] = new
+                        changed = True
+                if changed:
+                    print("[firebase] Updated flight times from Firestore.")
+                else:
+                    print("[firebase] Checked for flight time update: No change.")
+            else:
+                print("[firebase] Checked for flight time update: Document not found.")
+        except Exception as e:
+            print(f"[firebase] Failed to fetch flight times: {e}")
+        state["_last_fetch"] = current_ts
+
+
+    # Resolve with fallbacks
+    ch = state["countdown_hour"] or flight_cfg.get("countdown_hour", 11)
+    cm = state["countdown_minute"] or flight_cfg.get("countdown_minute", 50)
+    lh = state["liftoff_hour"] or flight_cfg.get("liftoff_hour", 12)
+    lm = state["liftoff_minute"] or flight_cfg.get("liftoff_minute", 0)
+
+    countdown_time = timedelta(hours=ch, minutes=cm)
+    liftoff_time = timedelta(hours=lh, minutes=lm)
+    current_time = timedelta(hours=now.hour, minutes=now.minute, seconds=now.second)
 
     # Simulation override
     if sim_cfg.get("enabled", False):
         phase = sim_cfg.get("force_phase")
         if phase in ("ground", "countdown", "flight", "los"):
-            if getattr(get_current_phase, "_last", None) != phase:
+            if state["_last_phase"] != phase:
                 print(f"[sim mode] Forced phase: {phase}")
-                get_current_phase._last = phase
+                state["_last_phase"] = phase
             return phase
-
-    now = datetime.utcnow()
-    hour, minute, second = now.hour, now.minute, now.second
-    current_time = timedelta(hours=hour, minutes=minute, seconds=second)
-    countdown_time = timedelta(hours=countdown_hour, minutes=countdown_minute)
-    liftoff_time = timedelta(hours=liftoff_hour, minutes=liftoff_minute)
 
     # Determine phase
     if not wifi_connected():
@@ -277,11 +331,11 @@ def get_current_phase():
         phase = "ground"
         next_phase = "countdown"
 
-    if getattr(get_current_phase, "_last", None) != phase:
+    if state["_last_phase"] != phase:
         print(f"[live mode] Current phase: {phase}")
-        get_current_phase._last = phase
+        state["_last_phase"] = phase
 
-        # Print time until next phase if known
+        # Announce next phase
         if next_phase == "countdown":
             delta = countdown_time - current_time
             print(f"Next phase: countdown in {int(delta.total_seconds() // 60)} min")
@@ -292,13 +346,14 @@ def get_current_phase():
             else:
                 print(f"Next phase: flight in {int(delta.total_seconds() // 60)} min")
 
-    # Special: 10-second countdown before liftoff
+    # Countdown callout
     if countdown_time <= current_time < liftoff_time:
         delta = liftoff_time - current_time
         if 0 < delta.total_seconds() <= 10:
             print(f"COUNTDOWN: T-{int(delta.total_seconds())} sec")
 
     return phase
+
 
 
 # === Logging Thread ===
@@ -320,6 +375,7 @@ def logging_loop():
                     "uptime": get_uptime(),
                     "cpu_temp": get_cpu_temp(),
                     "wifi_rssi": get_wifi_rssi(),
+                    "wifi_link_quality": get_wifi_link_quality(),
                     "cpu_load": round(get_cpu_load(), 3),
                     "ram_usage": round(get_ram_usage(), 3),
                     "disk_usage": round(get_disk_usage(), 3),
@@ -419,6 +475,20 @@ def apply_video_settings(picam2, resolution, cfg):
         controls=controls
     )
 
+# === Apply Manual or Auto Focus ===
+def apply_focus(picam2, cfg):
+    autofocus = cfg.get("autofocus", True)
+    if autofocus:
+        success = picam2.autofocus_cycle()
+        if not success:
+            print("[focus] Autofocus failed")
+    else:
+        lens_pos = float(cfg.get("lens_position", 0.0))
+        picam2.set_controls({
+            "AfMode": 0,
+            "LensPosition": lens_pos
+        })
+
 # === Camera 0 Handler (Stills Only) ===
 def cam0_handler_loop():
     picam2 = Picamera2(0)
@@ -443,14 +513,8 @@ def cam0_handler_loop():
                 try:
                     picam2.start()
                     time.sleep(1)
-
-                    autofocus = cfg.get("af_mode", cfg.get("autofocus", True))
-                    lens_position = cfg.get("lens_position", 0.0)
-
-                    if not autofocus:
-                        controls["LensPosition"] = float(lens_position)
                     
-                    time.sleep(1)
+                    apply_focus(picam2, still_config)
 
                     req = picam2.switch_mode_capture_request_and_stop(still_config)
                     req.save("main", filename_jpg)
@@ -519,6 +583,7 @@ def cam1_handler_loop():
                     encoder.output = [output1, output2]
                     picam2.start_encoder(encoder)
                     picam2.start()
+                    apply_focus(picam2, video_config)
                     output2.fileoutput = filename
                     output2.start()
                     print(f"cam1 streaming started to udp://{ip}:{port} and saving to {filename}")
@@ -550,13 +615,9 @@ def cam1_handler_loop():
                 try:
                     picam2.start()
                     time.sleep(1)
-                    autofocus = cfg.get("af_mode", cfg.get("autofocus", True))
-                    lens_position = cfg.get("lens_position", 0.0)
-
-                    if not autofocus:
-                        controls["LensPosition"] = float(lens_position)
                     
-                    time.sleep(1)
+                    apply_focus(picam2, still_config)
+                    
                     req = picam2.switch_mode_capture_request_and_stop(still_config)
                     req.save("main", filename_jpg)
 
@@ -590,11 +651,37 @@ def cam1_handler_loop():
 
 # === Main ===
 if __name__ == "__main__":
+    print("Boot initializing...")
+
+    if wifi_connected():
+        try:
+            cmd_doc = db.collection("Flight").document("Commands").get()
+            if cmd_doc.exists:
+                commands = cmd_doc.to_dict()
+                key = f"{BOARD_NAME}_erase_flightdata"
+                if commands.get(key) is True:
+                    print(f"[command] {key} is true ? erasing flight data before startup...")
+                    os.system(f"rm -rf {os.path.join(BASE_DIR, '*')}")
+                    print("[command] Flight data erased. Unsetting Firebase flag...")
+                    db.collection("Flight").document("Commands").update({key: False})
+                    print("[command] Firebase command unset. Exiting for systemd restart.")
+                    sys.exit(0)
+        except Exception as e:
+            print(f"[command] Failed to check or execute erase command: {e}")
+
+    # Now safe to init everything
+    boot_id, boot_folder, log_dir, cam0_dir, cam1_dir, log_file = setup_boot_structure()
+
     print(f"Boot {boot_id:03} initialized. Logging to: {log_file}")
     if sim_cfg.get("enabled", False):
         print("Simulation mode enabled")
+
     threading.Thread(target=logging_loop, daemon=True).start()
     threading.Thread(target=cam0_handler_loop, daemon=True).start()
     threading.Thread(target=cam1_handler_loop, daemon=True).start()
+
     while True:
         time.sleep(10)
+
+
+

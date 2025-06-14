@@ -123,6 +123,7 @@ def run_monitor():
                 "lat": rsp.get("lat"),
                 "lon": rsp.get("lon"),
                 "alt": rsp.get("alt"),
+                "motion": body.get("motion"),
                 "hdop": rsp.get("hdop"),
                 "satellites": rsp.get("satellites"),
                 "velocity": rsp.get("velocity"),

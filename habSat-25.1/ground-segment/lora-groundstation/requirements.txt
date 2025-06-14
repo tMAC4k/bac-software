@@ -1,0 +1,5 @@
+cbor2
+python-dotenv
+toml
+firebase-admin
+pySX127x @ git+https://github.com/mayeranalytics/pySX127x.git

@@ -234,14 +234,23 @@ class LoRa:
         self.write('RegIrqFlags', 0xFF)  # Clear old flags
         self.write('RegFifoAddrPtr', self.Fifo_Bottom)
         self.write_fifo(data)
+
+        print("Payload length:", len(data))
         self.write('RegPayloadLength', len(data))
         self.write('RegOpMode', self.Mode['TX'])
-        
+
+        start = time.ticks_ms()
+        timeout_ms = 3000  # 3 seconds
+
         while not self.DIO0.value():
-            pass
+            if time.ticks_diff(time.ticks_ms(), start) > timeout_ms:
+                print("LoRa TX timeout.")
+                self.write('RegOpMode', self.Mode['STANDBY'])  # Try to recover
+                return False
 
         self.write('RegOpMode', self.Mode['STANDBY'])
-        print("Transmission successful.")
-        #self.estimate_airtime(len(data))
+        print("Packet sent.")
+        self.estimate_airtime(len(data))
         return True
+
 

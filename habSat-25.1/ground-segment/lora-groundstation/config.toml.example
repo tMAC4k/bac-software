@@ -1,0 +1,3 @@
+[general]
+base_dir = "${BASE_DIR}"        # stored in secrets.env
+board_name = "LoRaRX"

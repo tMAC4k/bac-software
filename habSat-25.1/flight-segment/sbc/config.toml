@@ -11,7 +11,7 @@ liftoff_minute = 0
 
 [simulation]
 enabled = false
-force_phase = "flight"          # "ground", "countdown", "flight" or "los"
+force_phase = "los"          # "ground", "countdown", "flight" or "los"
 
 [logging]
 low_rate = 60                   # seconds interval
@@ -22,8 +22,8 @@ high_rate = 10                  # seconds interval
 target_ip = "${TARGET_IP}"      # stored in secrets.env
 port = 5000
 resolution = [1920, 1080]       # Full res for cam v3: [4608, 2592]
-quality = "MEDIUM"              # Options: LOW, MEDIUM, HIGH, VERY_HIGH
-frame_skip_count = 1            # Base frame rate: 60
+quality = "HIGH"              # Options: LOW, MEDIUM, HIGH, VERY_HIGH
+frame_skip_count = 2            # Base frame rate: 60
 repeat = true                   # Repeats h264 header, more resilient
 
 [recording]                     # Not implemented yet
@@ -37,7 +37,7 @@ raw = true                      # Captures DNG in addition to the JPEG
 
 # Exposure and ISO
 ae_enable = false
-exposure_compensation = 0.0     # Stops, -8.0 to 8.0
+exposure_compensation = -1.0     # Stops, -8.0 to 8.0
 shutter = 0           	        # In microseconds; 0 for auto
 iso = 0               	        # 0 for auto, base: 100
 
