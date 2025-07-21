@@ -68,7 +68,7 @@ class FRAMLogger:
         for k, v in data.items():
             if v is not None:
                 line += f", {k}={v}"
-        self._write_line(line)
+        self.write_line(line)
 
     def read_all(self):
         # Read from FRAM_START_ADDR to current pointer

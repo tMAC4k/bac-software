@@ -26,16 +26,16 @@ card = notecard.OpenSerial(port, debug=True)
 
 # Try to initialize FRAM for redundant logging (assuming SPI1 with MUX on CS)
 framlogger = None
-try:
-    framlogger = FRAMLogger(
-        spi_id=1,
-        cs_pin=9,
-        mux_en_pin=13,
-        mux_cs2_pin=15
-    )
-    print("FRAM initialized successfully.") #TODO this gives false positives
-except Exception as e:
-    print("Unable to initialize FRAM:", e)
+#try:
+#    framlogger = FRAMLogger(
+#        spi_id=1,
+#        cs_pin=9,
+#        mux_en_pin=13,
+#        mux_cs2_pin=15
+#    )
+#    print("FRAM initialized successfully.") #TODO this gives false positives
+#except Exception as e:
+#    print("Unable to initialize FRAM:", e)
 
 # Try to initialize I2C for RTC (assuming I2C0 with SCL=5, SDA=4)
 rtc = None

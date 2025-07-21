@@ -1,0 +1,97 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Telemetry Display</title>
+    <style>
+        html, body {
+          margin: 0;
+          background: transparent;
+          font-family: sans-serif;
+          color: white;
+          font-size: 2.5vw; /* Scales with screen width */
+          height: 100vh;
+          width: 100vw;
+          overflow: hidden;
+        }
+      
+        .telemetry {
+          background: rgba(0, 0, 0, 0.85);
+          padding: 0.5em 1em;
+          border-radius: 0.3em;
+          text-align: right;
+          min-width: 5em;
+          max-width: 30em;
+          position: absolute;
+          bottom: 2vh;
+          right: 2vw;
+        }
+      
+        .source {
+          font-size: 0.6em;
+          text-transform: uppercase;
+          letter-spacing: 0.05em;
+          margin-bottom: 0.2em;
+        }
+      </style>
+      
+      
+<body>
+    <div class="telemetry" id="telemetry">
+        <div class="source" id="source">...</div>
+        <div id="main">Waiting for data...</div>
+    </div>
+    <script>
+        const mainDisplay = document.getElementById("main");
+        const sourceDisplay = document.getElementById("source");
+        let queue = [];
+        let showing = false;
+        let lastUpdate = Date.now();
+
+        async function fetchTelemetry() {
+            try {
+                const res = await fetch("/api/telemetry");
+                const data = await res.json();
+                if (data.length > 0) {
+                    queue.push(...data);
+                    lastUpdate = Date.now();
+                }
+            } catch (err) {
+                console.error("Fetch error:", err);
+            }
+        }
+
+        function formatSource(device) {
+            if (!device) return "";
+            return device.replace(/-/g, " ").toUpperCase() + " ";
+        }
+
+        function showNext() {
+            const now = Date.now();
+            if (now - lastUpdate > 30000) {
+                mainDisplay.innerText = "LOS";
+                sourceDisplay.innerText = "Loss of signal";
+                setTimeout(showNext, 3000);
+                return;
+            }
+
+            if (queue.length && !showing) {
+                showing = true;
+                const item = queue.shift();
+                mainDisplay.innerText = `${item.label}: ${item.value} ${item.unit}`.trim();
+                sourceDisplay.innerText = formatSource(item.source);
+                setTimeout(() => {
+                    showing = false;
+                    showNext();
+                }, 5000);
+            } else {
+                setTimeout(showNext, 500);
+            }
+        }
+
+        setInterval(fetchTelemetry, 5000);
+        showNext();
+    </script>
+</body>
+</html>

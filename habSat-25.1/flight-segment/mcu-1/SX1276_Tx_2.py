@@ -1,3 +1,6 @@
+# Adapted form LightLoRa by Mark Zachmann (2018, MIT license) 
+# https://github.com/MZachmann/LightLora_MicroPython
+
 import time, struct
 from machine import Pin, SPI   
 
