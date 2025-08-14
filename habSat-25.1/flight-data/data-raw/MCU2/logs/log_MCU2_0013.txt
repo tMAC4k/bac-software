@@ -1,0 +1,20 @@
+769805248, boot_time_source=ds3231
+769805250, location_source=unknown, temp=-8.4375
+769805281, location_source=unknown, temp=-8.4375
+769805312, location_source=unknown, temp=-8.4375
+769805343, location_source=unknown, temp=-8.4375
+769805374, location_source=unknown, temp=-8.4375
+769805405, location_source=unknown, temp=-8.4375
+769805436, location_source=unknown, temp=-8.4375
+769805467, location_source=unknown, temp=-8.4375
+769805499, location_source=unknown, temp=-8.4375
+769805530, location_source=unknown, temp=-8.4375
+769805561, location_source=unknown, temp=2.25
+769805592, location_source=unknown, temp=2.25
+769805623, location_source=unknown, temp=2.25
+769805654, location_source=unknown, temp=2.25
+769805685, location_source=unknown, temp=2.25
+769805716, location_source=unknown, temp=2.25
+769805747, location_source=unknown, temp=2.25
+769805779, location_source=unknown, temp=2.25
+769805810, location_source=unknown, temp=2.25
