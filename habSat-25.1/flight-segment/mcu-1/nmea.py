@@ -34,12 +34,29 @@ class NMEAParser:
         }
 
     def _coord(self, value, direction):
+        """Parse NMEA ddmm.mmmm (lat) or dddmm.mmmm (lon) without assuming degree width."""
         if not value:
             return None
-        deg = int(value[:2]) if len(value) > 4 else 0
-        min = float(value[2:])
-        coord = deg + min / 60.0
-        return -coord if direction in ('S', 'W') else coord
+
+        # Split integer/fractional parts
+        if '.' in value:
+            whole, frac = value.split('.', 1)
+            minutes_str = whole[-2:] + '.' + frac   # last 2 digits are minutes, rest is degrees
+        else:
+            whole = value
+            minutes_str = whole[-2:]                # no decimal (rare), minutes as integer
+
+        deg_str = whole[:-2]
+        if not deg_str or not minutes_str:
+            return None
+
+        deg = int(deg_str)
+        minutes = float(minutes_str)
+        coord = deg + minutes / 60.0
+
+        if direction in ('S', 'W'):
+            coord = -coord
+        return coord
 
     def _nmea_timestamp(self, t_str, d_str):
         import utime
