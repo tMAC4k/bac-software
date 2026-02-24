@@ -1,0 +1,637 @@
+# Communication Protocol Trade Study
+
+**Document ID:** BAC-FSW-TRADE-001
+**Version:** 0.1.0 (Draft)
+**Date:** 2026-02-24
+**Status:** Draft — Community Review
+**License:** CC BY-SA 4.0
+
+---
+
+## Table of Contents
+
+1. [Introduction](#1-introduction)
+2. [Requirements](#2-requirements)
+3. [Candidate Protocols](#3-candidate-protocols)
+4. [Evaluation](#4-evaluation)
+5. [Recommendation](#5-recommendation)
+6. [Implementation Roadmap](#6-implementation-roadmap)
+- [Appendix A — SpaceCAN CAN ID Allocation](#appendix-a--spacecan-can-id-allocation)
+- [Appendix B — CSP Port Allocation (Hybrid Proposal)](#appendix-b--csp-port-allocation-hybrid-proposal)
+- [Appendix C — SpaceCAN Service Protocol Summary](#appendix-c--spacecan-service-protocol-summary)
+- [Appendix D — References](#appendix-d--references)
+- [Appendix E — Revision History](#appendix-e--revision-history)
+
+---
+
+## 1. Introduction
+
+### 1.1 Purpose
+
+This document evaluates candidate communication protocols for the Build a CubeSat (BAC) inter-node CAN bus. The evaluation compares SpaceCAN and CSP (CubeSat Space Protocol) against mission requirements derived from the flight software architecture (BAC-FSW-ARCH-001).
+
+A hybrid approach combining CSP transport with SpaceCAN-derived application services is also evaluated.
+
+### 1.2 Context
+
+The BAC CubeSat requires a CAN-based protocol to interconnect four onboard nodes (OBC, MCU-1, MCU-2, EPS) via the bacBus. The protocol must support command and telemetry exchange, heartbeat monitoring, time synchronization, housekeeping collection, and fault management.
+
+The project lead has identified SpaceCAN and CSP as primary candidates, with an initial preference for SpaceCAN due to its built-in spacecraft features:
+
+> "SpaceCAN seems like a sensible choice to me, because it comes with features we need anyways, like Redundancy management with heartbeats, Time Distribution, Housekeeping Management."
+
+> "I'd probably start with a rough role node definition, then take a look at SpaceCAN and CSP to get a sense of commonalities and differences."
+
+This document fulfills that request.
+
+### 1.3 Reference CubeSat Architectures
+
+The following open-source CubeSat projects informed this analysis:
+
+| Project | RTOS | Bus | Protocol | Notes |
+|---------|------|-----|----------|-------|
+| UPSat | FreeRTOS | CAN | SpaceCAN / ECSS | Closest to SpaceCAN approach |
+| AlbertaSat | FreeRTOS | CAN | CSP | CSP with FreeRTOS |
+| OreSat | ChibiOS / Debian | Dual CAN | CANopen (OLAF) | Strong ECSS alignment |
+| AcubeSAT | FreeRTOS | Dual CAN-FD | ISO-TP, ECSS-style | ECSS PUS services |
+| PyCubed | CircuitPython | I2C | State machine | Minimal, rapid prototyping |
+| SatNOGS-COMMS | Zephyr RTOS | CAN-FD | Custom | ESA-backed, Zephyr + CAN-FD |
+
+---
+
+## 2. Requirements
+
+Derived from BAC-FSW-ARCH-001, Section 5.2.
+
+| ID | Requirement | Priority |
+|----|-------------|----------|
+| COM-01 | Support at least 4 CAN nodes | Mandatory |
+| COM-02 | Heartbeat-based node health monitoring | Mandatory |
+| COM-03 | Time distribution from OBC to all nodes | Mandatory |
+| COM-04 | Periodic housekeeping data collection | Mandatory |
+| COM-05 | Telecommand dispatch from OBC to nodes | Mandatory |
+| COM-06 | Message fragmentation for payloads exceeding 8 bytes | Mandatory |
+| COM-07 | Dual-bus redundancy with automatic failover | Desired |
+| COM-08 | Existing Zephyr RTOS support or documented porting path | Desired |
+| COM-09 | EPS broadcast of power alerts to all nodes | Desired |
+| COM-10 | Minimal implementation complexity | Desired |
+
+---
+
+## 3. Candidate Protocols
+
+### 3.1 SpaceCAN
+
+**Source:** LibreCube Initiative
+**Specification:** https://librecube.gitlab.io/standards/spacecan/
+**License:** MIT
+**Heritage:** Derived from ECSS-E-ST-50-15C (CAN Bus Extension Protocol for Space)
+
+#### 3.1.1 Architecture
+
+SpaceCAN implements a controller/responder (master/slave) topology on CAN 2.0A with standard 11-bit identifiers.
+
+- **1 Controller node** (Node ID 0): the OBC. Initiates all communication.
+- **Up to 127 Responder nodes** (Node IDs 1-127): subsystems. React to controller requests.
+- **Responders cannot communicate with each other.** All inter-node data routes through the controller.
+- **Lower node IDs receive higher CAN arbitration priority.**
+
+#### 3.1.2 CAN ID Format
+
+The 11-bit CAN ID is divided into a 4-bit function code and a 7-bit node ID:
+
+```
+  Bit:  10   9   8   7       6   5   4   3   2   1   0
+      +---+---+---+---+   +---+---+---+---+---+---+---+
+      | Function Code |   |          Node ID          |
+      |   (4 bits)    |   |         (7 bits)          |
+      +---+---+---+---+   +---+---+---+---+---+---+---+
+```
+
+| Communication Object | CAN ID (hex) | Direction | Data |
+|----------------------|-------------|-----------|------|
+| SYNC | 0x080 | Controller -> All | None |
+| SCET Time | 0x180 | Controller -> All | 4-8 bytes (CCSDS CUC) |
+| UTC Time | 0x200 | Controller -> All | 6-8 bytes (CCSDS CDS) |
+| Request (REQ) | 0x280 + Node_ID | Controller -> Responder | Up to 8 bytes |
+| Reply (REP) | 0x300 + Node_ID | Responder -> Controller | Up to 8 bytes |
+| Heartbeat | 0x700 | Controller -> All | None |
+
+**Priority ordering** (highest to lowest by CAN arbitration):
+SYNC (0x080) > SCET (0x180) > UTC (0x200) > REQ (0x280+) > REP (0x300+) > Heartbeat (0x700)
+
+#### 3.1.3 Built-in Features
+
+**Heartbeat and Redundancy Management:**
+- Controller transmits heartbeat (CAN ID 0x700, no data) every ~500 ms
+- Responders count missed heartbeats
+- After `max_miss_heartbeat` consecutive misses, responders switch to alternate bus
+- Supports dual-bus (Bus A / Bus B) cold redundancy with automatic failover
+
+**Synchronization:**
+- SYNC frame (CAN ID 0x080, no data) triggers synchronized behavior on all responders
+- Used for coordinated sensor measurements or telemetry buffer flushes
+
+**Time Distribution:**
+- SCET (Spacecraft Elapsed Time): CCSDS CUC format, binary seconds since epoch
+- UTC: CCSDS CDS format, day count + milliseconds of day
+
+**Packet Protocol (Fragmentation):**
+- For messages exceeding 8 bytes
+- Frame format: [total_frames-1, frame_counter, data(6 bytes)]
+- Maximum packet size: 256 frames x 6 bytes = 1536 bytes
+- Constraint: packet protocol and single-frame REQ/REP cannot be used simultaneously
+
+#### 3.1.4 SpaceCAN Service Protocol (SSP)
+
+SSP provides ECSS PUS-derived application services:
+
+| Service | ID | Purpose |
+|---------|----|---------|
+| Request Verification | 01 | Report acceptance and execution status of commands |
+| Housekeeping Management | 03 | Enable/disable/request periodic telemetry reports |
+| Function Management | 08 | Execute application-specific functions with arguments |
+| Test (Ping) | 17 | Connection verification between controller and responder |
+| Parameter Management | 20 | Read current parameter values from responders |
+
+Each service uses a (service_id, subtype) encoding in the CAN payload. See Appendix C for detailed subtype definitions.
+
+#### 3.1.5 Existing Implementations
+
+| Implementation | Language | Platform | Status |
+|----------------|----------|----------|--------|
+| python-spacecan | Python 3 | Linux / host | Active (50 commits, MIT) |
+| micropython-spacecan | MicroPython | Microcontrollers | Active |
+| freertos-spacecan | C | FreeRTOS | Archived (16 commits, last activity 2020) |
+| mbed-spacecan | C++ | Mbed | Archived (3 commits) |
+
+**Zephyr RTOS support: None.**
+
+---
+
+### 3.2 CSP — CubeSat Space Protocol
+
+**Source:** Aalborg University / GomSpace
+**Repository:** https://github.com/libcsp/libcsp
+**License:** MIT (v2.x)
+**Heritage:** AAUSAT3 (2013), multiple GomSpace missions
+
+#### 3.2.1 Architecture
+
+CSP is a network-layer protocol modeled after TCP/IP, designed for resource-constrained embedded systems. It provides peer-to-peer communication with routing.
+
+- **Any node can communicate with any other node** (multi-master, peer-to-peer)
+- **Addresses from 1 to 16,383** (CSP v2)
+- **Static routing tables** configured at boot (no auto-discovery)
+- **Multi-interface routing**: a single node can bridge CAN, I2C, UART, Ethernet
+
+#### 3.2.2 CSP Header
+
+CSP encodes routing information in a 32-bit header:
+
+```
+  +------+--------+----------+----------+--------+--------+
+  | Pri  | Flags  |   Src    |   Dst    | DPort  | SPort  |
+  | 2b   |  8b    |   14b    |   14b    |  6b    |  6b    |
+  +------+--------+----------+----------+--------+--------+
+  |<------------------ 32-bit header ------------------>|
+```
+
+On CAN, this header is partially encoded in the 29-bit extended CAN ID (CFP v2):
+
+```
+  +----------+-------+--------+----------+------+-------+-----+
+  | Priority |  Dst  | Sender |  Counter | Frag | BEGIN | END |
+  |    2b    |  5b   |   5b   |   12b    |  3b  |  1b   | 1b  |
+  +----------+-------+--------+----------+------+-------+-----+
+  |<---------------- 29-bit extended CAN ID ----------------->|
+```
+
+#### 3.2.3 Built-in Features
+
+**Transport Layer:**
+- Connectionless (UDP-like): simple, low-overhead, suitable for telemetry
+- Connection-oriented (RDP): three-way handshake, windowed flow control, retransmission
+
+**Built-in Service Ports:**
+
+| Port | Service | Description |
+|------|---------|-------------|
+| 0 | CMP | Connection management protocol |
+| 1 | Ping | Echo request / response |
+| 2 | PS | Process listing (FreeRTOS) |
+| 3 | Memfree | Free memory query |
+| 4 | Reboot | Remote reboot |
+| 5 | Buf Free | Free buffer count |
+| 6 | Uptime | System uptime query |
+
+**Security:**
+- HMAC authentication (per-packet)
+- CRC32 integrity check (per-packet)
+- Configurable per connection via socket options
+
+**CAN Fragmentation (CFP v2):**
+- First frame carries CSP header extension (4 bytes) + 4 bytes data
+- Subsequent frames carry 8 bytes of data each
+- Begin/end flags in CAN ID field mark packet boundaries
+
+**Zero-Copy Buffer Architecture:**
+- Pre-allocated fixed-size buffer pool
+- No memory copying between protocol layers
+- ISR-safe buffer acquisition
+
+#### 3.2.4 Key Differences from SpaceCAN
+
+| Aspect | SpaceCAN | CSP |
+|--------|----------|-----|
+| CAN ID type | Standard 11-bit | Extended 29-bit |
+| Topology | Controller/Responder | Peer-to-peer |
+| Node-to-node | Only through controller | Direct |
+| Heartbeat | Built-in | Not built-in |
+| Time sync | Built-in | Not built-in |
+| Housekeeping | Built-in (Service 03) | Not built-in |
+| SYNC | Built-in | Not built-in |
+| Security | None | HMAC + CRC32 |
+| Multi-hop routing | No | Yes |
+| Multi-interface | CAN only | CAN, I2C, UART, Ethernet, ZMQ |
+
+#### 3.2.5 Existing Implementations
+
+| Implementation | Language | Platform | Status |
+|----------------|----------|----------|--------|
+| libcsp | C | FreeRTOS, Zephyr, Linux/POSIX | Active (633 stars, v2.1, 64 contributors) |
+| libcsp-zephyr | C | Zephyr (test harness) | Active |
+| pycsp bindings | Python 3 | Linux | Available (CMake option) |
+
+**Zephyr RTOS support: Official module** with Kconfig integration, CAN driver support, and west manifest compatibility.
+
+Relevant Kconfig options for Zephyr:
+- `CONFIG_CSP_HAVE_CAN` — enable CAN driver
+- `CONFIG_CSP_CAN_RX_MSGQ_DEPTH` — CAN receive queue depth (default 64)
+- `CONFIG_CSP_CAN_RX_THREAD_PRIORITY` — CAN RX thread priority (default -1)
+- `CONFIG_CSP_CAN_RX_THREAD_STACK_SIZE` — CAN RX stack size (default 512)
+- `CONFIG_CSP_BUFFER_SIZE` — packet buffer size (default 256)
+- `CONFIG_CSP_BUFFER_COUNT` — number of buffers (default 15)
+
+---
+
+### 3.3 Hybrid Approach: CSP Transport + SpaceCAN-Derived Services
+
+A third option uses CSP as the transport layer and implements SpaceCAN-style services at the application layer.
+
+**Concept:**
+- Use libcsp for all CAN communication (peer-to-peer transport, Zephyr-ready)
+- Implement SpaceCAN's ECSS-derived service semantics on dedicated CSP ports
+- Benefit from CSP's maturity, Zephyr integration, and peer-to-peer flexibility
+- Adopt SpaceCAN's structured service model for heartbeat, time, housekeeping, and parameters
+
+**Proposed CSP Port Allocation:**
+
+| CSP Port | Service | SpaceCAN Equivalent |
+|----------|---------|---------------------|
+| 0-6 | CSP built-in (ping, reboot, memfree, uptime) | — |
+| 8 | Heartbeat broadcast | CAN ID 0x700 |
+| 9 | SYNC trigger | CAN ID 0x080 |
+| 10 | Time distribution (SCET/UTC) | CAN ID 0x180 / 0x200 |
+| 11 | Housekeeping management | SSP Service 03 |
+| 12 | Telecommand dispatch | REQ frames |
+| 13 | Parameter management | SSP Service 20 |
+| 14 | Function management | SSP Service 08 |
+| 15 | Request verification | SSP Service 01 |
+| 16 | Power alert (EPS broadcast) | — (new, not in SpaceCAN) |
+| 17-47 | Application-specific | TBD |
+
+**Important:** SpaceCAN (11-bit CAN IDs) and CSP (29-bit CAN IDs) use incompatible CAN frame formats. They cannot coexist on the same physical bus. The hybrid approach implements SpaceCAN's service *semantics*, not its wire format.
+
+---
+
+## 4. Evaluation
+
+### 4.1 Evaluation Criteria
+
+| Criterion | Weight | Description |
+|-----------|--------|-------------|
+| Requirement coverage | High | Satisfies all mandatory requirements (COM-01 through COM-06) |
+| Zephyr RTOS integration | High | Ready-to-use module vs. full implementation required |
+| Implementation effort | High | Engineering time to reach a working system |
+| Architectural fit | Medium | Match with BAC 4-node topology and data flows |
+| Bus efficiency | Medium | CAN bandwidth utilization and protocol overhead |
+| Maturity and support | Medium | Active maintenance, community, documentation |
+| Extensibility | Low | Ability to add features as mission evolves |
+| Flight heritage | Low | Use on actual CubeSat missions |
+
+### 4.2 Comparison Matrix
+
+| Criterion | SpaceCAN | CSP | Hybrid |
+|-----------|----------|-----|--------|
+| **COM-01: >=4 nodes** | PASS (128 nodes) | PASS (16,384 nodes) | PASS |
+| **COM-02: Heartbeat** | PASS (built-in) | PARTIAL (app-level) | PASS (app-level, SpaceCAN semantics) |
+| **COM-03: Time distribution** | PASS (built-in SCET+UTC) | PARTIAL (app-level) | PASS (app-level, CCSDS format) |
+| **COM-04: Housekeeping** | PASS (built-in Service 03) | PARTIAL (app-level) | PASS (app-level, SSP semantics) |
+| **COM-05: Telecommand** | PASS (REQ/REP + Service 01) | PASS (connection-oriented) | PASS |
+| **COM-06: Fragmentation** | PASS (1536 B max) | PASS (configurable) | PASS |
+| **COM-07: Dual-bus redundancy** | PASS (core feature) | PARTIAL (dual interfaces) | PASS (dual interfaces + SpaceCAN logic) |
+| **COM-08: Zephyr support** | FAIL (none exists) | PASS (official module) | PASS (official module) |
+| **COM-09: EPS broadcast** | FAIL (responders cannot broadcast) | PASS (any-to-any) | PASS (any-to-any) |
+| **COM-10: Complexity** | PARTIAL (Zephyr port required) | PASS (ready to integrate) | PARTIAL (CSP ready + service layer) |
+| **Zephyr effort** | 3-6 months (new implementation) | Days (module integration) | Weeks (CSP + service layer) |
+| **CAN ID type** | 11-bit standard | 29-bit extended | 29-bit extended |
+| **Bus topology** | Controller/Responder | Peer-to-peer | Peer-to-peer |
+| **Active maintenance** | Archived (FreeRTOS, 2020) | Active (v2.1, Oct 2025) | CSP active + new service layer |
+| **Flight heritage** | UPSat (ECSS variant) | AAUSAT3, GomSpace | None (novel combination) |
+| **ECSS lineage** | Direct | None | Service layer inherits ECSS |
+| **Security** | None | HMAC + CRC32 | HMAC + CRC32 |
+
+### 4.3 Analysis
+
+#### SpaceCAN
+
+**Strengths:**
+- Clean, well-defined service model directly derived from ECSS standards
+- Built-in heartbeat with dual-bus redundancy management is mature
+- Simple 11-bit CAN ID scheme minimizes bus overhead and simplifies hardware filtering
+- Complete specification for all needed spacecraft services
+
+**Weaknesses:**
+- No Zephyr RTOS implementation exists; the FreeRTOS prototype is archived since 2020
+- Controller/responder topology prevents direct EPS-to-MCU communication
+- Single point of failure: if OBC (controller) fails, no responder can communicate with any other
+- Packet protocol and single-frame REQ/REP cannot be used simultaneously per node
+- Porting to Zephyr estimated at 3-6 months of development effort
+
+#### CSP
+
+**Strengths:**
+- Official Zephyr module with CAN driver integration (functional today)
+- Peer-to-peer architecture allows EPS to broadcast power alerts directly to all nodes
+- Active maintenance with 64 contributors, recent v2.1 release (October 2025)
+- Multi-interface routing enables future expansion beyond CAN
+- Built-in HMAC and CRC32 security
+- Flight heritage on multiple CubeSat missions
+
+**Weaknesses:**
+- No built-in heartbeat, time synchronization, or housekeeping services
+- 29-bit extended CAN IDs use more bus bandwidth than 11-bit IDs
+- More complex protocol stack (network + transport layers)
+- Application-layer services are not standardized (project-specific)
+
+#### Hybrid Approach
+
+**Strengths:**
+- Combines CSP transport maturity with SpaceCAN service clarity
+- Zephyr-ready via CSP official module
+- Peer-to-peer communication for critical paths (EPS power alerts)
+- ECSS-derived service semantics provide structured application layer
+- Incremental: start with CSP basics, add services progressively
+
+**Weaknesses:**
+- Novel combination without direct flight heritage
+- Service layer requires custom implementation (not pre-built)
+- Two bodies of documentation to reference (CSP + SpaceCAN)
+
+#### Critical Factor: Controller/Responder vs. Peer-to-Peer
+
+For a 4-node CubeSat, the controller/responder limitation of SpaceCAN has significant implications:
+
+| Scenario | SpaceCAN | CSP / Hybrid |
+|----------|----------|--------------|
+| EPS detects low battery, must alert all nodes | EPS cannot broadcast; must wait for OBC to poll | EPS broadcasts directly to all nodes |
+| OBC (CM5) crashes or hangs | All inter-node communication ceases | MCU and EPS nodes can still communicate |
+| MCU-1 needs to relay GNSS time to MCU-2 | Must route through OBC | Direct MCU-1 to MCU-2 transfer |
+
+In a CubeSat where the EPS is the most critical subsystem (power authority, system watchdog), the inability to broadcast power alerts directly is a meaningful architectural limitation.
+
+#### Critical Factor: Zephyr RTOS Integration
+
+The MCU nodes (STM32F405) and EPS controller will run Zephyr RTOS. The availability of a working Zephyr module directly impacts development timeline:
+
+| Protocol | Zephyr Integration Status | Effort to First CAN Message |
+|----------|--------------------------|----------------------------|
+| SpaceCAN | None | Weeks to months (write Zephyr module from scratch) |
+| CSP | Official module, Kconfig, CAN driver | Hours to days (add to west.yml, configure) |
+| Hybrid | CSP module + custom service layer | Days to weeks |
+
+---
+
+## 5. Recommendation
+
+### 5.1 Primary Recommendation: Hybrid Approach
+
+The hybrid approach (CSP transport + SpaceCAN-derived services) is recommended as the primary development path.
+
+**Rationale:**
+
+1. **Zephyr readiness.** libcsp provides an official Zephyr module that integrates via west and Kconfig. SpaceCAN has no Zephyr implementation and would require months of development effort to create one.
+
+2. **Peer-to-peer communication.** The EPS must be able to alert all nodes directly in power emergencies (COM-09). SpaceCAN's controller/responder model routes all traffic through the OBC, creating a bottleneck and single point of failure.
+
+3. **SpaceCAN services are valuable.** The heartbeat, time distribution, housekeeping, and parameter management service definitions from SpaceCAN are well-designed and ECSS-derived. Implementing them as application-layer protocols on CSP ports preserves these semantics.
+
+4. **Active maintenance.** libcsp is actively maintained (v2.1, October 2025, 64 contributors). The SpaceCAN FreeRTOS prototype has been archived since 2020.
+
+5. **Incremental development.** Start with basic CSP CAN communication, then add services one at a time. This fits the community-driven development model.
+
+6. **Security.** CSP provides HMAC and CRC32 per-packet security. SpaceCAN has no security provisions.
+
+### 5.2 Alternative: Pure SpaceCAN
+
+If the project prioritizes ECSS protocol compliance and a simpler CAN ID scheme over Zephyr integration maturity, a native SpaceCAN implementation on Zephyr can be pursued. This path requires:
+
+- Writing a Zephyr SpaceCAN module from scratch (C language)
+- Using the LibreCube freertos-spacecan as a reference for porting
+- Accepting the controller/responder topology limitation
+- Estimated effort: 3-6 months for a functional prototype
+
+This alternative becomes more attractive if:
+- The community has developers willing to write and maintain a SpaceCAN Zephyr module
+- ECSS compliance is a firm requirement for the mission
+- The OBC is confirmed to be highly reliable (mitigating the single-point-of-failure concern)
+
+### 5.3 Decision Required
+
+The protocol selection should be discussed with the BAC community in the #flight-software Discord channel. Key questions for the community:
+
+1. Is Zephyr integration readiness a blocking requirement for initial development?
+2. Is the controller/responder limitation of SpaceCAN acceptable for this mission?
+3. Does the community have capacity to develop a SpaceCAN Zephyr module from scratch?
+4. Is ECSS protocol compliance a firm requirement or a nice-to-have?
+
+---
+
+## 6. Implementation Roadmap
+
+Regardless of the protocol selection, the implementation follows the sequence proposed by the project lead.
+
+### Phase 1: Architecture and Protocol Analysis (current)
+
+- Define node roles, states, and interfaces (BAC-FSW-ARCH-001)
+- Compare SpaceCAN and CSP (this document)
+- Present to community for review and protocol decision
+
+### Phase 2: Protocol Decision
+
+- Community discussion in #flight-software
+- Select protocol (SpaceCAN, CSP, or hybrid)
+- Document final protocol specification with message definitions
+
+### Phase 3: Initial Zephyr Configuration
+
+- Set up west workspace with Zephyr and selected protocol module
+- Create custom board definition for SparkFun MicroMod STM32 (MCP251863 CAN)
+- Build and flash hello-world CAN communication on two nodes
+- Validate CAN bus communication on physical hardware
+
+### Phase 4: Core Protocol Services
+
+- Implement heartbeat transmission and monitoring
+- Implement SYNC generation and handling
+- Implement time distribution (SCET / UTC)
+- Implement housekeeping collection and reporting
+- Implement telecommand handling with verification
+
+### Phase 5: Application Integration
+
+- Node-specific application tasks (comms, ADCS, EPS power management)
+- FDIR implementation (watchdog hierarchy, fault escalation)
+- Mode management (system state machine)
+- Integration testing on physical CAN bus
+
+### Phase 6: Simulation and Validation
+
+- Virtual CAN (vCAN) simulation environment
+- Software-in-the-loop and processor-in-the-loop testing
+- Hardware-in-the-loop testing on dev kit hardware
+- Long-duration soak testing
+
+---
+
+## Appendix A — SpaceCAN CAN ID Allocation
+
+For the BAC 4-node configuration (OBC=0, EPS=1, MCU-1=2, MCU-2=3):
+
+| CAN ID (hex) | Object | Direction | Data |
+|--------------|--------|-----------|------|
+| 0x080 | SYNC | Controller (OBC) -> All | None |
+| 0x180 | SCET Time | Controller (OBC) -> All | 4-8 bytes |
+| 0x200 | UTC Time | Controller (OBC) -> All | 6-8 bytes |
+| 0x281 | REQ to EPS | OBC -> EPS | Up to 8 bytes |
+| 0x282 | REQ to MCU-1 | OBC -> MCU-1 | Up to 8 bytes |
+| 0x283 | REQ to MCU-2 | OBC -> MCU-2 | Up to 8 bytes |
+| 0x301 | REP from EPS | EPS -> OBC | Up to 8 bytes |
+| 0x302 | REP from MCU-1 | MCU-1 -> OBC | Up to 8 bytes |
+| 0x303 | REP from MCU-2 | MCU-2 -> OBC | Up to 8 bytes |
+| 0x700 | Heartbeat | Controller (OBC) -> All | None |
+
+---
+
+## Appendix B — CSP Port Allocation (Hybrid Proposal)
+
+| Port | Service | Direction | Payload Format |
+|------|---------|-----------|----------------|
+| 0 | CMP (Management) | Any <-> Any | CSP built-in |
+| 1 | Ping | Any <-> Any | CSP built-in |
+| 2 | Process list | Any -> Node | CSP built-in |
+| 3 | Memory free | Any -> Node | CSP built-in |
+| 4 | Reboot | Any -> Node | CSP built-in |
+| 5 | Buffer free | Any -> Node | CSP built-in |
+| 6 | Uptime | Any -> Node | CSP built-in |
+| 8 | Heartbeat | OBC -> Broadcast | Empty (liveness indicator) |
+| 9 | SYNC | OBC -> Broadcast | Empty (measurement trigger) |
+| 10 | Time distribution | OBC -> Broadcast | CCSDS CUC (SCET) or CDS (UTC) |
+| 11 | Housekeeping mgmt | OBC <-> Node | [service_id, subtype, HK_ID, data...] |
+| 12 | Telecommand | OBC -> Node | [TC_ID (2 bytes), arguments...] |
+| 13 | Parameter read | OBC <-> Node | [param_count, param_ID...] / [param_ID, value...] |
+| 14 | Function call | OBC -> Node | [function_ID, argument_value...] |
+| 15 | Verification | Node -> OBC | [service_id, subtype, error_code] |
+| 16 | Power alert | EPS -> Broadcast | [alert_type, voltage, status] |
+| 17-47 | Application-specific | TBD | TBD |
+
+**Node Address Allocation (CSP):**
+
+| CSP Address | Node |
+|-------------|------|
+| 1 | OBC (CM5) |
+| 2 | EPS |
+| 3 | MCU-1 |
+| 4 | MCU-2 |
+
+---
+
+## Appendix C — SpaceCAN Service Protocol Summary
+
+### Service 01: Request Verification
+
+| Message | Subtype | Direction | Payload |
+|---------|---------|-----------|---------|
+| Acceptance success | REP(1,1) | Responder -> Controller | [service_id, subtype of verified request] |
+| Acceptance failure | REP(1,2) | Responder -> Controller | [service_id, subtype, error_code] |
+| Execution success | REP(1,7) | Responder -> Controller | [service_id, subtype] |
+| Execution failure | REP(1,8) | Responder -> Controller | [service_id, subtype, error_code] |
+
+### Service 03: Housekeeping Management
+
+| Message | Subtype | Direction | Payload |
+|---------|---------|-----------|---------|
+| Enable periodic HK | REQ(3,5) | Controller -> Responder | [HK_ID, interval] |
+| Disable periodic HK | REQ(3,6) | Controller -> Responder | [HK_ID] |
+| Request single HK report | REQ(3,27) | Controller -> Responder | [HK_ID] |
+| HK parameter report | REP(3,25) | Responder -> Controller | [HK_ID, param_values...] |
+
+### Service 08: Function Management
+
+| Message | Subtype | Direction | Payload |
+|---------|---------|-----------|---------|
+| Perform function | REQ(8,1) | Controller -> Responder | [function_ID, argument_value] |
+
+### Service 17: Test
+
+| Message | Subtype | Direction | Payload |
+|---------|---------|-----------|---------|
+| Connection test request | REQ(17,1) | Controller -> Responder | [node_ID] |
+| Connection test report | REP(17,2) | Responder -> Controller | [node_ID, result] |
+
+### Service 20: Parameter Management
+
+| Message | Subtype | Direction | Payload |
+|---------|---------|-----------|---------|
+| Request parameter values | REQ(20,1) | Controller -> Responder | [param_ID_1, param_ID_2, ...] |
+| Parameter value report | REP(20,2) | Responder -> Controller | [param_ID_1, value_1, param_ID_2, value_2, ...] |
+
+### Parameter Encoding Formats
+
+| Format | Size (bytes) | Description |
+|--------|-------------|-------------|
+| bool | 1 | Boolean (0x00 false, 0x01 true) |
+| i8 / u8 | 1 | Signed / unsigned 8-bit integer |
+| i16 / u16 | 2 | Signed / unsigned 16-bit integer, big-endian |
+| i32 / u32 | 4 | Signed / unsigned 32-bit integer, big-endian |
+| i64 / u64 | 8 | Signed / unsigned 64-bit integer, big-endian |
+| f32 | 4 | IEEE 754 single-precision float, big-endian |
+| f64 | 8 | IEEE 754 double-precision float, big-endian |
+
+---
+
+## Appendix D — References
+
+1. LibreCube, "SpaceCAN Standard" — https://librecube.gitlab.io/standards/spacecan/
+2. libcsp, "CubeSat Space Protocol v2.1" — https://github.com/libcsp/libcsp
+3. libcsp, "libcsp-zephyr" — https://github.com/libcsp/libcsp-zephyr
+4. LibreCube, "python-spacecan" — https://gitlab.com/librecube/lib/python-spacecan
+5. LibreCube, "freertos-spacecan" — https://gitlab.com/librecube/prototypes/freertos-spacecan
+6. ECSS, "ECSS-E-ST-50-15C — CAN bus extension protocol" — https://ecss.nl/standard/ecss-e-st-50-15c/
+7. ECSS, "ECSS-E-ST-70-41C — Packet Utilization Standard"
+8. Zephyr Project — https://zephyrproject.org/
+9. cubesat-resources.space, "Flight Software" — https://cubesat-resources.space/development/flight-software/
+10. BAC Project, "BAC-FSW-ARCH-001 — Flight Software Architecture"
+11. BAC Project, "bac-hardware" — https://codeberg.org/buildacubesat-project/bac-hardware
+12. BAC Project, "bac-docs" — https://codeberg.org/buildacubesat-project/bac-docs
+13. SatNOGS-COMMS — https://gitlab.com/librespacefoundation/satnogs-comms
+14. Space Cubics OBC — https://github.com/spacecubics
+
+---
+
+## Appendix E — Revision History
+
+| Version | Date | Author | Description |
+|---------|------|--------|-------------|
+| 0.1.0 | 2026-02-24 | G. Ito | Initial draft — SpaceCAN vs CSP evaluation with hybrid recommendation |
