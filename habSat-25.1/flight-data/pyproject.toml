@@ -1,9 +1,0 @@
-[project]
-name = "flight-data"
-version = "0.1.0"
-description = "Data collected during high altitude balloon test flight of Prototype 1 SN1 on 6 July 2025."
-readme = "README.md"
-requires-python = ">=3.12"
-dependencies = [
-    "marimo>=0.14.10",
-]

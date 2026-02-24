@@ -1,2 +1,0 @@
-firebase-admin
-rpi-ws281x

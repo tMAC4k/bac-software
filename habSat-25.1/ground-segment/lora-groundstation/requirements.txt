@@ -1,5 +1,0 @@
-cbor2
-python-dotenv
-toml
-firebase-admin
-

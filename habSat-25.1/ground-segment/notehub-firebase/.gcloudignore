@@ -1,4 +1,0 @@
-# Keeps deployment clean
-__pycache__/
-*.pyc
-.env
