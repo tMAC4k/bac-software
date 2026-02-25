@@ -4,7 +4,7 @@ Software, firmware, and development tooling for the Build a CubeSat (bac) projec
 
 This repository contains flight-segment software, inter-node communication architecture, and supporting utilities used during development.
 
-Subscribe to the [YouTube channel](https://www.youtube.com/@buildacubesat) for regular updates and [join the Discord](https://discord.gg/yeusgM75ys) for current discussions in the `#flight-software` channel.
+Subscribe to the [YouTube channel](https://www.youtube.com/@buildacubesat) for regular updates and [join the Discord](https://discord.gg/yeusgM75ys) for current discussions in the `#flight-software` and `#ground-segment` channels.
 
 
 ## Repository Structure
