@@ -371,7 +371,7 @@ Each node on the CAN bus is assigned a unique identifier. Node IDs determine CAN
 ```mermaid
 graph TD
     BAT["Battery Pack 2s2p 18650 LG MJ1 - 7.4V nominal"]
-    CHG["BQ25306 Charger Module - solar input, 2A"]
+    CHG["Solar Charger Module - TBD, must support 2S - solar input"]
     BUCK["TPSM5D1806 Buck Module"]
     R5V["5V at 4A"]
     R3V3["3.3V at 4A"]
