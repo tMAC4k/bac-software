@@ -1,34 +1,34 @@
-# Build a CubeSat — Software
+# Build a CubeSat – Software
 
 Software, firmware, and development tooling for the Build a CubeSat (bac) project.
 
 This repository contains flight-segment software, inter-node communication architecture, and supporting utilities used during development.
 
-Subscribe to the [YouTube channel](https://www.youtube.com/@buildacubesat) for regular updates and [join the Discord](https://discord.gg/yeusgM75ys) for current discussions in the #flight-software channel.
+Subscribe to the [YouTube channel](https://www.youtube.com/@buildacubesat) for regular updates and [join the Discord](https://discord.gg/yeusgM75ys) for current discussions in the `#flight-software` channel.
 
 
 ## Repository Structure
 
-### flight-segment/
-Primary flight software source code.
-Architecture and implementation for the CubeSat onboard systems.
-Includes OBC, MCU, and EPS software components.
+### [flight-segment/]([flight-segment/])
+* Primary flight software source code.
+* Architecture and implementation for the CubeSat onboard systems.
+* Includes OBC, MCU, and EPS software components.
 
 ### ground-segment/
-Reserved for future ground software components.
-This may include ground station tools, telemetry processing,
-command uplink utilities, and simulation infrastructure.
-(Directory not yet implemented.)
+* Reserved for future ground software components.
+* This may include ground station tools, telemetry processing,
+* command uplink utilities, and simulation infrastructure.
+* (Directory not yet implemented.)
 
-### utilities/
-Development tools and helper scripts.
-These are not flight software. Examples include:
-- KiCad rendering/export helpers
-- Build scripts
-- Test or analysis utilities
+### [utilities/](utilities/)
+* Development tools and helper scripts.
+* These are not flight software. Examples include:
+  * KiCad rendering/export helpers
+  * Build scripts
+  * Test or analysis utilities
 
-### CONTRIBUTING.md
-Current contribution workflow and branch policy.
+### [CONTRIBUTING.md](CONTRIBUTING)
+* Current contribution workflow and branch policy.
 
 
 ## Project Status
@@ -48,12 +48,12 @@ This repository should not be considered flight-ready.
 - All changes are merged via Pull Requests.
 - Direct pushes to `main` are disabled.
 
-See CONTRIBUTING.md for full workflow details.
+See [CONTRIBUTING.md](CONTRIBUTING) for full workflow details.
 
 
 ## Versioning
 
-This project follows Semantic Versioning (SemVer).
+This project follows Semantic Versioning ([SemVer 2.0.0](https://semver.org/spec/v2.0.0.html)).
 
 Until version 1.0.0:
 - Breaking changes may occur between minor releases.
@@ -75,7 +75,7 @@ This software is experimental and under active development.
 It has not been flight-qualified, formally verified, or validated for
 mission-critical or safety-critical applications.
 
-Use in hardware testing, high-altitude balloon flights, orbital missions,
+Use in hardware testing, high-altitude balloon flights, suborbital and orbital missions,
 or other real-world systems is done at the user’s own risk.
 
 The authors and contributors assume no liability for damages or failures
