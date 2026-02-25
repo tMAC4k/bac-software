@@ -722,7 +722,7 @@ Each node maintains a set of housekeeping parameters reported periodically or on
 | Bus voltage (INA260-1) | f32 | V | 1 Hz |
 | Bus current (INA260-1) | f32 | A | 1 Hz |
 
-**MCU Housekeeping Parameters (per MCU node):**
+**MCU-1 Housekeeping Parameters:**
 
 | Parameter | Type | Unit | Nominal Rate |
 |-----------|------|------|-------------|
@@ -736,6 +736,26 @@ Each node maintains a set of housekeeping parameters reported periodically or on
 | GNSS altitude | f32 | m | 1 Hz |
 | LoRa TX count | u32 | count | 0.1 Hz |
 | LoRa last RSSI | i8 | dBm | 0.1 Hz |
+| IMU quaternion (w,x,y,z) | 4 x f32 | — | 10 Hz |
+| Bus voltage (INA260) | f32 | V | 1 Hz |
+| Bus current (INA260) | f32 | A | 1 Hz |
+| RTC time | u32 | UNIX epoch | 1 Hz |
+| FRAM usage | u16 | bytes | 0.1 Hz |
+
+**MCU-2 Housekeeping Parameters:**
+
+| Parameter | Type | Unit | Nominal Rate |
+|-----------|------|------|-------------|
+| MCU temperature | f32 | deg C | 1 Hz |
+| System uptime | u32 | seconds | 1 Hz |
+| Node state | u8 | enum | 1 Hz |
+| CAN bus error count | u16 | count | 1 Hz |
+| Notecard GNSS fix status | u8 | enum | 1 Hz |
+| Notecard GNSS latitude | f64 | degrees | 1 Hz |
+| Notecard GNSS longitude | f64 | degrees | 1 Hz |
+| Notecard GNSS altitude | f32 | m | 1 Hz |
+| Notecard cellular signal | i8 | dBm | 0.1 Hz |
+| Notecard TX count | u32 | count | 0.1 Hz |
 | IMU quaternion (w,x,y,z) | 4 x f32 | — | 10 Hz |
 | Bus voltage (INA260) | f32 | V | 1 Hz |
 | Bus current (INA260) | f32 | A | 1 Hz |
@@ -1072,8 +1092,8 @@ Parameter IDs are allocated per node in blocks of 256.
 |----------|------|------------|
 | 0x0000 - 0x00FF | OBC | CPU temp, RAM, disk, uptime, CAN errors, mode, IMU, INA260 |
 | 0x0100 - 0x01FF | EPS | Battery V/I/T, solar V/I (x4), rail V/I, switches, deploy, RBF |
-| 0x0200 - 0x02FF | MCU-1 | MCU temp, GNSS (fix/lat/lon/alt), LoRa stats, IMU, INA260, RTC |
-| 0x0300 - 0x03FF | MCU-2 | MCU temp, Notecard status, GNSS, IMU, INA260, RTC, FRAM |
+| 0x0200 - 0x02FF | MCU-1 | MCU temp, GNSS (fix/lat/lon/alt), LoRa stats, IMU, INA260, RTC, FRAM |
+| 0x0300 - 0x03FF | MCU-2 | MCU temp, Notecard (GNSS/cellular/TX count), IMU, INA260, RTC, FRAM |
 
 ---
 
