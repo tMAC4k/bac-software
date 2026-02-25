@@ -187,15 +187,17 @@ CSP is a network-layer protocol modeled after TCP/IP, designed for resource-cons
 
 #### 3.2.2 CSP Header
 
-CSP encodes routing information in a 32-bit header:
+CSP v2 encodes routing information in a header with the following fields:
 
 ```
   +------+--------+----------+----------+--------+--------+
   | Pri  | Flags  |   Src    |   Dst    | DPort  | SPort  |
   | 2b   |  8b    |   14b    |   14b    |  6b    |  6b    |
   +------+--------+----------+----------+--------+--------+
-  |<------------------ 32-bit header ------------------>|
+  |<-------------------- 50 bits total ----------------->|
 ```
+
+> **Note:** CSP v1 used a compact 32-bit header with 5-bit addresses. CSP v2 expanded addresses to 14 bits, increasing the header beyond 32 bits. The header is serialized into the first bytes of the CSP packet data payload.
 
 On CAN, this header is partially encoded in the 29-bit extended CAN ID (CFP v2):
 
