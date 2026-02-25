@@ -558,7 +558,7 @@ The following requirements derive from the mission architecture and inform the p
 
 | Category | Direction | Frequency | CAN Priority | Description |
 |----------|-----------|-----------|--------------|-------------|
-| **Heartbeat** | OBC -> All (broadcast) | 2 Hz (500 ms) | Highest | Bus health and redundancy management |
+| **Heartbeat** | EPS -> All (boot), OBC -> All (nominal) | 2 Hz (500 ms) | Highest | Bus health and redundancy management |
 | **SYNC** | OBC -> All (broadcast) | 0.2-1 Hz | High | Trigger synchronized measurements |
 | **Time** | OBC -> All (broadcast) | 1 Hz | High | SCET / UTC time distribution |
 | **Telecommand** | OBC -> Node | On demand | Medium | Command execution requests |
@@ -796,7 +796,7 @@ sequenceDiagram
     Note over EPS: Power on - battery connected
     EPS->>EPS: Init watchdog, ADC, power monitoring
     EPS->>EPS: Initialize CAN bus
-    EPS->>EPS: Begin heartbeat transmission
+    EPS->>EPS: Begin bootstrap heartbeat transmission
     EPS->>MCU1: Enable 5V / 3V3 rails
     EPS->>MCU2: Enable 5V / 3V3 rails
     EPS->>OBC: Enable 5V / 3V3 rails
@@ -819,17 +819,22 @@ sequenceDiagram
     MCU2-->>OBC: Report IDLE
     OBC->>OBC: Discover nodes - poll for responses
     OBC->>OBC: Assume controller role
+    OBC->>OBC: Take over heartbeat transmission from EPS
+    EPS->>EPS: Stop bootstrap heartbeat
     Note over OBC: Transition system to SAFE mode
 ```
 
+> **Heartbeat Handover:** During boot, the EPS transmits a bootstrap heartbeat so that MCU nodes can confirm bus activity before the OBC is online. Once the OBC completes initialization and assumes the controller role, it takes over heartbeat transmission and the EPS stops its bootstrap heartbeat. During nominal operation, only the OBC broadcasts heartbeat frames.
+
 ### 7.2 Bus Initialization
 
-1. EPS initializes its CAN controller and begins transmitting heartbeat frames
+1. EPS initializes its CAN controller and begins transmitting bootstrap heartbeat frames
 2. MCU nodes boot, initialize CAN controllers, and listen for heartbeat to confirm bus activity
 3. Each MCU node sends a registration message containing node ID, firmware version, and initial status
 4. OBC boots, initializes CAN interface, and discovers registered nodes by polling
 5. OBC requests initial housekeeping from each node to confirm functionality
-6. OBC declares system initialized and transitions to SAFE mode
+6. OBC assumes controller role and takes over heartbeat transmission; EPS stops bootstrap heartbeat
+7. OBC declares system initialized and transitions to SAFE mode
 
 ### 7.3 Safe Mode Entry on Boot
 
