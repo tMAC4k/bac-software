@@ -426,7 +426,7 @@ The CubeSat operates in one of the following system-level modes. The OBC is resp
 |------|-------------|-------------------|---------------|
 | **BOOT** | System initialization after power-on or reset | EPS, then sequential node startup | Minimal |
 | **SAFE** | Minimum operations; default after deployment or critical fault | EPS, OBC (minimal), Comms (beacon) | Low |
-| **DETUMBLE** | Post-deployment attitude stabilization via magnetorquers | EPS, OBC, ADCS | Low-Medium |
+| **DETUMBLE** | Post-deployment attitude stabilization (ADCS actuators TBD) | EPS, OBC, ADCS | Low-Medium |
 | **COMMISSIONING** | Post-deployment checkout and subsystem calibration | All subsystems, reduced duty cycle | Medium |
 | **NOMINAL** | Standard orbital operations | All subsystems, normal duty cycle | Medium |
 | **PAYLOAD** | Active payload operations (imaging, data collection) | All subsystems, cameras active | High |
