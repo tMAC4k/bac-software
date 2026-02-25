@@ -175,7 +175,7 @@ graph LR
     T1["120 Ohm"]
     EPS["EPS Board"]
     IC1["bacBus 17.5 mm"]
-    MCU["MCU Carrier Board"]
+    MCU["MCU Carrier Board - MCU-1 + MCU-2"]
     IC2["bacBus 17.5 mm"]
     CM5["CM5 Carrier Board"]
     T2["120 Ohm"]
@@ -195,6 +195,8 @@ graph LR
     style T1 fill:#eee,stroke:#999,color:#666
     style T2 fill:#eee,stroke:#999,color:#666
 ```
+
+> **Note:** The MCU Carrier Board hosts two SparkFun MicroMod processor slots (MCU-1 and MCU-2) on a single PCB. Both MCU nodes share the same physical board but operate as independent CAN nodes with separate MCP251863 CAN controllers.
 
 Each bacBus interconnect PCB bridges a 17.5 mm gap between boards. CAN bus termination (120 ohm) is placed at each end of the bus.
 
