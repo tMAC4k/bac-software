@@ -76,7 +76,7 @@ It has not been flight-qualified, formally verified, or validated for
 mission-critical or safety-critical applications.
 
 Use in hardware testing, high-altitude balloon flights, suborbital and orbital missions,
-or other real-world systems is done at the user’s own risk.
+or other real-world systems is done at the user's own risk.
 
 The authors and contributors assume no liability for damages or failures
 resulting from its use.
