@@ -9,7 +9,7 @@ Subscribe to the [YouTube channel](https://www.youtube.com/@buildacubesat) for r
 
 ## Repository Structure
 
-### [flight-segment/]([flight-segment/])
+### [flight-segment/](flight-segment/)
 * Primary flight software source code.
 * Architecture and implementation for the CubeSat onboard systems.
 * Includes OBC, MCU, and EPS software components.
@@ -27,7 +27,7 @@ Subscribe to the [YouTube channel](https://www.youtube.com/@buildacubesat) for r
   * Build scripts
   * Test or analysis utilities
 
-### [CONTRIBUTING.md](CONTRIBUTING)
+### [CONTRIBUTING.md](CONTRIBUTING.md)
 * Current contribution workflow and branch policy.
 
 
@@ -48,7 +48,7 @@ This repository should not be considered flight-ready.
 - All changes are merged via Pull Requests.
 - Direct pushes to `main` are disabled.
 
-See [CONTRIBUTING.md](CONTRIBUTING) for full workflow details.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for full workflow details.
 
 
 ## Versioning
