@@ -1,8 +1,8 @@
 # Communication Protocol Trade Study
 
 **Document ID:** BAC-FSW-TN-001
-**Version:** 0.1.0 (Draft)
-**Date:** 2026-02-24
+**Version:** 0.2.0 (Draft)
+**Date:** 2026-02-26
 **Status:** Draft — Community Review
 **License:** CC BY-SA 4.0
 
@@ -14,6 +14,13 @@
 2. [Requirements](#2-requirements)
 3. [Candidate Protocols](#3-candidate-protocols)
 4. [Evaluation](#4-evaluation)
+   - 4.1 Evaluation Criteria
+   - 4.2 Comparison Matrix
+   - 4.3 Analysis
+   - 4.4 CAN Bus Bandwidth and Protocol Overhead
+   - 4.5 Implementation Effort Comparison
+   - 4.6 Failure Modes and Heartbeat Supervision
+   - 4.7 Proof-of-Concept Validation Approach
 5. [Recommendation](#5-recommendation)
 6. [Implementation Roadmap](#6-implementation-roadmap)
 - [Appendix A — SpaceCAN CAN ID Allocation](#appendix-a--spacecan-can-id-allocation)
@@ -874,20 +881,61 @@ For the BAC 4-node configuration (OBC=0, EPS=1, MCU-1=2, MCU-2=3):
 
 ## Appendix D — References
 
+### Protocol Specifications
+
 1. LibreCube, "SpaceCAN Standard" — https://librecube.gitlab.io/standards/spacecan/
 2. libcsp, "CubeSat Space Protocol v2.1" — https://github.com/libcsp/libcsp
 3. libcsp, "libcsp-zephyr" — https://github.com/libcsp/libcsp-zephyr
 4. LibreCube, "python-spacecan" — https://gitlab.com/librecube/lib/python-spacecan
 5. LibreCube, "freertos-spacecan" — https://gitlab.com/librecube/prototypes/freertos-spacecan
+
+### Standards
+
 6. ECSS, "ECSS-E-ST-50-15C — CAN bus extension protocol" — https://ecss.nl/standard/ecss-e-st-50-15c/
 7. ECSS, "ECSS-E-ST-70-41C — Packet Utilization Standard"
+
+### Platforms and Tools
+
 8. Zephyr Project — https://zephyrproject.org/
 9. cubesat-resources.space, "Flight Software" — https://cubesat-resources.space/development/flight-software/
+
+### BAC Project Documents
+
 10. BAC Project, "BAC-FSW-SDD-001 — Flight Software Architecture"
 11. BAC Project, "bac-hardware" — https://codeberg.org/buildacubesat-project/bac-hardware
 12. BAC Project, "bac-docs" — https://codeberg.org/buildacubesat-project/bac-docs
+
+### Reference CubeSat Projects
+
 13. SatNOGS-COMMS — https://gitlab.com/librespacefoundation/satnogs-comms
 14. Space Cubics OBC — https://github.com/spacecubics
+
+### Bandwidth and CAN Bus Analysis (Section 4.4)
+
+15. Bosch, "CAN Specification Version 2.0" — Robert Bosch GmbH, 1991
+16. Corrigan, S., "Introduction to the Controller Area Network (CAN)" — Texas Instruments, Application Report SLOA101B, 2016
+17. OreSat Project, "OreSat CAN Bus Architecture" — Portland State Aerospace Society, https://github.com/oresat
+18. Vinther, K. et al., "AAUSAT3 Communication System Design" — Aalborg University, 2013
+
+### Implementation Effort and Heritage (Section 4.5)
+
+19. Karapidis, G. et al., "UPSat: An Open-Source CubeSat" — University of Patras / Libre Space Foundation, 2017
+20. GomSpace, "NanoMind A3200 OBC — Product Datasheet" — https://gomspace.com
+21. AlbertaSat, "Ex-Alta 2 Flight Software Architecture" — University of Alberta, 2022
+
+### Failure Modes and FDIR (Section 4.6)
+
+22. ECSS, "ECSS-E-ST-70-41C — Packet Utilization Standard" — Section 5.4: Fault Management
+23. NASA, "CubeSat 101: Basic Concepts and Processes for First-Time CubeSat Developers" — NASA CubeSat Launch Initiative, 2017
+24. Kepko, L. et al., "Dellingr: NASA Goddard Space Flight Center's First 6U CubeSat" — 31st AIAA/USU Conference on Small Satellites, SSC17-VII-04, 2017
+25. ECSS, "ECSS-E-ST-10-04C — Space environment" — Section on Single Event Effects
+26. AMSAT-DL, "Phase 4B CAN Bus Communication Architecture" — AMSAT-DL Technical Report, 2020
+
+### PoC and Validation Approach (Section 4.7)
+
+27. NASA, "NASA-HDBK-4009A — Software Reuse Handbook" — NASA Office of Safety and Mission Assurance, 2013
+28. ECSS, "ECSS-E-HB-40A — Software Engineering Handbook" — European Cooperation for Space Standardization, 2013
+29. CalPoly, "CubeSat Design Specification Rev. 14.1" — California Polytechnic State University, 2022
 
 ---
 
@@ -896,3 +944,4 @@ For the BAC 4-node configuration (OBC=0, EPS=1, MCU-1=2, MCU-2=3):
 | Version | Date | Author | Description |
 |---------|------|--------|-------------|
 | 0.1.0 | 2026-02-24 | G. Ito | Initial draft — SpaceCAN vs CSP evaluation with hybrid recommendation |
+| 0.2.0 | 2026-02-26 | G. Ito | Add bandwidth analysis, implementation effort comparison, failure modes, PoC recommendation. Rename document ID to BAC-FSW-TN-001. Add references [R15]-[R29]. |
