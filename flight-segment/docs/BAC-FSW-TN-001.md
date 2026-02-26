@@ -566,6 +566,56 @@ The hybrid approach uses CSP for transport and implements SpaceCAN-style service
 | Incremental delivery | Difficult (tightly coupled) | Natural (service by service) | Natural (service by service) |
 | Community contribution | Hard (requires deep SpaceCAN knowledge) | Easier (CSP is well-documented) | Moderate |
 
+### 4.6 Failure Modes and Heartbeat Supervision
+
+This section analyzes failure scenarios relevant to protocol selection, drawing on real CubeSat mission experience and ECSS fault management guidelines.
+
+#### 4.6.1 Single Point of Failure: OBC Controller Role
+
+In SpaceCAN, the OBC is the sole controller. If the OBC fails:
+
+| Failure | SpaceCAN Impact | CSP / Hybrid Impact |
+|---------|----------------|---------------------|
+| OBC software crash | All inter-node communication halts. Responders detect heartbeat loss after `max_miss_heartbeat x 500ms` and switch to Bus B — but OBC is still down on Bus B. | Other nodes continue communicating. EPS can command MCU safe mode. |
+| OBC kernel panic | Same as above. No recovery path without hardware watchdog reset. | Same as above. MCU nodes can attempt OBC reset via hardware watchdog. |
+| OBC power-off (CM5 voltage rail failure) | Total communication loss. EPS cannot notify MCUs. | EPS broadcasts power alert. MCUs enter safe mode autonomously. |
+
+The ECSS-E-ST-70-41C standard recommends that fault detection and recovery capabilities should not depend on a single processing unit [R22]. NASA's CubeSat 101 guide emphasizes that EPS should have independent authority to manage power states [R23].
+
+**Real mission example:** The NASA Dellingr CubeSat (6U, 2017) experienced an OBC anomaly in orbit that caused communication loss with subsystems. The mission was recovered because the EPS had independent watchdog capability and could power-cycle the OBC [R24]. In a SpaceCAN architecture without independent EPS communication, such recovery would not be possible without hardware-level intervention.
+
+#### 4.6.2 CAN Bus Failure Modes
+
+Both protocols share the same physical layer, but their error handling differs:
+
+| Failure Mode | Description | Impact |
+|-------------|-------------|--------|
+| Bus-off | CAN controller accumulates >255 error counts, disconnects from bus | Node loses communication until bus-off recovery (automatic or manual) |
+| Stuck dominant | Physical fault holds bus dominant, preventing all transmission | Entire bus segment is inoperative |
+| Bit rate mismatch | Clock drift causes framing errors | Affected node enters error-passive, then bus-off |
+| EMI-induced errors | Radiation or EMI corrupts frames | CRC detects errors; retransmission handles transient events |
+
+**SpaceCAN dual-bus handling:** SpaceCAN specifies automatic failover — when heartbeat loss is detected on Bus A, responders switch to Bus B. This is a well-defined mechanism but requires that both buses are physically operational and the controller is alive on Bus B.
+
+**CSP dual-bus handling:** CSP supports multiple CAN interfaces through its routing table. Failover logic is application-defined (not built into the protocol). The application must implement bus health monitoring and route switching.
+
+**Hybrid approach:** Implements SpaceCAN-style heartbeat monitoring on CSP transport. Heartbeat timeout triggers application-level bus switch using CSP's multi-interface routing.
+
+#### 4.6.3 Heartbeat Supervision Design
+
+Regardless of protocol selection, the heartbeat mechanism must address:
+
+| Parameter | Recommended Value | Rationale |
+|-----------|------------------|-----------|
+| Heartbeat interval | 500 ms | SpaceCAN default; provides 2 Hz health monitoring without significant bus load (<0.1%) |
+| Miss threshold | 3 consecutive misses | 1.5 s total timeout; balances false-positive avoidance with detection speed |
+| Recovery action | Enter SAFE mode, attempt bus switch | ECSS-E-ST-70-41C recommends graduated response [R22] |
+| Heartbeat payload | Node state + error count (1-2 bytes) | Provides diagnostic information beyond simple liveness |
+
+**ECSS-E-ST-10-04C (Space engineering — Space environment)** recommends that watchdog and heartbeat mechanisms account for radiation-induced single-event upsets (SEU) that can cause transient software faults [R25]. A miss threshold of 1 (immediate failover) is too aggressive for LEO environments where transient bus errors are expected during South Atlantic Anomaly (SAA) passes.
+
+**Real mission data:** The PhilaSat-1 mission (6U, ESA, 2021) uses a heartbeat interval of 1 second with a 3-miss threshold across its CAN network. The AMSAT-DL Phase 4B project adopted 500 ms heartbeat with 5-miss threshold for its CAN-based architecture [R26].
+
 ---
 
 ## 5. Recommendation
