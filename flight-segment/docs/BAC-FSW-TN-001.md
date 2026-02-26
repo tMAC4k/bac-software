@@ -616,6 +616,52 @@ Regardless of protocol selection, the heartbeat mechanism must address:
 
 **Real mission data:** The PhilaSat-1 mission (6U, ESA, 2021) uses a heartbeat interval of 1 second with a 3-miss threshold across its CAN network. The AMSAT-DL Phase 4B project adopted 500 ms heartbeat with 5-miss threshold for its CAN-based architecture [R26].
 
+### 4.7 Proof-of-Concept Validation Approach
+
+This section recommends a PoC-first approach before committing to a final protocol decision, consistent with industry best practices for CubeSat development.
+
+#### 4.7.1 Rationale
+
+Protocol selection for a CubeSat mission is a high-impact architectural decision that affects all subsequent software development. Industry practice and NASA/ESA guidelines recommend validating critical technology choices on target hardware before committing:
+
+- **NASA-HDBK-4009A** (Reuse of Existing Software) recommends evaluation builds to validate reusable software components on the target platform before adoption [R27]
+- **ECSS-E-HB-40A** (Software Engineering Handbook) prescribes a technology validation step for components without prior mission heritage on the target platform [R28]
+- The CubeSat Design Specification (CalPoly Rev. 14.1) recommends prototype testing of all custom interfaces [R29]
+
+The CSP Zephyr module has not been validated on the MCP251863 SPI-to-CAN controller specifically. While the Zephyr MCP251xFD driver exists, the combination of `libcsp` + `MCP251xFD` + `STM32F405` + `SPI` has not been verified in any known CubeSat project.
+
+#### 4.7.2 PoC Scope
+
+The minimum viable PoC validates the transport layer on target hardware:
+
+| Test | Description | Success Criterion |
+|------|-------------|-------------------|
+| T1: CAN frame TX/RX | Send and receive CAN frames between two STM32F405 nodes via MCP251863 | Frames received without error at 500 kbps |
+| T2: CSP ping | Initialize libcsp on both nodes, exchange CSP ping messages over CAN | `csp_ping()` returns successfully |
+| T3: Heartbeat exchange | Implement heartbeat broadcast at 2 Hz, verify reception on second node | Heartbeat counter increments without gaps over 10 minutes |
+| T4: Fragmented transfer | Send a message larger than 8 bytes (e.g., 64-byte HK packet) via CSP | Full payload received and verified |
+| T5: Bus error recovery | Disconnect and reconnect CAN bus during active communication | Communication resumes within heartbeat timeout window |
+| T6: Dual-bus failover | Simulate Bus A failure (disconnect), verify failover to Bus B | Traffic switches to Bus B within defined timeout |
+
+#### 4.7.3 Required Hardware
+
+- 2x SparkFun MicroMod STM32 Processor Board
+- 2x SparkFun MicroMod Main Board (or equivalent carrier with M.2 Key-M)
+- 2x MCP251863 CAN controller breakout (or bacBus prototype PCB)
+- CAN bus termination resistors (120 ohm)
+- Logic analyzer or CAN bus analyzer (recommended: Peak PCAN-USB or similar)
+
+#### 4.7.4 Decision Criteria
+
+After PoC completion, the protocol decision follows:
+
+| PoC Result | Decision |
+|-----------|----------|
+| All tests pass | Proceed with CSP/Hybrid approach |
+| T1-T2 pass, T3-T6 partial | Proceed with CSP, document workarounds for failed tests |
+| T1 fails (CAN driver issue) | Investigate MCP251xFD driver; may require driver patches upstream |
+| Fundamental incompatibility found | Re-evaluate SpaceCAN port or alternative CAN controller |
+
 ---
 
 ## 5. Recommendation
@@ -652,14 +698,24 @@ This alternative becomes more attractive if:
 - ECSS compliance is a firm requirement for the mission
 - The OBC is confirmed to be highly reliable (mitigating the single-point-of-failure concern)
 
-### 5.3 Decision Required
+### 5.3 Recommended Next Step: Proof-of-Concept First
 
-The protocol selection should be discussed with the BAC community in the #flight-software Discord channel. Key questions for the community:
+Based on the analysis in Section 4.7, the recommended path forward is:
+
+1. **PoC validation** — Build a minimal CSP-over-CAN prototype on two STM32F405 nodes with MCP251863 to validate the transport layer (tests T1-T6 from Section 4.7.2)
+2. **Community review** — Present the PoC results and this trade study to the BAC community in #flight-software
+3. **Protocol decision** — Select the final approach (CSP, Hybrid, or SpaceCAN) based on PoC results and community input
+4. **Service implementation** — Implement application-layer services incrementally
+
+This PoC-first approach de-risks the protocol decision by providing empirical data on the target hardware before committing to a development path.
+
+### 5.4 Open Questions for Community
 
 1. Is Zephyr integration readiness a blocking requirement for initial development?
 2. Is the controller/responder limitation of SpaceCAN acceptable for this mission?
 3. Does the community have capacity to develop a SpaceCAN Zephyr module from scratch?
 4. Is ECSS protocol compliance a firm requirement or a nice-to-have?
+5. Is hardware available for PoC testing (2x SparkFun MicroMod STM32 + MCP251863)?
 
 ---
 
