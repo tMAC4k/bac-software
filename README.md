@@ -1,6 +1,6 @@
 # Build a CubeSat – Software
 
-Software, firmware, and development tooling for the Build a CubeSat (bac) project.
+Software, firmware, and development tooling for the Build a CubeSat (BAC) project.
 
 This repository contains flight-segment software, inter-node communication architecture, and supporting utilities used during development.
 
