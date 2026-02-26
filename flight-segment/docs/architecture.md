@@ -382,20 +382,20 @@ Each node on the CAN bus is assigned a unique identifier. Node IDs determine CAN
 
 ### 3.5 EPS — Electrical Power System
 
-**Role:** Power authority, battery management, power distribution, system watchdog.
+**Role:** Power authority, battery management, power distribution, system watchdog. **[PLANNED — no active EPS controller exists yet]**
 
-> **Note:** The current EPS Main Board (v1r1) is a passive power distribution board with no microcontroller. An STM32-based EPS controller is planned but not yet designed. This section describes the target architecture.
+> **Note:** The current EPS Main Board (v1r1) is a passive power distribution board with no microcontroller. An STM32-based EPS controller is planned but not yet designed. All EPS software responsibilities described in this document are marked **[PLANNED]** and depend on the active EPS controller being designed and built.
 
 **Responsibilities:**
 
-| Category | Function |
-|----------|----------|
-| Battery Management | Monitor voltage, current, temperature; manage charging cycles |
-| Power Distribution | Control power switches for each subsystem rail |
-| Solar Charging | Manage MPPT for solar panel strings |
-| System Watchdog | Monitor CAN bus heartbeat; power-cycle unresponsive nodes |
-| Deployment Control | Manage deployment switch state and RBF inhibit |
-| Power Telemetry | Report all power parameters to OBC |
+| Category | Function | Status |
+|----------|----------|--------|
+| Battery Management | Monitor voltage, current, temperature; manage charging cycles | [PLANNED] |
+| Power Distribution | Control power switches for each subsystem rail | [PLANNED] |
+| Solar Charging | Manage MPPT for solar panel strings | [PLANNED] |
+| System Watchdog | Monitor CAN bus heartbeat; power-cycle unresponsive nodes | [PLANNED] |
+| Deployment Control | Manage deployment switch state and RBF inhibit | [PLANNED] |
+| Power Telemetry | Report all power parameters to OBC | [PLANNED] |
 
 **Power Distribution Architecture:**
 
@@ -451,7 +451,7 @@ This matrix defines data flows between nodes. Entries indicate the type of data 
 
 ### 4.1 System-Level Modes
 
-The CubeSat operates in one of the following system-level modes. The OBC is responsible for managing mode transitions. The EPS can autonomously force transitions to SAFE or LOW_POWER when power conditions require it.
+The CubeSat operates in one of the following system-level modes. The OBC is responsible for managing mode transitions. The EPS can autonomously force transitions to SAFE or LOW_POWER when power conditions require it **[PLANNED — requires active EPS controller]**.
 
 | Mode | Description | Active Subsystems | Power Profile |
 |------|-------------|-------------------|---------------|
@@ -835,7 +835,7 @@ All housekeeping parameters and telecommand payloads use fixed-size binary encod
 
 ### 7.1 Power-On Sequence
 
-The EPS controls power distribution to all nodes. The boot sequence is ordered to ensure safe and deterministic system startup.
+The EPS controls power distribution to all nodes **[PLANNED — requires active EPS controller]**. The boot sequence is ordered to ensure safe and deterministic system startup. Until the active EPS is available, development testing uses external power with all nodes starting simultaneously.
 
 ```mermaid
 sequenceDiagram
@@ -1023,9 +1023,9 @@ graph TD
 |-------|--------|---------|-----------|-------|
 | **L0** | Local retry | Transient fault (sensor read fail, CAN TX timeout) | Node (self) | Single operation |
 | **L1** | Software reset | Persistent local fault, task timeout, WDT expiry | Node (self) or OBC (command) | Single node |
-| **L2** | Hardware reset (power cycle) | Node unresponsive after L1 | OBC requests EPS to cycle power | Single node |
-| **L3** | Subsystem isolation | Node unresponsive after N power cycles | OBC commands EPS to disable rail | Single subsystem |
-| **L4** | System SAFE mode | Multiple subsystem failures or OBC failure | EPS (autonomous) or ground | Entire spacecraft |
+| **L2** | Hardware reset (power cycle) | Node unresponsive after L1 | OBC requests EPS to cycle power [PLANNED] | Single node |
+| **L3** | Subsystem isolation | Node unresponsive after N power cycles | OBC commands EPS to disable rail [PLANNED] | Single subsystem |
+| **L4** | System SAFE mode | Multiple subsystem failures or OBC failure | EPS (autonomous) [PLANNED] or ground | Entire spacecraft |
 | **L5** | Ground intervention | SAFE mode with no autonomous recovery path | Ground segment | Mission-level |
 
 ### 9.4 Watchdog Architecture
@@ -1034,7 +1034,7 @@ Three levels of watchdog provide defense-in-depth against software and hardware 
 
 ```mermaid
 graph TD
-    subgraph TIER1["Tier 1: EPS - Ultimate Watchdog"]
+    subgraph TIER1["Tier 1: EPS - Ultimate Watchdog PLANNED"]
         E1["Monitors CAN heartbeat from OBC"]
         E2["Timeout: T_eps sec - Action: Power-cycle OBC"]
         E3["Also monitors current draw on power rails"]
@@ -1058,6 +1058,8 @@ graph TD
     style TIER2 fill:#f0ad4e,stroke:#c77c25,color:#000
     style TIER3 fill:#5bc0de,stroke:#31b0d5,color:#000
 ```
+
+> **[PLANNED]:** Tier 1 (EPS Ultimate Watchdog) requires an active EPS controller that does not yet exist. Until the EPS controller is designed and built, only Tier 2 (OBC) and Tier 3 (Node) watchdogs are implementable. For development testing, an external watchdog timer or ground operator monitoring can substitute for Tier 1.
 
 ---
 
