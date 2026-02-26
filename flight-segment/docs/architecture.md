@@ -964,6 +964,8 @@ After successful initialization, the system enters SAFE mode by default. In SAFE
 
 The OBC maintains the spacecraft reference clock and distributes time to all nodes via CAN bus broadcast.
 
+> **Note:** The OBC (Raspberry Pi CM5) does not have a battery-backed RTC. Its system clock resets on every power cycle. The OBC depends on GNSS time acquisition via CAN to establish an absolute time reference after boot.
+
 **Time Formats:**
 
 | Format | Content | Payload Size |
@@ -971,12 +973,45 @@ The OBC maintains the spacecraft reference clock and distributes time to all nod
 | SCET (Spacecraft Elapsed Time) | Seconds since mission epoch (CCSDS CUC) | 4-8 bytes |
 | UTC | Day count + milliseconds of day (CCSDS CDS) | 6-8 bytes |
 
+**Time Source Fallback Chain:**
+
+The system acquires absolute time from the highest-accuracy available source, falling back as needed:
+
+| Priority | Source | Provider | Accuracy | Condition |
+|----------|--------|----------|----------|-----------|
+| 1 | GNSS PVT | MCU-1 (standalone GNSS receiver) | ~100 ns | GNSS fix acquired |
+| 2 | Notecard GNSS | MCU-2 (Blues Wireless Notecard built-in GNSS) | ~1 µs | GNSS fix acquired |
+| 3 | DS3231 RTC | MCU-1 or MCU-2 via CAN | ±2 ppm (~63 s/year drift) | Always available if battery-backed |
+| 4 | OBC free-running clock | OBC (CM5 crystal oscillator) | Unbounded drift after power cycle | Always available (no absolute reference) |
+| 5 | Ground uplink | Ground segment via telecommand | Session-dependent | During ground contact |
+
+**GNSS Time CAN Message:**
+
+MCU-1 reports GNSS time to the OBC via a dedicated CAN message:
+
+| Field | Type | Size | Description |
+|-------|------|------|-------------|
+| UTC seconds | u32 | 4 bytes | Seconds since UNIX epoch |
+| UTC nanoseconds | u32 | 4 bytes | Sub-second component |
+
+This message fits in a single CAN 2.0 frame (8 bytes). MCU-1 transmits this at 1 Hz when GNSS fix is available. MCU-2 can provide backup GNSS time using the same message format on its own CAN ID.
+
 **Distribution Procedure:**
-1. MCU-1 acquires GNSS time and reports it to OBC via CAN
-2. OBC validates GNSS time against its own clock and RTC
-3. OBC broadcasts time synchronization frame at 1 Hz
-4. All nodes update their local clocks upon reception
-5. Between synchronization frames, nodes use local timers for sub-second accuracy
+1. MCU-1 acquires GNSS time and reports it to OBC via CAN (1 Hz when fix is valid)
+2. If MCU-1 has no fix, MCU-2 provides Notecard GNSS time as backup
+3. OBC validates GNSS time against its own clock and DS3231 RTC (via CAN)
+4. OBC broadcasts time synchronization frame at 1 Hz to all nodes
+5. All nodes update their local clocks upon reception
+6. Between synchronization frames, nodes use local timers for sub-second accuracy
+
+**Boot-Time Time Acquisition:**
+1. OBC boots with no absolute time reference (no RTC)
+2. OBC sets clock to a default epoch and begins counting (SCET mode)
+3. MCU-1 acquires GNSS fix (typically 30-90 s cold start in LEO)
+4. MCU-1 sends GNSS time CAN message to OBC
+5. OBC validates and sets its system clock; begins distributing UTC
+6. If GNSS is unavailable after timeout, OBC requests DS3231 RTC time from MCU-1 or MCU-2 via CAN
+7. Time accuracy is logged in housekeeping as a quality indicator (GNSS / RTC / free-running)
 
 ### 8.3 Task Scheduling
 
