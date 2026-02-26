@@ -445,6 +445,29 @@ This matrix defines data flows between nodes. Entries indicate the type of data 
 
 > *Direct node-to-node communication is available only with CSP (peer-to-peer). With SpaceCAN (controller/responder), all data routes through the OBC. See AD-9 for protocol selection details.
 
+### 3.7 Node Responsibility Matrix
+
+This matrix clarifies which node is responsible for each key function. Where boundaries between OBC and MCU nodes could be ambiguous, the "Notes" column explains the division.
+
+| Function | Responsible Node | Notes |
+|----------|-----------------|-------|
+| Time authority (reference clock) | OBC | OBC maintains and distributes spacecraft time |
+| GNSS time acquisition | MCU-1 (primary), MCU-2 (backup) | MCU acquires GNSS PVT and sends to OBC via CAN |
+| RTC holdover | MCU-1, MCU-2 | DS3231 RTC is on MCU carrier boards, not on OBC |
+| Time distribution (broadcast) | OBC | OBC broadcasts time sync frames to all nodes |
+| Telemetry encoding for RF | OBC | OBC aggregates HK and encodes CBOR for downlink |
+| RF transmission (LoRa) | MCU-1 | MCU-1 operates SX1276 transceiver on OBC command |
+| RF transmission (LTE) | MCU-2 | MCU-2 operates Notecard on OBC command |
+| Telecommand validation | OBC | OBC validates and dispatches all ground commands |
+| System mode management | OBC | OBC decides mode transitions based on state and commands |
+| Autonomous power protection | EPS [PLANNED] | EPS forces SAFE/LOW_POWER on critical power conditions |
+| Node power cycling (FDIR L2) | EPS [PLANNED] on OBC request | OBC decides which node to cycle; EPS executes |
+| Heartbeat (boot phase) | EPS [PLANNED] | EPS broadcasts bootstrap heartbeat until OBC is ready |
+| Heartbeat (nominal phase) | OBC | OBC takes over heartbeat after assuming controller role |
+| Sensor data acquisition | Each node locally | Each node reads its own I2C/SPI sensors |
+| Housekeeping assembly | Each node locally | Each node formats its own HK report |
+| Housekeeping collection | OBC | OBC polls or receives HK from all nodes via CAN |
+
 ---
 
 ## 4. Operating Modes and State Machines
