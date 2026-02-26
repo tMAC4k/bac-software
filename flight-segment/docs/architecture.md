@@ -43,7 +43,7 @@ This architecture covers the onboard flight software for all nodes within the BA
 - Two Microcontroller Unit (MCU) nodes on STM32F405 (SparkFun MicroMod)
 - Electrical Power System (EPS) controller on STM32
 
-Ground segment software, payload-specific data processing algorithms, and RF link-layer protocols are outside the scope of this document.
+Items outside this scope are listed in Section 1.6.
 
 ### 1.3 Applicable Documents
 
@@ -85,6 +85,37 @@ Ground segment software, payload-specific data processing algorithms, and RF lin
 | TC | Telecommand |
 | TM | Telemetry |
 | WDT | Watchdog Timer |
+
+### 1.5 Architectural Assumptions
+
+This architecture relies on the following assumptions. Each must be validated before the first flight software baseline is accepted.
+
+| # | Assumption | Status | Validation Path |
+|---|-----------|--------|-----------------|
+| A1 | CAN bus is the sole inter-node communication path (I2C is sensor-only) | Design decision | Bus topology review |
+| A2 | EPS is the first node to power on and the last to power off | Requires active EPS [PLANNED] | EPS hardware design review |
+| A3 | OBC (CM5) boots significantly slower than MCU nodes (~15-30 s vs ~1-2 s) | Expected from Linux vs Zephyr | Boot timing measurement (S3) |
+| A4 | STM32F405 provides sufficient resources (1 MB flash, 192 KB RAM) for protocol stack + application | Likely sufficient for CSP/SpaceCAN | Memory budget analysis after protocol selection |
+| A5 | MCP251863 SPI CAN controller is functional on both CM5 and MCU carriers | Untested on flight boards | CAN loopback test (IT-01) |
+| A6 | Each MCU on the MCU Carrier Board has an independent SPI bus to its own MCP251863 | Requires carrier board redesign | Hardware schematic review |
+| A7 | GNSS is available for most of the LEO orbit (acquisition time ~30-90 s after cold start) | Standard for LEO missions | On-orbit GNSS lock statistics |
+| A8 | LoRa 868 MHz is viable for LEO uplink/downlink at the selected link budget | Requires link budget analysis | Link margin calculation + ground test |
+| A9 | Total power budget supports all four nodes operating simultaneously in NOMINAL mode | Requires power budget analysis | EPS power budget document |
+| A10 | Single CAN bus is acceptable for development; dual-bus redundancy is deferred to flight hardware | Design decision | Risk acceptance |
+
+### 1.6 Out of Scope
+
+The following items are explicitly outside the scope of this architecture document:
+
+- Ground segment software (ground station, mission control, cloud services)
+- Payload-specific data processing algorithms (image compression, ML inference)
+- RF link-layer protocols (LoRa modulation parameters, Notecard AT command sequences)
+- Mechanical and structural design (handled by bac-structure)
+- Thermal analysis and thermal control system design
+- Radiation tolerance analysis and single-event effect mitigation
+- Launch vehicle integration and deployment mechanism design
+- Regulatory compliance (ITU frequency coordination, ITAR, debris mitigation)
+- SatNOGS ground station network integration (format-agnostic; requires Kaitai Struct decoder definition)
 
 ---
 
