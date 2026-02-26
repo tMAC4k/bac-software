@@ -67,7 +67,9 @@ Items outside this scope are listed in Section 1.6.
 | bacBus | BAC custom M.2 Key-M based interconnect standard |
 | C&DH | Command and Data Handling |
 | CAN FD | Controller Area Network with Flexible Data-rate |
+| CBOR | Concise Binary Object Representation (RFC 8949) |
 | CCSDS | Consultative Committee for Space Data Systems |
+| CDDL | Concise Data Definition Language (RFC 8610) |
 | CM5 | Raspberry Pi Compute Module 5 |
 | CSP | CubeSat Space Protocol |
 | EPS | Electrical Power System |
@@ -838,9 +840,13 @@ Each node maintains a set of housekeeping parameters reported periodically or on
 
 ### 6.3 Data Serialization
 
-All housekeeping parameters and telecommand payloads use fixed-size binary encoding. Byte order is big-endian (network byte order) for all multi-byte fields, consistent with ECSS and CCSDS conventions.
+The system uses two serialization strategies depending on context:
 
-**Supported Encoding Formats:**
+#### 6.3.1 CAN Bus Internal Encoding
+
+All housekeeping parameters, telecommand payloads, and inter-node messages on the CAN bus use **fixed-size binary encoding**. Byte order is big-endian (network byte order) for all multi-byte fields, consistent with ECSS and CCSDS conventions.
+
+**Supported Types:**
 
 | Format | Size (bytes) | Description |
 |--------|-------------|-------------|
@@ -851,6 +857,26 @@ All housekeeping parameters and telecommand payloads use fixed-size binary encod
 | u64 / i64 | 8 | Unsigned / signed 64-bit integer |
 | f32 | 4 | IEEE 754 single-precision float |
 | f64 | 8 | IEEE 754 double-precision float |
+
+Fixed binary encoding is used on the CAN bus because CAN frames have small payloads (8 bytes classic, 64 bytes FD) and all nodes share the same schema at build time. There is no need for self-describing encoding on the internal bus.
+
+#### 6.3.2 RF Downlink Encoding (CBOR)
+
+Telemetry frames destined for RF downlink (LoRa or Notecard) are encoded using **CBOR (RFC 8949)** — Concise Binary Object Representation.
+
+**Rationale:**
+- CBOR is a self-describing binary format, allowing ground segment tools to decode frames without compile-time schema knowledge
+- Zephyr includes **zcbor** as a native library, with CDDL (RFC 8610) schema-based code generation
+- CBOR overhead is 15-50% compared to fixed binary, but the self-describing property simplifies ground tooling and supports schema evolution
+- SatNOGS ground station network is format-agnostic; CBOR frames can be decoded with a Kaitai Struct definition
+
+**Encoding Pipeline:**
+1. OBC collects housekeeping from all nodes via CAN bus (fixed binary)
+2. OBC assembles a telemetry frame aggregating selected parameters
+3. OBC encodes the frame as CBOR using a CDDL-generated encoder (zcbor)
+4. OBC passes the CBOR frame to MCU-1 (LoRa) or MCU-2 (Notecard) for RF transmission
+
+> **Note:** The CDDL schema defining the telemetry frame structure will be developed during the protocol implementation phase and maintained under version control alongside the flight software. Ground segment decoders will be generated from the same schema.
 
 ---
 
@@ -1179,6 +1205,8 @@ Telecommand IDs are allocated per node in blocks of 256.
 8. BAC Project, "bacBus Pinout v3r4" — bac-hardware/bacbus/
 9. Zephyr Project — https://zephyrproject.org/
 10. cubesat-resources.space, "Flight Software" — https://cubesat-resources.space/development/flight-software/
+11. IETF, "RFC 8949 — Concise Binary Object Representation (CBOR)" — https://www.rfc-editor.org/rfc/rfc8949
+12. NordicSemiconductor, "zcbor — CDDL-based CBOR library for Zephyr" — https://github.com/NordicSemiconductor/zcbor
 
 ---
 
