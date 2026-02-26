@@ -413,6 +413,82 @@ The MCU nodes (STM32F405) and EPS controller will run Zephyr RTOS. The availabil
 | CSP | Official module, Kconfig, CAN driver | Hours to days (add to west.yml, configure) |
 | Hybrid | CSP module + custom service layer | Days to weeks |
 
+### 4.4 CAN Bus Bandwidth and Protocol Overhead
+
+This section quantifies the frame-level overhead of each protocol to determine whether bandwidth is a differentiating factor for the BAC mission.
+
+#### 4.4.1 CAN Frame Structure
+
+A CAN frame consists of protocol overhead (arbitration, control, CRC, acknowledgment, delimiters) plus the data payload. The overhead differs between CAN 2.0A (11-bit ID, used by SpaceCAN) and CAN 2.0B (29-bit extended ID, used by CSP).
+
+**CAN 2.0A frame (SpaceCAN):**
+
+```
+  SOF  Arbitration  Control  Data     CRC    ACK   EOF  IFS
+  (1)  ID(11)+RTR   (6)      (0-64)   (16)   (2)   (7)  (3)
+       +IDE = 13b
+```
+
+Minimum bits per frame (8-byte payload, before bit stuffing):
+- Protocol overhead: 1 + 11 + 1 + 1 + 1 + 4 + 15 + 1 + 1 + 1 + 7 + 3 = 47 bits
+- Data payload: 64 bits
+- Subtotal: 111 bits
+- With bit stuffing (worst case ~20%): ~130 bits typical
+
+**CAN 2.0B frame (CSP):**
+
+```
+  SOF  Arbitration         Control  Data     CRC    ACK   EOF  IFS
+  (1)  ID(11)+SRR+IDE      (6)      (0-64)   (16)   (2)   (7)  (3)
+       +ID_ext(18)+RTR
+       = 32b
+```
+
+Minimum bits per frame (8-byte payload, before bit stuffing):
+- Protocol overhead: 1 + 11 + 1 + 1 + 18 + 1 + 1 + 1 + 4 + 15 + 1 + 1 + 1 + 7 + 3 = 67 bits
+- Data payload: 64 bits
+- Subtotal: 131 bits
+- With bit stuffing (worst case ~20%): ~154 bits typical
+
+**Overhead comparison:**
+
+| Metric | SpaceCAN (CAN 2.0A) | CSP (CAN 2.0B) | Difference |
+|--------|--------------------|-----------------|-----------:|
+| Protocol overhead per frame | ~47 bits | ~67 bits | +20 bits |
+| Typical frame size (8B payload) | ~130 bits | ~154 bits | +24 bits (+18.5%) |
+| Payload efficiency | 64/130 = 49.2% | 64/154 = 41.6% | -7.6 pp |
+| Max throughput at 500 kbps | ~3846 frames/s | ~3246 frames/s | -15.6% |
+
+> **Note:** Bit stuffing adds a stuff bit after every 5 consecutive identical bits in the arbitration, control, data, and CRC fields. The actual overhead varies with data content. The values above use typical averages from CAN bus analysis literature [R15, R16].
+
+#### 4.4.2 BAC Mission Traffic Model
+
+The BAC CubeSat has 4 nodes exchanging the following periodic traffic:
+
+| Traffic Type | Rate | Frames/s | Payload | Source |
+|-------------|------|----------|---------|--------|
+| Heartbeat | 2 Hz | 2 | 0-1 byte | OBC broadcast |
+| Time sync (SCET) | 1 Hz | 1 | 4-8 bytes | OBC broadcast |
+| HK request | 1 Hz per node | 3 | 2-4 bytes | OBC to each node |
+| HK reply | 1 Hz per node | 3 | 8 bytes | Each node to OBC |
+| EPS power status | 1 Hz | 1 | 4-6 bytes | EPS broadcast |
+| Telecommand (avg) | 0.1 Hz | ~1 | 2-8 bytes | OBC to node |
+| **Nominal total** | | **~11** | | |
+
+**Peak traffic** occurs during bulk telemetry download or firmware upload, estimated at ~100 frames/s.
+
+**Bus utilization at 500 kbps:**
+
+| Scenario | SpaceCAN | CSP | Margin |
+|----------|---------|-----|--------|
+| Nominal (~11 frames/s) | 11 x 130 = 1430 bps = **0.29%** | 11 x 154 = 1694 bps = **0.34%** | >99% |
+| Peak (~100 frames/s) | 100 x 130 = 13000 bps = **2.6%** | 100 x 154 = 15400 bps = **3.1%** | >96% |
+| Heavy burst (~500 frames/s) | 500 x 130 = 65000 bps = **13.0%** | 500 x 154 = 77000 bps = **15.4%** | >84% |
+
+**Conclusion:** Both protocols operate well within the available bandwidth. Even under heavy burst conditions, bus utilization remains below 16%. The 18.5% per-frame overhead difference between CAN 2.0A and CAN 2.0B is negligible at these traffic levels. **Bandwidth is not a differentiating factor** for the BAC mission.
+
+This aligns with findings from other small CubeSat projects. The OreSat project (3U, 8 CAN nodes) measured nominal bus loads of 2-5% on dual CAN buses at 1 Mbps [R17]. The AAUSAT3 project (1U, CSP over CAN) reported bus loads under 10% during all mission phases [R18].
+
 ---
 
 ## 5. Recommendation
