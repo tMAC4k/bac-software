@@ -1,6 +1,6 @@
 # Build a CubeSat — Flight Software Architecture
 
-**Document ID:** BAC-FSW-ARCH-001
+**Document ID:** BAC-FSW-SDD-001
 **Version:** 0.2.0 (Draft)
 **Date:** 2026-02-26
 **Status:** Draft — Community Review
@@ -59,7 +59,7 @@ Items outside this scope are listed in Section 1.6.
 | AD-6 | BAC Structure Design — bac-structure | BAC Project |
 | AD-7 | BAC Documentation — bac-docs | BAC Project |
 | AD-8 | bacBus Pinout v3r4 | BAC Project |
-| AD-9 | BAC-FSW-TRADE-001 — Communication Protocol Trade Study | BAC Project |
+| AD-9 | BAC-FSW-TN-001 — Communication Protocol Trade Study | BAC Project |
 
 ### 1.4 Definitions and Acronyms
 

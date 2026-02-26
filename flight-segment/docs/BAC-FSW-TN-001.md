@@ -1,6 +1,6 @@
 # Communication Protocol Trade Study
 
-**Document ID:** BAC-FSW-TRADE-001
+**Document ID:** BAC-FSW-TN-001
 **Version:** 0.1.0 (Draft)
 **Date:** 2026-02-24
 **Status:** Draft — Community Review
@@ -28,7 +28,7 @@
 
 ### 1.1 Purpose
 
-This document evaluates candidate communication protocols for the Build a CubeSat (BAC) inter-node CAN bus. The evaluation compares SpaceCAN and CSP (CubeSat Space Protocol) against mission requirements derived from the flight software architecture (BAC-FSW-ARCH-001).
+This document evaluates candidate communication protocols for the Build a CubeSat (BAC) inter-node CAN bus. The evaluation compares SpaceCAN and CSP (CubeSat Space Protocol) against mission requirements derived from the flight software architecture (BAC-FSW-SDD-001).
 
 A hybrid approach combining CSP transport with SpaceCAN-derived application services is also evaluated.
 
@@ -61,7 +61,7 @@ The following open-source CubeSat projects informed this analysis:
 
 ## 2. Requirements
 
-Derived from BAC-FSW-ARCH-001, Section 5.2.
+Derived from BAC-FSW-SDD-001, Section 5.2.
 
 | ID | Requirement | Priority |
 |----|-------------|----------|
@@ -466,7 +466,7 @@ Regardless of the protocol selection, the implementation follows the sequence pr
 
 ### Phase 1: Architecture and Protocol Analysis (current)
 
-- Define node roles, states, and interfaces (BAC-FSW-ARCH-001)
+- Define node roles, states, and interfaces (BAC-FSW-SDD-001)
 - Compare SpaceCAN and CSP (this document)
 - Present to community for review and protocol decision
 
@@ -624,7 +624,7 @@ For the BAC 4-node configuration (OBC=0, EPS=1, MCU-1=2, MCU-2=3):
 7. ECSS, "ECSS-E-ST-70-41C — Packet Utilization Standard"
 8. Zephyr Project — https://zephyrproject.org/
 9. cubesat-resources.space, "Flight Software" — https://cubesat-resources.space/development/flight-software/
-10. BAC Project, "BAC-FSW-ARCH-001 — Flight Software Architecture"
+10. BAC Project, "BAC-FSW-SDD-001 — Flight Software Architecture"
 11. BAC Project, "bac-hardware" — https://codeberg.org/buildacubesat-project/bac-hardware
 12. BAC Project, "bac-docs" — https://codeberg.org/buildacubesat-project/bac-docs
 13. SatNOGS-COMMS — https://gitlab.com/librespacefoundation/satnogs-comms
