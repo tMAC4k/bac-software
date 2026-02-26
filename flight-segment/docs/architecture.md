@@ -1199,6 +1199,74 @@ graph TD
 | IT-10 | Long-duration soak | Run system for 24+ hours, monitor stability | S3, S4 |
 | IT-11 | Power cycling | EPS power-cycles nodes, verify clean recovery | S3, S4 |
 
+### 10.4 First Baseline Acceptance Criteria
+
+The following criteria define the minimum acceptance threshold for the first flight software baseline (v1.0). All criteria must be met before the software is approved for integration testing on flight hardware.
+
+| ID | Criterion | Threshold | Test |
+|----|-----------|-----------|------|
+| AC-01 | CAN message exchange between any two nodes | 0% frame loss over 1000 messages | IT-02 |
+| AC-02 | Heartbeat monitoring and detection | Missing heartbeat detected within 3 × heartbeat period (1.5 s) | IT-05 |
+| AC-03 | Time synchronization accuracy | All nodes within ±10 ms of OBC reference clock | IT-08 |
+| AC-04 | Housekeeping collection completeness | OBC collects HK from all nodes with 0% data loss over 1 hour | IT-08 |
+| AC-05 | Telecommand execution end-to-end | TC accepted and executed within 500 ms (ground sim → target node) | IT-09 |
+| AC-06 | FDIR L0 recovery | Transient fault recovery without OBC intervention within 5 s | IT-07 |
+| AC-07 | FDIR L1 recovery | Node software reset and re-registration within 10 s | IT-07 |
+| AC-08 | Mode transition | All defined transitions execute without error | IT-06 |
+| AC-09 | Long-duration stability | 24-hour soak test with no unrecoverable faults | IT-10 |
+| AC-10 | Memory usage | MCU nodes use <80% of available RAM at peak | IT-10 |
+
+---
+
+## 11. Implementation Roadmap
+
+This section defines the development milestones for the flight software. Each milestone has clear entry/exit criteria and is designed to be achievable with the currently available hardware.
+
+### 11.1 Milestone 1 — First CAN Message (M1)
+
+**Objective:** Demonstrate CAN bus communication between two nodes.
+
+**Scope:**
+- Zephyr workspace setup (west manifest, board definitions)
+- MCP251863 CAN FD driver validation on STM32F405
+- CAN loopback test on a single node
+- Two-node CAN message exchange (TX → RX verified)
+
+**Entry Criteria:** Protocol decision made (SpaceCAN, CSP, or Hybrid)
+**Exit Criteria:** IT-01 and IT-02 pass on physical hardware or vCAN simulation
+**Hardware Required:** Two STM32F405 MicroMod boards + CAN wiring (or vCAN on host)
+
+### 11.2 Milestone 2 — Four-Node vCAN System (M2)
+
+**Objective:** Demonstrate heartbeat, time sync, and housekeeping across all four nodes on a virtual CAN bus.
+
+**Scope:**
+- Implement heartbeat service (EPS bootstrap + OBC nominal handover)
+- Implement time distribution (OBC → all nodes at 1 Hz)
+- Implement housekeeping collection (OBC polls MCU-1, MCU-2, EPS sim)
+- Node state machine (OFF → BOOT → IDLE → ACTIVE)
+- System mode management (BOOT → SAFE → NOMINAL)
+
+**Entry Criteria:** M1 exit criteria met
+**Exit Criteria:** IT-03, IT-04, IT-05, IT-06, IT-08 pass on vCAN (S1 tier)
+**Hardware Required:** None (host PC with vCAN)
+
+### 11.3 Milestone 3 — End-to-End TC/TM with Ground Simulation (M3)
+
+**Objective:** Demonstrate full telecommand and telemetry chain from a ground simulator through the OBC to target nodes and back.
+
+**Scope:**
+- Telecommand validation and dispatch (OBC)
+- Telecommand execution and verification reports (MCU nodes)
+- Telemetry aggregation and CBOR encoding (OBC)
+- Telemetry downlink via simulated radio (LoRa or Notecard stub)
+- FDIR Levels 0-2 (local retry, software reset, power cycle request)
+- Ground simulator (Python script or similar) for TC/TM injection and validation
+
+**Entry Criteria:** M2 exit criteria met
+**Exit Criteria:** IT-07, IT-09, IT-10 pass on vCAN (S1 tier); AC-01 through AC-10 met
+**Hardware Required:** None for S1; physical dev kits for S3 validation
+
 ---
 
 ## Appendix A — Housekeeping Parameter Catalog
