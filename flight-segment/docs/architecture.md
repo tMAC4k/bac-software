@@ -1,8 +1,8 @@
 # Build a CubeSat — Flight Software Architecture
 
 **Document ID:** BAC-FSW-ARCH-001
-**Version:** 0.1.0 (Draft)
-**Date:** 2026-02-24
+**Version:** 0.2.0 (Draft)
+**Date:** 2026-02-26
 **Status:** Draft — Community Review
 **License:** CC BY-SA 4.0
 
@@ -20,10 +20,12 @@
 8. [Timing and Scheduling](#8-timing-and-scheduling)
 9. [Fault Detection, Isolation, and Recovery](#9-fault-detection-isolation-and-recovery)
 10. [Testing and Simulation Strategy](#10-testing-and-simulation-strategy)
+11. [Implementation Roadmap](#11-implementation-roadmap)
 - [Appendix A — Housekeeping Parameter Catalog](#appendix-a--housekeeping-parameter-catalog)
 - [Appendix B — Telecommand Catalog](#appendix-b--telecommand-catalog)
 - [Appendix C — Reference Documents](#appendix-c--reference-documents)
 - [Appendix D — Revision History](#appendix-d--revision-history)
+- [Appendix E — Risks and Open Questions](#appendix-e--risks-and-open-questions)
 
 ---
 
@@ -1318,3 +1320,21 @@ Telecommand IDs are allocated per node in blocks of 256.
 | Version | Date | Author | Description |
 |---------|------|--------|-------------|
 | 0.1.0 | 2026-02-24 | G. Ito | Initial draft — node roles, modes, communication, FDIR |
+| 0.2.0 | 2026-02-26 | G. Ito | Issue #6 response — assumptions, [PLANNED] tags, CBOR encoding, time fallback chain, responsibility matrix, roadmap, risks, acceptance criteria |
+
+---
+
+## Appendix E — Risks and Open Questions
+
+| # | Risk / Open Question | Impact | Mitigation / Next Step |
+|---|---------------------|--------|----------------------|
+| R1 | MCP251863 Zephyr driver (`can_mcp251xfd`) has a silent init failure bug (Zephyr #73586) | CAN bus may not initialize on hardware | Monitor Zephyr issue; test with latest main; prepare workaround patch if needed |
+| R2 | EPS controller does not exist yet — all EPS software functions are [PLANNED] | No power cycling, no Tier 1 watchdog, no autonomous SAFE mode | Design EPS controller board; define EPS firmware scope; substitute with manual/external watchdog for testing |
+| R3 | MCU Carrier Board v1r1 is archived — redesign pending | Cannot test dual-MCU CAN topology on flight hardware | Use dev kit boards (MicroMod ATP + MCP251863 breakout) for initial testing |
+| R4 | CAN bus never tested on CM5 Carrier Board | OBC CAN integration may have unknown issues | Prioritize CAN loopback test (IT-01) on CM5 board |
+| R5 | SpaceCAN FreeRTOS reference implementation is archived, no Zephyr port exists | 3-6 month porting effort if SpaceCAN is selected | Evaluate CSP (existing Zephyr module) vs SpaceCAN porting cost before protocol decision |
+| R6 | No link budget analysis for LoRa 868 MHz in LEO | RF link may not close at desired data rate | Perform link margin calculation before finalizing LoRa parameters |
+| R7 | OBC (CM5) has no battery-backed RTC | Time is lost on every OBC power cycle | Rely on GNSS time via CAN from MCU-1; DS3231 RTC on MCU boards as fallback |
+| R8 | Power budget not yet analyzed | All four nodes may not run simultaneously | Perform power budget analysis after EPS design; define power modes per subsystem |
+| R9 | BNO086 IMU not functional on CM5 Carrier v1r1 (suspected clock issue) | No attitude data from OBC | Debug hardware issue; MCU-1/MCU-2 IMU can serve as backup |
+| R10 | Protocol decision not yet made (SpaceCAN vs CSP vs Hybrid) | Blocks all software implementation | Complete community review (Issue #6); target decision before M1 |
