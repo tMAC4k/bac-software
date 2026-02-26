@@ -489,6 +489,83 @@ The BAC CubeSat has 4 nodes exchanging the following periodic traffic:
 
 This aligns with findings from other small CubeSat projects. The OreSat project (3U, 8 CAN nodes) measured nominal bus loads of 2-5% on dual CAN buses at 1 Mbps [R17]. The AAUSAT3 project (1U, CSP over CAN) reported bus loads under 10% during all mission phases [R18].
 
+### 4.5 Implementation Effort Comparison
+
+This section compares the engineering scope required to bring each protocol to operational status on the BAC Zephyr platform. Per project convention, no calendar-time estimates are provided — only scope and dependency analysis.
+
+#### 4.5.1 SpaceCAN on Zephyr: Full Port
+
+No Zephyr implementation of SpaceCAN exists. The only C reference is `freertos-spacecan` (LibreCube, archived 2020, 16 commits). A Zephyr port requires:
+
+| Component | Scope | Dependencies |
+|-----------|-------|-------------|
+| CAN driver integration | Write Zephyr `can_send()`/`can_add_rx_filter()` wrappers for MCP251863 via SPI | Zephyr CAN API, MCP251xFD driver |
+| Heartbeat module | Implement heartbeat TX (controller) and RX timeout (responder) with Zephyr timers | Zephyr k_timer, CAN driver |
+| Time distribution | Implement CCSDS CUC/CDS encoding, SYNC generation, time broadcast | CAN driver, Zephyr RTC subsystem |
+| Packet protocol | Implement fragmentation/reassembly with frame counters and 1536B max | CAN driver, buffer management |
+| SSP service layer | Implement Services 01, 03, 08, 17, 20 with (service_id, subtype) encoding | Packet protocol, application hooks |
+| Zephyr module packaging | Create `west.yml` module, Kconfig options, CMake integration, devicetree bindings | Zephyr build system knowledge |
+| Dual-bus redundancy | Implement bus failover logic triggered by heartbeat timeout | Heartbeat module, dual CAN instances |
+
+**Risk factors:**
+- The FreeRTOS reference uses FreeRTOS-specific APIs (tasks, queues, semaphores) that have no 1:1 mapping to Zephyr primitives
+- The MCP251863 uses SPI-to-CAN, not native bxCAN — the reference implementation assumes native CAN
+- No existing test suite or CI infrastructure for validation
+- Single developer creating a new module increases bus factor risk
+
+**Precedent:** The UPSat project (University of Patras, 2017) implemented an ECSS-derived CAN protocol on FreeRTOS for a 1U CubeSat. The communication subsystem was developed by a dedicated team over the course of the project's 3-year development cycle [R19]. Their implementation was specific to STM32F4 with native bxCAN — not transferable to SPI-based CAN controllers.
+
+#### 4.5.2 CSP on Zephyr: Module Integration
+
+libcsp provides an official Zephyr module (`libcsp-zephyr`) with CAN driver support. Integration requires:
+
+| Component | Scope | Dependencies |
+|-----------|-------|-------------|
+| West manifest entry | Add libcsp and libcsp-zephyr to `west.yml` | None |
+| Kconfig configuration | Set `CONFIG_CSP_HAVE_CAN=y`, buffer sizes, thread priorities | Zephyr build system |
+| CAN interface setup | Call `csp_can_open_and_add_interface()` with MCP251863 device | Zephyr CAN driver for MCP251xFD |
+| Routing table | Configure static routes for 4-node topology | CSP API |
+| Application services | Implement heartbeat, time sync, HK as application-layer code on CSP ports | CSP socket API |
+
+**Risk factors:**
+- The MCP251863 SPI-to-CAN driver in Zephyr (`mcp251xfd`) needs validation for CAN 2.0B extended frame mode
+- libcsp-zephyr test coverage is limited (test harness exists but not comprehensive)
+- Application services (heartbeat, time, HK) are not provided by CSP — they must be designed and implemented
+
+**Precedent:** The GomSpace NanoMind A3200 OBC runs CSP on FreeRTOS and has been integrated into 11+ missions [R20]. The libcsp Zephyr module was contributed to support next-generation GomSpace hardware. The AlbertaSat Ex-Alta 2 mission (3U, 2023) uses CSP with FreeRTOS across 5 CAN nodes [R21].
+
+#### 4.5.3 Hybrid: CSP Transport + SpaceCAN Services
+
+The hybrid approach uses CSP for transport and implements SpaceCAN-style services at the application layer:
+
+| Component | Scope | Dependencies |
+|-----------|-------|-------------|
+| CSP integration | Same as Section 4.5.2 | Same as Section 4.5.2 |
+| Heartbeat service (port 8) | Periodic broadcast + timeout counter per node | CSP socket, Zephyr k_timer |
+| Time service (port 10) | CCSDS CUC encoding, broadcast over CSP | CSP socket, Zephyr RTC |
+| HK service (port 11) | Define HK parameter tables, request/report cycle | CSP socket, parameter storage |
+| Telecommand service (port 12) | Command dispatch with Service 01 verification | CSP socket, command handler |
+| Power alert service (port 16) | EPS broadcast on voltage/current threshold | CSP socket, ADC thresholds |
+
+**Risk factors:**
+- Service API design is custom (no pre-existing specification to follow exactly)
+- Integration testing requires all services to coexist on the CSP stack
+- Documentation overhead: must maintain both CSP and custom service specifications
+
+**Advantage:** Each service module is independent and can be developed and tested in isolation before integration.
+
+#### 4.5.4 Comparison Summary
+
+| Factor | SpaceCAN Port | CSP Integration | Hybrid |
+|--------|--------------|-----------------|--------|
+| Transport layer | Write from scratch | Ready (Zephyr module) | Ready (Zephyr module) |
+| Application services | Built into protocol | Write from scratch | Write from scratch |
+| CAN driver work | Adapt FreeRTOS to Zephyr CAN API | Validate MCP251xFD with libcsp | Same as CSP |
+| Test infrastructure | Create from scratch | Partial (libcsp tests) | Partial + custom |
+| Documentation | SpaceCAN spec exists | CSP docs exist | Both + custom service docs |
+| Incremental delivery | Difficult (tightly coupled) | Natural (service by service) | Natural (service by service) |
+| Community contribution | Hard (requires deep SpaceCAN knowledge) | Easier (CSP is well-documented) | Moderate |
+
 ---
 
 ## 5. Recommendation
