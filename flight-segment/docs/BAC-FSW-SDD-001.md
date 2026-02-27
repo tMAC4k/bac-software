@@ -100,8 +100,8 @@ This architecture relies on the following assumptions. Each must be validated be
 | A2 | EPS is the first node to power on and the last to power off | Requires active EPS [PLANNED] | EPS hardware design review |
 | A3 | OBC (CM5) boots significantly slower than MCU nodes (~15-30 s vs ~1-2 s) | Expected from Linux vs Zephyr | Boot timing measurement (S3) |
 | A4 | STM32F405 provides sufficient resources (1 MB flash, 192 KB RAM) for protocol stack + application | Likely sufficient for CSP/SpaceCAN | Memory budget analysis after protocol selection |
-| A5 | MCP251863 SPI CAN controller is functional on both CM5 and MCU carriers | Untested on flight boards | CAN loopback test (IT-01) |
-| A6 | Each MCU on the MCU Carrier Board has an independent SPI bus to its own MCP251863 | Requires carrier board redesign | Hardware schematic review |
+| A5 | MCP251863 SPI CAN controller is functional on CM5 Carrier Board (CM5 has no native CAN) | Untested on CM5 board | CAN loopback test (IT-01) on CM5 |
+| A6 | MCU-1 and MCU-2 are separate carrier boards, each with one SparkFun MicroMod processor slot | Confirmed by hardware lead | Hardware schematic review |
 | A7 | GNSS is available for most of the LEO orbit (acquisition time ~30-90 s after cold start) | Standard for LEO missions | On-orbit GNSS lock statistics |
 | A8 | LoRa 868 MHz is viable for LEO uplink/downlink at the selected link budget | Requires link budget analysis | Link margin calculation + ground test |
 | A9 | Total power budget supports all four nodes operating simultaneously in NOMINAL mode | Requires power budget analysis | EPS power budget document |
@@ -148,10 +148,10 @@ The flight segment comprises four processing nodes interconnected via CAN bus th
 ```mermaid
 graph TD
     subgraph CubeSat["2U CubeSat"]
-        OBC["OBC / CM5 / Linux / MCP251863"]
-        MCU1["MCU-1 / STM32F405 / Zephyr / MCP251863"]
-        MCU2["MCU-2 / STM32F405 / Zephyr / MCP251863"]
-        EPS["EPS / STM32 / Zephyr / bxCAN or MCP251863"]
+        OBC["OBC / CM5 / Linux / MCP251863 SPI"]
+        MCU1["MCU-1 / STM32F405 / Zephyr / bxCAN + ATA6571"]
+        MCU2["MCU-2 / STM32F405 / Zephyr / bxCAN + ATA6571"]
+        EPS["EPS / STM32 / Zephyr / bxCAN + ATA6571"]
         CAN["CAN Bus - bacBus M.2 Key-M - Pinout v3r4"]
         I2C["I2C Bus - bacBus M.2 Key-M"]
 
@@ -175,14 +175,14 @@ graph TD
 
 **Node Hardware Summary:**
 
-| Node | Processor | Carrier Board | CAN Controller | OS | Status |
-|------|-----------|---------------|----------------|----|--------|
-| OBC | Raspberry Pi CM5 | CM5 Carrier v1r1 | MCP251863T-H/SS (SPI) | Linux | Released (known issues) |
-| MCU-1 | STM32F405RGT6 (MicroMod) | MCU Carrier (redesign pending) | MCP251863 (SPI) | Zephyr RTOS | Archived — redesign in progress |
-| MCU-2 | STM32F405RGT6 (MicroMod) | MCU Carrier (redesign pending) | MCP251863 (SPI) | Zephyr RTOS | Archived — redesign in progress |
-| EPS | STM32 (TBD) | EPS Main Board + controller | TBD | Zephyr RTOS | Planned — no MCU on current board |
+| Node | Processor | Carrier Board | CAN Interface | OS | Status |
+|------|-----------|---------------|---------------|----|--------|
+| OBC | Raspberry Pi CM5 | CM5 Carrier v1r1 | MCP251863T-H/SS (SPI CAN FD) | Linux | Released (known issues) |
+| MCU-1 | STM32F405RGT6 (MicroMod) | MCU-1 Carrier (redesign pending) | bxCAN (native) + ATA6571 transceiver | Zephyr RTOS | Archived — redesign in progress |
+| MCU-2 | STM32F405RGT6 (MicroMod) | MCU-2 Carrier (redesign pending) | bxCAN (native) + ATA6571 transceiver | Zephyr RTOS | Archived — redesign in progress |
+| EPS | STM32 (TBD) | EPS Main Board + controller | bxCAN (native) + ATA6571 transceiver | Zephyr RTOS | Planned — no MCU on current board |
 
-> **Note:** The MCU Carrier Board (v1r1) has been archived and is under redesign. The EPS Main Board (v1r1) is a passive power distribution board with no microcontroller. An STM32-based EPS controller is planned but not yet designed. This document describes the target architecture.
+> **Note:** MCU-1 and MCU-2 are separate carrier boards, each hosting a single SparkFun MicroMod processor slot. The MCU Carrier Board v1r1 (which hosted two slots on a single PCB) has been archived and is under redesign as separate boards. The EPS Main Board (v1r1) is a passive power distribution board with no microcontroller. An STM32-based EPS controller is planned but not yet designed. This document describes the target architecture.
 
 ### 2.3 Interconnect Topology
 
@@ -209,31 +209,37 @@ All inter-node communication uses the bacBus system — a custom interconnect st
 graph LR
     T1["120 Ohm"]
     EPS["EPS Board"]
-    IC1["bacBus 17.5 mm"]
-    MCU["MCU Carrier Board - MCU-1 + MCU-2"]
-    IC2["bacBus 17.5 mm"]
+    IC1["bacBus"]
+    MCU1["MCU-1 Carrier Board"]
+    IC2["bacBus"]
+    MCU2["MCU-2 Carrier Board"]
+    IC3["bacBus"]
     CM5["CM5 Carrier Board"]
     T2["120 Ohm"]
 
     T1 --- EPS
     EPS ---|CAN + I2C + Power| IC1
-    IC1 --- MCU
-    MCU ---|CAN + I2C + Power| IC2
-    IC2 --- CM5
+    IC1 --- MCU1
+    MCU1 ---|CAN + I2C + Power| IC2
+    IC2 --- MCU2
+    MCU2 ---|CAN + I2C + Power| IC3
+    IC3 --- CM5
     CM5 --- T2
 
     style EPS fill:#d9534f,stroke:#a33a37,color:#fff
-    style MCU fill:#5ba55b,stroke:#3a7a3a,color:#fff
+    style MCU1 fill:#5ba55b,stroke:#3a7a3a,color:#fff
+    style MCU2 fill:#5ba55b,stroke:#3a7a3a,color:#fff
     style CM5 fill:#4a90d9,stroke:#2c5f8a,color:#fff
     style IC1 fill:#f0ad4e,stroke:#c77c25,color:#000
     style IC2 fill:#f0ad4e,stroke:#c77c25,color:#000
+    style IC3 fill:#f0ad4e,stroke:#c77c25,color:#000
     style T1 fill:#eee,stroke:#999,color:#666
     style T2 fill:#eee,stroke:#999,color:#666
 ```
 
-> **Note:** The MCU Carrier Board hosts two SparkFun MicroMod processor slots (MCU-1 and MCU-2) on a single PCB. Both MCU nodes share the same physical board but operate as independent CAN nodes with separate MCP251863 CAN controllers.
+> **Note:** MCU-1 and MCU-2 are separate carrier boards, each with one SparkFun MicroMod processor slot. The four boards are stacked in the 2U structure and interconnected via bacBus PCBs. CAN bus termination (120 ohm) is placed at each end of the stacked bus (EPS and CM5 ends).
 
-Each bacBus interconnect PCB bridges a 17.5 mm gap between boards. CAN bus termination (120 ohm) is placed at each end of the bus.
+Each bacBus interconnect PCB bridges the gap between stacked boards. Maximum bus length is approximately 450 mm for a 4U configuration.
 
 ### 2.4 Software Stack Overview
 
@@ -266,8 +272,8 @@ graph TD
     end
 
     subgraph HW["HARDWARE"]
-        HW1["CM5 + MCP251863"]
-        HW2["STM32F405 + MCP251863"]
+        HW1["CM5 + MCP251863 SPI CAN FD"]
+        HW2["STM32F405 + bxCAN native + ATA6571"]
     end
 
     APP --> SVC --> COM --> HAL --> OS --> HW
@@ -363,7 +369,7 @@ Each node on the CAN bus is assigned a unique identifier. Node IDs determine CAN
 
 | Interface | Controller | Connected To |
 |-----------|-----------|--------------|
-| CAN FD | MCP251863 via SPI | bacBus (all nodes) |
+| CAN | bxCAN (STM32 native) + ATA6571 transceiver | bacBus (all nodes) |
 | SPI | STM32F405 native | SX1276 LoRa transceiver |
 | UART | STM32F405 native | GNSS receiver |
 | I2C | STM32F405 native | BNO086 IMU, 2x INA260, DS3231 RTC |
@@ -431,7 +437,7 @@ graph TD
 
 | Interface | Controller | Connected To |
 |-----------|-----------|--------------|
-| CAN | bxCAN (STM32 native) or MCP251863 | bacBus (all nodes) |
+| CAN | bxCAN (STM32 native) + ATA6571 transceiver | bacBus (all nodes) |
 | ADC | STM32 native | Battery voltage, solar panel voltage |
 | I2C | STM32 native | INA260 current sensors, temperature sensors |
 | GPIO | STM32 native | Power switches, deployment switches, RBF |
@@ -586,14 +592,16 @@ stateDiagram-v2
 | Parameter | Value |
 |-----------|-------|
 | Bus Standard | CAN 2.0A (11-bit ID) or CAN FD (depends on protocol selection) |
-| CAN Controller | MCP251863T-H/SS (SPI-based CAN FD, on CM5 and MCU carriers) |
+| CAN Interface (CM5) | MCP251863T-H/SS (SPI CAN FD controller with integrated transceiver) |
+| CAN Interface (MCU-1, MCU-2) | bxCAN (STM32F405 native) + ATA6571 transceiver |
+| CAN Interface (EPS) | bxCAN (STM32 native) + ATA6571 transceiver |
 | Bit Rate | 500 kbps nominal (to be validated on hardware) |
 | Termination | 120 ohm at each end of the bus |
 | Topology | Linear bus via bacBus M.2 interconnects |
 | Redundancy | Dual bus (Bus A / Bus B) planned for flight hardware |
 | Max Bus Length | Approximately 227 mm (2U internal diagonal) |
 
-> **Note:** The MCP251863 supports CAN FD, but whether FD capabilities are used depends on the protocol selection. SpaceCAN uses CAN 2.0A with 11-bit IDs. CSP uses CAN 2.0B with 29-bit extended IDs. See AD-9.
+> **Note:** The MCP251863 (SPI CAN FD controller with integrated transceiver) is used only on the CM5, which has no native CAN peripheral. MCU-1, MCU-2, and EPS use the STM32 native bxCAN controller with an ATA6571 CAN transceiver. SpaceCAN uses CAN 2.0A with 11-bit IDs. CSP uses CAN 2.0B with 29-bit extended IDs. See AD-9.
 
 ### 5.2 Protocol Requirements
 
@@ -918,16 +926,16 @@ sequenceDiagram
 
     par MCU-1 Boot
         MCU1->>MCU1: Boot Zephyr RTOS
-        MCU1->>MCU1: Init CAN controller MCP251863
+        MCU1->>MCU1: Init bxCAN + ATA6571
         MCU1->>MCU1: Listen for heartbeat
     and MCU-2 Boot
         MCU2->>MCU2: Boot Zephyr RTOS
-        MCU2->>MCU2: Init CAN controller MCP251863
+        MCU2->>MCU2: Init bxCAN + ATA6571
         MCU2->>MCU2: Listen for heartbeat
     and OBC Boot
         OBC->>OBC: Boot Linux kernel - CM5 slower
         OBC->>OBC: Start flight software services
-        OBC->>OBC: Init CAN SocketCAN + MCP251863
+        OBC->>OBC: Init CAN SocketCAN + MCP251863 SPI
     end
 
     MCU1-->>OBC: Report IDLE
@@ -1243,7 +1251,7 @@ This section defines the development milestones for the flight software. Each mi
 
 **Scope:**
 - Zephyr workspace setup (west manifest, board definitions)
-- MCP251863 CAN FD driver validation on STM32F405
+- CAN driver validation: bxCAN + ATA6571 on STM32F405; MCP251863 SPI CAN FD on CM5
 - CAN loopback test on a single node
 - Two-node CAN message exchange (TX → RX verified)
 
@@ -1341,9 +1349,9 @@ Telecommand IDs are allocated per node in blocks of 256.
 
 | # | Risk / Open Question | Impact | Mitigation / Next Step |
 |---|---------------------|--------|----------------------|
-| R1 | MCP251863 Zephyr driver (`can_mcp251xfd`) has a silent init failure bug (Zephyr #73586) | CAN bus may not initialize on hardware | Monitor Zephyr issue; test with latest main; prepare workaround patch if needed |
+| R1 | MCP251863 Zephyr driver (`can_mcp251xfd`) has a silent init failure bug ([Zephyr #73586](https://github.com/zephyrproject-rtos/zephyr/issues/73586)) — affects CM5 only; MCU/EPS use bxCAN native | CAN bus may not initialize on CM5 | Monitor Zephyr issue; test with latest main; prepare workaround patch if needed |
 | R2 | EPS controller does not exist yet — all EPS software functions are [PLANNED] | No power cycling, no Tier 1 watchdog, no autonomous SAFE mode | Design EPS controller board; define EPS firmware scope; substitute with manual/external watchdog for testing |
-| R3 | MCU Carrier Board v1r1 is archived — redesign pending | Cannot test dual-MCU CAN topology on flight hardware | Use dev kit boards (MicroMod ATP + MCP251863 breakout) for initial testing |
+| R3 | MCU Carrier Boards (separate MCU-1 and MCU-2 boards) — redesign pending | Cannot test MCU CAN topology on flight hardware | Use dev kit boards (MicroMod ATP + CAN breakout) for initial testing |
 | R4 | CAN bus never tested on CM5 Carrier Board | OBC CAN integration may have unknown issues | Prioritize CAN loopback test (IT-01) on CM5 board |
 | R5 | SpaceCAN FreeRTOS reference implementation is archived, no Zephyr port exists | 3-6 month porting effort if SpaceCAN is selected | Evaluate CSP (existing Zephyr module) vs SpaceCAN porting cost before protocol decision |
 | R6 | No link budget analysis for LoRa 868 MHz in LEO | RF link may not close at desired data rate | Perform link margin calculation before finalizing LoRa parameters |
