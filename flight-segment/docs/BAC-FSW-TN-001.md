@@ -1,8 +1,8 @@
 # Communication Protocol Trade Study
 
 **Document ID:** BAC-FSW-TN-001
-**Version:** 0.2.0 (Draft)
-**Date:** 2026-02-26
+**Version:** 0.2.1 (Draft)
+**Date:** 2026-02-27
 **Status:** Draft — Community Review
 **License:** CC BY-SA 4.0
 
@@ -171,6 +171,7 @@ Each service uses a (service_id, subtype) encoding in the CAN payload. See Appen
 | micropython-spacecan | MicroPython | Microcontrollers | Active |
 | freertos-spacecan | C | FreeRTOS | Archived (16 commits, last activity 2020) |
 | mbed-spacecan | C++ | Mbed | Archived (3 commits) |
+| rust-spacecan | Rust | Embedded / host | Active — https://github.com/s7g4/rust-spacecan |
 
 **Zephyr RTOS support: None.**
 
@@ -506,7 +507,7 @@ No Zephyr implementation of SpaceCAN exists. The only C reference is `freertos-s
 
 | Component | Scope | Dependencies |
 |-----------|-------|-------------|
-| CAN driver integration | Write Zephyr `can_send()`/`can_add_rx_filter()` wrappers for MCP251863 via SPI | Zephyr CAN API, MCP251xFD driver |
+| CAN driver integration | Write Zephyr `can_send()`/`can_add_rx_filter()` wrappers for bxCAN (STM32) and MCP251863 SPI (CM5) | Zephyr CAN API, bxCAN driver, MCP251xFD driver |
 | Heartbeat module | Implement heartbeat TX (controller) and RX timeout (responder) with Zephyr timers | Zephyr k_timer, CAN driver |
 | Time distribution | Implement CCSDS CUC/CDS encoding, SYNC generation, time broadcast | CAN driver, Zephyr RTC subsystem |
 | Packet protocol | Implement fragmentation/reassembly with frame counters and 1536B max | CAN driver, buffer management |
@@ -516,7 +517,7 @@ No Zephyr implementation of SpaceCAN exists. The only C reference is `freertos-s
 
 **Risk factors:**
 - The FreeRTOS reference uses FreeRTOS-specific APIs (tasks, queues, semaphores) that have no 1:1 mapping to Zephyr primitives
-- The MCP251863 uses SPI-to-CAN, not native bxCAN — the reference implementation assumes native CAN
+- The CM5 uses MCP251863 SPI-to-CAN (not native bxCAN) — the reference implementation assumes native CAN. STM32 nodes (MCU-1, MCU-2, EPS) use native bxCAN + ATA6571 transceiver, which is a closer match to the reference
 - No existing test suite or CI infrastructure for validation
 - Single developer creating a new module increases bus factor risk
 
@@ -530,12 +531,12 @@ libcsp provides an official Zephyr module (`libcsp-zephyr`) with CAN driver supp
 |-----------|-------|-------------|
 | West manifest entry | Add libcsp and libcsp-zephyr to `west.yml` | None |
 | Kconfig configuration | Set `CONFIG_CSP_HAVE_CAN=y`, buffer sizes, thread priorities | Zephyr build system |
-| CAN interface setup | Call `csp_can_open_and_add_interface()` with MCP251863 device | Zephyr CAN driver for MCP251xFD |
+| CAN interface setup | Call `csp_can_open_and_add_interface()` with bxCAN device (STM32) or MCP251863 device (CM5) | Zephyr CAN driver (bxCAN or MCP251xFD) |
 | Routing table | Configure static routes for 4-node topology | CSP API |
 | Application services | Implement heartbeat, time sync, HK as application-layer code on CSP ports | CSP socket API |
 
 **Risk factors:**
-- The MCP251863 SPI-to-CAN driver in Zephyr (`mcp251xfd`) needs validation for CAN 2.0B extended frame mode
+- The CM5 MCP251863 SPI-to-CAN driver in Zephyr (`mcp251xfd`) needs validation for CAN 2.0B extended frame mode (CM5-specific risk; STM32 nodes use native bxCAN which is well-tested in Zephyr)
 - libcsp-zephyr test coverage is limited (test harness exists but not comprehensive)
 - Application services (heartbeat, time, HK) are not provided by CSP — they must be designed and implemented
 
@@ -567,7 +568,7 @@ The hybrid approach uses CSP for transport and implements SpaceCAN-style service
 |--------|--------------|-----------------|--------|
 | Transport layer | Write from scratch | Ready (Zephyr module) | Ready (Zephyr module) |
 | Application services | Built into protocol | Write from scratch | Write from scratch |
-| CAN driver work | Adapt FreeRTOS to Zephyr CAN API | Validate MCP251xFD with libcsp | Same as CSP |
+| CAN driver work | Adapt FreeRTOS to Zephyr CAN API | Validate bxCAN (STM32) + MCP251xFD (CM5) with libcsp | Same as CSP |
 | Test infrastructure | Create from scratch | Partial (libcsp tests) | Partial + custom |
 | Documentation | SpaceCAN spec exists | CSP docs exist | Both + custom service docs |
 | Incremental delivery | Difficult (tightly coupled) | Natural (service by service) | Natural (service by service) |
@@ -635,7 +636,7 @@ Protocol selection for a CubeSat mission is a high-impact architectural decision
 - **ECSS-E-HB-40A** (Software Engineering Handbook) prescribes a technology validation step for components without prior mission heritage on the target platform [R28]
 - The CubeSat Design Specification (CalPoly Rev. 14.1) recommends prototype testing of all custom interfaces [R29]
 
-The CSP Zephyr module has not been validated on the MCP251863 SPI-to-CAN controller specifically. While the Zephyr MCP251xFD driver exists, the combination of `libcsp` + `MCP251xFD` + `STM32F405` + `SPI` has not been verified in any known CubeSat project.
+The CSP Zephyr module has not been validated on the BAC target hardware. The STM32F405 MCU nodes use native bxCAN + ATA6571 transceiver (well-supported in Zephyr), while the CM5 uses an MCP251863 SPI CAN FD controller (Zephyr `can_mcp251xfd` driver). The combination of `libcsp` + `bxCAN` + `STM32F405` is expected to work but has not been verified in any known CubeSat project. The CM5-specific `MCP251xFD` SPI path carries additional risk (see [Zephyr #73586](https://github.com/zephyrproject-rtos/zephyr/issues/73586)).
 
 #### 4.7.2 PoC Scope
 
@@ -643,18 +644,18 @@ The minimum viable PoC validates the transport layer on target hardware:
 
 | Test | Description | Success Criterion |
 |------|-------------|-------------------|
-| T1: CAN frame TX/RX | Send and receive CAN frames between two STM32F405 nodes via MCP251863 | Frames received without error at 500 kbps |
+| T1: CAN frame TX/RX | Send and receive CAN frames between two STM32F405 nodes via bxCAN + ATA6571 | Frames received without error at 500 kbps |
 | T2: CSP ping | Initialize libcsp on both nodes, exchange CSP ping messages over CAN | `csp_ping()` returns successfully |
 | T3: Heartbeat exchange | Implement heartbeat broadcast at 2 Hz, verify reception on second node | Heartbeat counter increments without gaps over 10 minutes |
 | T4: Fragmented transfer | Send a message larger than 8 bytes (e.g., 64-byte HK packet) via CSP | Full payload received and verified |
 | T5: Bus error recovery | Disconnect and reconnect CAN bus during active communication | Communication resumes within heartbeat timeout window |
-| T6: Dual-bus failover | Simulate Bus A failure (disconnect), verify failover to Bus B | Traffic switches to Bus B within defined timeout |
+| T6: CAN pair failover | Simulate CAN_1 failure (disconnect), verify failover to CAN_2 on same bacBus | Traffic switches to CAN_2 within defined timeout |
 
 #### 4.7.3 Required Hardware
 
 - 2x SparkFun MicroMod STM32 Processor Board
 - 2x SparkFun MicroMod Main Board (or equivalent carrier with M.2 Key-M)
-- 2x MCP251863 CAN controller breakout (or bacBus prototype PCB)
+- 2x ATA6571 CAN transceiver breakout (or bacBus prototype PCB with CAN transceivers)
 - CAN bus termination resistors (120 ohm)
 - Logic analyzer or CAN bus analyzer (recommended: Peak PCAN-USB or similar)
 
@@ -709,7 +710,7 @@ This alternative becomes more attractive if:
 
 Based on the analysis in Section 4.7, the recommended path forward is:
 
-1. **PoC validation** — Build a minimal CSP-over-CAN prototype on two STM32F405 nodes with MCP251863 to validate the transport layer (tests T1-T6 from Section 4.7.2)
+1. **PoC validation** — Build a minimal CSP-over-CAN prototype on two STM32F405 nodes with bxCAN + ATA6571 to validate the transport layer (tests T1-T6 from Section 4.7.2)
 2. **Community review** — Present the PoC results and this trade study to the BAC community in #flight-software
 3. **Protocol decision** — Select the final approach (CSP, Hybrid, or SpaceCAN) based on PoC results and community input
 4. **Service implementation** — Implement application-layer services incrementally
@@ -722,7 +723,7 @@ This PoC-first approach de-risks the protocol decision by providing empirical da
 2. Is the controller/responder limitation of SpaceCAN acceptable for this mission?
 3. Does the community have capacity to develop a SpaceCAN Zephyr module from scratch?
 4. Is ECSS protocol compliance a firm requirement or a nice-to-have?
-5. Is hardware available for PoC testing (2x SparkFun MicroMod STM32 + MCP251863)?
+5. Is hardware available for PoC testing (2x SparkFun MicroMod STM32 + ATA6571 CAN transceiver)?
 
 ---
 
@@ -745,7 +746,7 @@ Regardless of the protocol selection, the implementation follows the sequence pr
 ### Phase 3: Initial Zephyr Configuration
 
 - Set up west workspace with Zephyr and selected protocol module
-- Create custom board definition for SparkFun MicroMod STM32 (MCP251863 CAN)
+- Create custom board definition for SparkFun MicroMod STM32 (bxCAN + ATA6571)
 - Build and flash hello-world CAN communication on two nodes
 - Validate CAN bus communication on physical hardware
 
@@ -945,3 +946,4 @@ For the BAC 4-node configuration (OBC=0, EPS=1, MCU-1=2, MCU-2=3):
 |---------|------|--------|-------------|
 | 0.1.0 | 2026-02-24 | G. Ito | Initial draft — SpaceCAN vs CSP evaluation with hybrid recommendation |
 | 0.2.0 | 2026-02-26 | G. Ito | Add bandwidth analysis, implementation effort comparison, failure modes, PoC recommendation. Rename document ID to BAC-FSW-TN-001. Add references [R15]-[R29]. |
+| 0.2.1 | 2026-02-27 | G. Ito | PR #7 corrections — CAN hardware split (bxCAN + ATA6571 for STM32, MCP251863 for CM5 only), add Rust SpaceCAN reference, CAN_1/CAN_2 failover terminology |
