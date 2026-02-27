@@ -880,6 +880,19 @@ Telemetry frames destined for RF downlink (LoRa or Notecard) are encoded using *
 
 > **Note:** The CDDL schema defining the telemetry frame structure will be developed during the protocol implementation phase and maintained under version control alongside the flight software. Ground segment decoders will be generated from the same schema.
 
+#### 6.3.3 Future UHF Radio and SatNOGS COMMS Compatibility
+
+The current architecture uses LoRa (SX1276, 868 MHz) on MCU-1 and LTE (Notecard) on MCU-2 for RF links. A future upgrade to a dedicated UHF transceiver — such as the SatNOGS COMMS board — is anticipated.
+
+**Architectural provisions for UHF upgrade:**
+
+- **Encoding is radio-agnostic:** The CBOR encoding pipeline (Section 6.3.2) operates entirely on the OBC. The OBC produces encoded telemetry frames and passes them to a radio node via CAN. Replacing the LoRa transceiver on MCU-1 with a UHF radio requires no changes to the encoding layer — only the MCU-1 radio driver changes.
+- **CDDL schema supports SatNOGS decoding:** The same CDDL schema used to generate the zcbor encoder can generate a Kaitai Struct decoder for the SatNOGS DB, enabling any SatNOGS ground station to decode BAC telemetry regardless of the RF link used.
+- **SatNOGS COMMS integration path:** The SatNOGS COMMS board runs Zephyr RTOS with CAN-FD and could connect directly to the bacBus as a fifth CAN node, or replace MCU-1's radio subsystem. In either case, the CAN-side interface (fixed binary HK + CBOR telemetry frames) remains unchanged.
+- **No architectural changes required:** The separation between CAN-side encoding (fixed binary) and RF-side encoding (CBOR) ensures that adding or replacing a radio subsystem is a hardware and driver change, not an architectural change.
+
+> **Note:** Detailed UHF radio selection, link budget analysis, and SatNOGS COMMS integration are deferred to a future revision. The encoding architecture described here is designed to accommodate this upgrade without modification.
+
 ---
 
 ## 7. Boot and Initialization
