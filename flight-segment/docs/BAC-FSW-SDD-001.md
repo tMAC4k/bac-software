@@ -1,8 +1,8 @@
 # Build a CubeSat — Flight Software Architecture
 
 **Document ID:** BAC-FSW-SDD-001
-**Version:** 0.2.0 (Draft)
-**Date:** 2026-02-26
+**Version:** 0.3.0 (Draft)
+**Date:** 2026-02-27
 **Status:** Draft — Community Review
 **License:** CC BY-SA 4.0
 
@@ -37,11 +37,13 @@ This document defines the flight software architecture for the Build a CubeSat (
 
 This document serves as the baseline for community-driven development. All design decisions are subject to review and refinement as hardware matures and the community contributes.
 
+> **Dev Kit Configuration:** This document describes the architecture for the BAC Dev Kit v1 — a 2U form factor with 2× STM32F405 MCU nodes, 1× Raspberry Pi CM5 (serving as OBC), and 1× EPS controller. The Dev Kit configuration is intended for development and validation. Flight hardware configuration (node count, OBC selection, form factor) is TBD and may differ. Where the CM5 is described as the OBC, this reflects the Dev Kit v1 decision; flight OBC selection is an open architectural decision.
+
 ### 1.2 Scope
 
 This architecture covers the onboard flight software for all nodes within the BAC CubeSat flight segment:
 
-- On-Board Computer (OBC) on Raspberry Pi Compute Module 5
+- On-Board Computer (OBC) on Raspberry Pi Compute Module 5 (Dev Kit v1; flight OBC TBD)
 - Two Microcontroller Unit (MCU) nodes on STM32F405 (SparkFun MicroMod)
 - Electrical Power System (EPS) controller on STM32
 
@@ -58,7 +60,7 @@ Items outside this scope are listed in Section 1.6.
 | AD-5 | BAC Hardware Design — bac-hardware | BAC Project |
 | AD-6 | BAC Structure Design — bac-structure | BAC Project |
 | AD-7 | BAC Documentation — bac-docs | BAC Project |
-| AD-8 | bacBus Pinout v3r4 | BAC Project |
+| AD-8 | bacBus Pinout v3r4 (v4r1 in progress) | BAC Project |
 | AD-9 | BAC-FSW-TN-001 — Communication Protocol Trade Study | BAC Project |
 
 ### 1.4 Definitions and Acronyms
@@ -105,7 +107,8 @@ This architecture relies on the following assumptions. Each must be validated be
 | A7 | GNSS is available for most of the LEO orbit (acquisition time ~30-90 s after cold start) | Standard for LEO missions | On-orbit GNSS lock statistics |
 | A8 | LoRa 868 MHz is viable for LEO uplink/downlink at the selected link budget | Requires link budget analysis | Link margin calculation + ground test |
 | A9 | Total power budget supports all four nodes operating simultaneously in NOMINAL mode | Requires power budget analysis | EPS power budget document |
-| A10 | Single CAN bus is acceptable for development; dual-bus redundancy is deferred to flight hardware | Design decision | Risk acceptance |
+| A10 | Single bacBus (Bus A) with CAN_1/CAN_2 failover is acceptable for Dev Kit; dual bacBus (A+B) deferred to flight | Design decision | Risk acceptance |
+| A11 | CM5 serves as the OBC for the Dev Kit v1 configuration; flight OBC selection is TBD | Dev Kit v1 decision | Flight OBC trade study |
 
 ### 1.6 Out of Scope
 
@@ -177,7 +180,7 @@ graph TD
 
 | Node | Processor | Carrier Board | CAN Interface | OS | Status |
 |------|-----------|---------------|---------------|----|--------|
-| OBC | Raspberry Pi CM5 | CM5 Carrier v1r1 | MCP251863T-H/SS (SPI CAN FD) | Linux | Released (known issues) |
+| OBC (Dev Kit v1) | Raspberry Pi CM5 | CM5 Carrier v1r1 | MCP251863T-H/SS (SPI CAN FD) | Linux | Released (known issues) |
 | MCU-1 | STM32F405RGT6 (MicroMod) | MCU-1 Carrier (redesign pending) | bxCAN (native) + ATA6571 transceiver | Zephyr RTOS | Archived — redesign in progress |
 | MCU-2 | STM32F405RGT6 (MicroMod) | MCU-2 Carrier (redesign pending) | bxCAN (native) + ATA6571 transceiver | Zephyr RTOS | Archived — redesign in progress |
 | EPS | STM32 (TBD) | EPS Main Board + controller | bxCAN (native) + ATA6571 transceiver | Zephyr RTOS | Planned — no MCU on current board |
@@ -192,16 +195,21 @@ All inter-node communication uses the bacBus system — a custom interconnect st
 
 | Signal | Description | Usage |
 |--------|-------------|-------|
-| CAN_H | CAN Bus High | Primary inter-node communication |
-| CAN_L | CAN Bus Low | Primary inter-node communication |
+| CAN_1_H | CAN Bus 1 High | Primary inter-node communication |
+| CAN_1_L | CAN Bus 1 Low | Primary inter-node communication |
+| CAN_2_H | CAN Bus 2 High | Redundant CAN (failover within same bacBus) |
+| CAN_2_L | CAN Bus 2 Low | Redundant CAN (failover within same bacBus) |
 | SDA | I2C Data | Secondary / sensor bus |
 | SCL | I2C Clock | Secondary / sensor bus |
-| 5V | Power rail (2A max) | Distributed power |
-| 3V3 | Power rail (3A max) | Distributed power |
+| 5V_MAIN | Main 5V power rail | Distributed power (enabled by EPS MCU) |
+| 3V3_MAIN | Main 3.3V power rail | Distributed power (enabled by EPS MCU) |
+| 3V3_AUX | Auxiliary 3.3V LDO rail | EPS MCU bootstrap power (always on when battery connected) |
 | GND | Ground reference | Common ground |
 | RBF | Remove Before Flight | Launch inhibit signal |
 | DEPLOY | Deployment switch | Deployment detection |
-| VBAT | Battery voltage sense | Power monitoring |
+| VBAT | Battery voltage (2A per Zp/Zm, 4A total) | Power supply and monitoring |
+
+> **Note (bacBus v4r1):** The upcoming bacBus v4r1 pinout carries two CAN pairs (CAN_1 and CAN_2) per bacBus connector. The Dev Kit uses bacBus A only; failover occurs between CAN_1 and CAN_2 on the same bacBus. bacBus B is present on the EPS as a pass-through but is not actively used in the Dev Kit. VBAT supplies up to 4A total (2A per Zp/Zm side) and is a power rail, not just a sense line.
 
 **Physical Topology:**
 
@@ -316,9 +324,11 @@ Each node on the CAN bus is assigned a unique identifier. Node IDs determine CAN
 
 > **Note:** Node ID assignment depends on the selected communication protocol (see AD-9). In SpaceCAN, Node ID 0 is reserved for the Controller. In CSP, address assignment is flexible. The above allocation serves both models.
 
-### 3.2 OBC — On-Board Computer (CM5)
+### 3.2 OBC — On-Board Computer (CM5) [Dev Kit v1]
 
 **Role:** Central command authority, mission scheduler, payload operator, ground link manager, time authority.
+
+> **Dev Kit v1 Decision:** The Raspberry Pi CM5 serves as the OBC in the Dev Kit configuration. The CM5 was originally intended as a payload computer; its role as the central OBC is a Dev Kit v1 decision to enable early software development. Flight OBC selection is an open architectural decision — the CM5 may not be suitable as the permanent OBC due to power constraints (CM5 cannot run from the 3V3_AUX LDO rail and requires MAIN power rails to be active). See Assumption A11.
 
 **Responsibilities:**
 
@@ -412,26 +422,36 @@ Each node on the CAN bus is assigned a unique identifier. Node IDs determine CAN
 ```mermaid
 graph TD
     BAT["Battery Pack 2s2p 18650 LG MJ1 - 7.4V nominal"]
-    CHG["Solar Charger Module - TBD, must support 2S - solar input"]
-    BUCK["TPSM5D1806 Buck Module"]
-    R5V["5V at 4A"]
-    R3V3["3.3V at 4A"]
-    BUS5["bacBus 5V rail - All nodes"]
-    BUS3["bacBus 3V3 rail - All nodes"]
+    CHG["Solar Charger - BQ25306 dev kit / MPPT flight - solar input"]
+    LDO["LDO Regulator"]
+    AUX["3V3_AUX - always on when battery connected"]
+    EPSMCU["EPS MCU - powered from 3V3_AUX"]
+    BUCK["TPSM5D1806 Buck Module - enabled by EPS MCU"]
+    R5V["5V_MAIN at 4A"]
+    R3V3["3V3_MAIN at 4A"]
+    BUS5["bacBus 5V_MAIN rail - MCU-1, MCU-2, CM5"]
+    BUS3["bacBus 3V3_MAIN rail - MCU-1, MCU-2, CM5"]
 
-    BAT --> CHG
-    CHG --> BUCK
+    CHG --> BAT
+    BAT --> LDO --> AUX --> EPSMCU
+    EPSMCU -.->|enable| BUCK
+    BAT --> BUCK
     BUCK --> R5V --> BUS5
     BUCK --> R3V3 --> BUS3
 
     style BAT fill:#f0ad4e,stroke:#c77c25,color:#000
     style CHG fill:#5bc0de,stroke:#31b0d5,color:#000
+    style LDO fill:#8e6bb5,stroke:#5e3d85,color:#fff
+    style AUX fill:#8e6bb5,stroke:#5e3d85,color:#fff
+    style EPSMCU fill:#d9534f,stroke:#a33a37,color:#fff
     style BUCK fill:#5bc0de,stroke:#31b0d5,color:#000
     style R5V fill:#d9534f,stroke:#a33a37,color:#fff
     style R3V3 fill:#f0ad4e,stroke:#c77c25,color:#000
     style BUS5 fill:#5ba55b,stroke:#3a7a3a,color:#fff
     style BUS3 fill:#5ba55b,stroke:#3a7a3a,color:#fff
 ```
+
+> **Power Sequencing:** When the battery is connected, the LDO regulator produces 3V3_AUX immediately. The EPS MCU boots from 3V3_AUX, initializes its watchdog and CAN bus, and then enables the TPSM5D1806 buck converter to produce 5V_MAIN and 3V3_MAIN. All other nodes (MCU-1, MCU-2, CM5) require MAIN rails to operate. In SAFE mode, the MAIN rail status is TBD — they may be disabled to conserve power [PLANNED].
 
 **Hardware Interfaces (planned):**
 
@@ -458,6 +478,8 @@ This matrix defines data flows between nodes. Entries indicate the type of data 
 ### 3.7 Node Responsibility Matrix
 
 This matrix clarifies which node is responsible for each key function. Where boundaries between OBC and MCU nodes could be ambiguous, the "Notes" column explains the division.
+
+> **Note:** In this table, "OBC" refers to the CM5 in the Dev Kit v1 configuration. For flight, the OBC selection is TBD (see Assumption A11). Functions assigned to the OBC may be redistributed depending on the flight OBC choice.
 
 | Function | Responsible Node | Notes |
 |----------|-----------------|-------|
@@ -489,7 +511,7 @@ The CubeSat operates in one of the following system-level modes. The OBC is resp
 | Mode | Description | Active Subsystems | Power Profile |
 |------|-------------|-------------------|---------------|
 | **BOOT** | System initialization after power-on or reset | EPS, then sequential node startup | Minimal |
-| **SAFE** | Minimum operations; default after deployment or critical fault | EPS, OBC (minimal), Comms (beacon) | Low |
+| **SAFE** | Minimum operations; default after deployment or critical fault | EPS (3V3_AUX always on; MAIN rails TBD [PLANNED]) | Low |
 | **DETUMBLE** | Post-deployment attitude stabilization (ADCS actuators TBD) | EPS, OBC, ADCS | Low-Medium |
 | **COMMISSIONING** | Post-deployment checkout and subsystem calibration | All subsystems, reduced duty cycle | Medium |
 | **NOMINAL** | Standard orbital operations | All subsystems, normal duty cycle | Medium |
@@ -596,10 +618,10 @@ stateDiagram-v2
 | CAN Interface (MCU-1, MCU-2) | bxCAN (STM32F405 native) + ATA6571 transceiver |
 | CAN Interface (EPS) | bxCAN (STM32 native) + ATA6571 transceiver |
 | Bit Rate | 500 kbps nominal (to be validated on hardware) |
-| Termination | 120 ohm at each end of the bus |
+| Termination | 120 ohm at each end of the stacked bus |
 | Topology | Linear bus via bacBus M.2 interconnects |
-| Redundancy | Dual bus (Bus A / Bus B) planned for flight hardware |
-| Max Bus Length | Approximately 227 mm (2U internal diagonal) |
+| Redundancy | CAN_1 + CAN_2 per bacBus (failover within same bacBus); bacBus B pass-through on EPS (Dev Kit: bacBus A only) |
+| Max Bus Length | ~450 mm (4U stack maximum) |
 
 > **Note:** The MCP251863 (SPI CAN FD controller with integrated transceiver) is used only on the CM5, which has no native CAN peripheral. MCU-1, MCU-2, and EPS use the STM32 native bxCAN controller with an ATA6571 CAN transceiver. SpaceCAN uses CAN 2.0A with 11-bit IDs. CSP uses CAN 2.0B with 29-bit extended IDs. See AD-9.
 
@@ -679,29 +701,34 @@ graph LR
 
 ### 5.5 Bus Redundancy
 
-For flight configuration, dual CAN buses (Bus A and Bus B) provide physical redundancy. The active bus is determined by heartbeat monitoring.
+Each bacBus connector carries two CAN pairs (CAN_1 and CAN_2), providing physical redundancy within the same bacBus. The active CAN pair is determined by heartbeat monitoring.
+
+> **Dev Kit:** The Dev Kit uses bacBus A only. Failover occurs between CAN_1 and CAN_2 on the same bacBus. bacBus B is present on the EPS as a pass-through but is not actively used in the Dev Kit configuration. Full dual-bacBus (A + B) redundancy is planned for flight hardware.
 
 ```mermaid
 graph TD
-    BusA["Bus A - Primary"]
+    subgraph BUSA["bacBus A"]
+        CAN1["CAN_1 - Primary"]
+        CAN2["CAN_2 - Redundant"]
+    end
+
     OBC["OBC"]
     MCU1["MCU-1"]
     MCU2["MCU-2"]
     EPS["EPS"]
-    BusB["Bus B - Redundant"]
 
-    BusA --- OBC
-    BusA --- MCU1
-    BusA --- MCU2
-    BusA --- EPS
+    CAN1 --- OBC
+    CAN1 --- MCU1
+    CAN1 --- MCU2
+    CAN1 --- EPS
 
-    OBC --- BusB
-    MCU1 --- BusB
-    MCU2 --- BusB
-    EPS --- BusB
+    CAN2 --- OBC
+    CAN2 --- MCU1
+    CAN2 --- MCU2
+    CAN2 --- EPS
 
-    style BusA fill:#4a90d9,stroke:#2c5f8a,color:#fff
-    style BusB fill:#f0ad4e,stroke:#c77c25,color:#000
+    style CAN1 fill:#4a90d9,stroke:#2c5f8a,color:#fff
+    style CAN2 fill:#f0ad4e,stroke:#c77c25,color:#000
     style OBC fill:#4a90d9,stroke:#2c5f8a,color:#fff
     style MCU1 fill:#5ba55b,stroke:#3a7a3a,color:#fff
     style MCU2 fill:#5ba55b,stroke:#3a7a3a,color:#fff
@@ -709,15 +736,15 @@ graph TD
 ```
 
 **Failover Procedure:**
-1. OBC transmits heartbeat frames on the active bus (Bus A by default)
-2. All nodes listen for heartbeat on the active bus
-3. If a node misses N consecutive heartbeats, it switches to the alternate bus
-4. OBC initiates bus switchover by stopping heartbeat on Bus A and starting on Bus B
-5. Nodes detect heartbeat on Bus B and adopt it as the new active bus
+1. OBC transmits heartbeat frames on the active CAN pair (CAN_1 by default)
+2. All nodes listen for heartbeat on the active CAN pair
+3. If a node misses N consecutive heartbeats, it switches to CAN_2 on the same bacBus
+4. OBC initiates pair switchover by stopping heartbeat on CAN_1 and starting on CAN_2
+5. Nodes detect heartbeat on CAN_2 and adopt it as the new active pair
 
 **Bus Access Architecture:**
-- **Selective Access:** Single CAN controller with two transceivers and a multiplexer (cost-effective, one bus active at a time)
-- **Parallel Access:** Dual CAN controllers, one per bus (allows monitoring both buses simultaneously; recommended for EPS as the system watchdog)
+- **Selective Access:** Single CAN controller with multiplexer between CAN_1 and CAN_2 transceivers (one pair active at a time)
+- **Parallel Access (planned):** Two CAN controllers + two transceivers per node, allowing simultaneous monitoring of CAN_1 and CAN_2 (recommended for EPS as the system watchdog)
 
 ---
 
@@ -783,10 +810,10 @@ Each node maintains a set of housekeeping parameters reported periodically or on
 | System mode | u8 | enum | 1 Hz |
 | IMU quaternion (w,x,y,z) | 4 x f32 | — | 10 Hz |
 | IMU acceleration (x,y,z) | 3 x f32 | m/s2 | 10 Hz |
-| Bus voltage (INA260-0) | f32 | V | 1 Hz |
-| Bus current (INA260-0) | f32 | A | 1 Hz |
 | Bus voltage (INA260-1) | f32 | V | 1 Hz |
 | Bus current (INA260-1) | f32 | A | 1 Hz |
+| Bus voltage (INA260-2) | f32 | V | 1 Hz |
+| Bus current (INA260-2) | f32 | A | 1 Hz |
 
 **MCU-1 Housekeeping Parameters:**
 
@@ -838,10 +865,11 @@ Each node maintains a set of housekeeping parameters reported periodically or on
 | Battery charge state | u8 | percent | 0.1 Hz |
 | Solar panel voltage (x4 sides) | 4 x f32 | V | 1 Hz |
 | Solar panel current (x4 sides) | 4 x f32 | A | 1 Hz |
-| 5V rail voltage | f32 | V | 1 Hz |
-| 5V rail current | f32 | A | 1 Hz |
-| 3V3 rail voltage | f32 | V | 1 Hz |
-| 3V3 rail current | f32 | A | 1 Hz |
+| 5V_MAIN rail voltage | f32 | V | 1 Hz |
+| 5V_MAIN rail current | f32 | A | 1 Hz |
+| 3V3_MAIN rail voltage | f32 | V | 1 Hz |
+| 3V3_MAIN rail current | f32 | A | 1 Hz |
+| 3V3_AUX rail voltage | f32 | V | 1 Hz |
 | Power switch states | u8 | bitmask | 1 Hz |
 | EPS temperature | f32 | deg C | 1 Hz |
 | Charger status | u8 | enum | 1 Hz |
@@ -916,13 +944,13 @@ sequenceDiagram
     participant MCU2 as MCU-2
     participant OBC
 
-    Note over EPS: Power on - battery connected
+    Note over EPS: Battery connected - 3V3_AUX LDO powers EPS MCU
+    EPS->>EPS: Init from 3V3_AUX (always-on LDO rail)
     EPS->>EPS: Init watchdog, ADC, power monitoring
-    EPS->>EPS: Initialize CAN bus
+    EPS->>EPS: Initialize bxCAN + ATA6571
     EPS->>EPS: Begin bootstrap heartbeat transmission
-    EPS->>MCU1: Enable 5V / 3V3 rails
-    EPS->>MCU2: Enable 5V / 3V3 rails
-    EPS->>OBC: Enable 5V / 3V3 rails
+    EPS->>EPS: Enable 5V_MAIN + 3V3_MAIN rails (TPSM5D1806)
+    Note over MCU1,OBC: MAIN rails now active - other nodes can boot
 
     par MCU-1 Boot
         MCU1->>MCU1: Boot Zephyr RTOS
@@ -963,9 +991,9 @@ sequenceDiagram
 
 After successful initialization, the system enters SAFE mode by default. In SAFE mode:
 
-- EPS maintains power distribution (no load shedding unless battery critical)
-- OBC runs minimal processes (no payload, no scheduled tasks)
-- MCU-1 transmits beacon-only telemetry (minimal LoRa packets at low duty cycle)
+- EPS keeps 3V3_AUX active (always on); MAIN rails (5V_MAIN, 3V3_MAIN) status is TBD — may be disabled to conserve power [PLANNED]
+- OBC runs minimal processes (no payload, no scheduled tasks) — requires MAIN rails active
+- MCU-1 transmits beacon-only telemetry (minimal LoRa packets at low duty cycle) — requires MAIN rails active
 - MCU-2 enters idle (Notecard in low-power sleep mode)
 - All non-essential peripherals powered down
 - System awaits ground command to transition to NOMINAL or DETUMBLE
@@ -1204,7 +1232,7 @@ graph TD
 | S1 | Software-in-the-Loop (SIL) | All nodes simulated on host, vCAN bus | None (host PC only) |
 | S2 | Processor-in-the-Loop (PIL) | MCU firmware on QEMU or Zephyr native_sim, OBC on host | None (host PC only) |
 | S3 | Hardware-in-the-Loop (HIL) | Real hardware nodes on physical CAN bus | Dev kit boards + CAN wiring |
-| S4 | Flatsat | Full flight-representative hardware on bench | Complete dev kit assembly |
+| S4 | Dev Kit | Full flight-representative hardware on bench | Complete dev kit assembly |
 
 ### 10.3 Integration Test Cases
 
@@ -1342,6 +1370,7 @@ Telecommand IDs are allocated per node in blocks of 256.
 |---------|------|--------|-------------|
 | 0.1.0 | 2026-02-24 | G. Ito | Initial draft — node roles, modes, communication, FDIR |
 | 0.2.0 | 2026-02-26 | G. Ito | Issue #6 response — assumptions, [PLANNED] tags, CBOR encoding, time fallback chain, responsibility matrix, roadmap, risks, acceptance criteria |
+| 0.3.0 | 2026-02-27 | G. Ito | PR #7 review corrections — CM5 as Dev Kit v1 OBC (B1), 3V3_AUX power rail (B2), CAN hardware split bxCAN/MCP251863 (B3), bacBus v4r1 CAN_1/CAN_2 (B4), separate MCU carrier boards (B5) |
 
 ---
 
