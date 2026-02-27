@@ -201,8 +201,8 @@ All inter-node communication uses the bacBus system — a custom interconnect st
 | CAN_2_L | CAN Bus 2 Low | Redundant CAN (failover within same bacBus) |
 | SDA | I2C Data | Secondary / sensor bus |
 | SCL | I2C Clock | Secondary / sensor bus |
-| 5V_MAIN | Main 5V power rail | Distributed power (enabled by EPS MCU) |
-| 3V3_MAIN | Main 3.3V power rail | Distributed power (enabled by EPS MCU) |
+| 5V_MAIN | Main 5V power rail | Distributed power (enabled by EPS MCU). EPS provides separate 5V rails per bacBus (A and B) |
+| 3V3_MAIN | Main 3.3V power rail | Distributed power (enabled by EPS MCU). EPS provides separate 3V3 rails per bacBus (A and B) |
 | 3V3_AUX | Auxiliary 3.3V LDO rail | EPS MCU bootstrap power (always on when battery connected) |
 | GND | Ground reference | Common ground |
 | RBF | Remove Before Flight | Launch inhibit signal |
@@ -810,10 +810,10 @@ Each node maintains a set of housekeeping parameters reported periodically or on
 | System mode | u8 | enum | 1 Hz |
 | IMU quaternion (w,x,y,z) | 4 x f32 | — | 10 Hz |
 | IMU acceleration (x,y,z) | 3 x f32 | m/s2 | 10 Hz |
-| Bus voltage (INA260-1) | f32 | V | 1 Hz |
-| Bus current (INA260-1) | f32 | A | 1 Hz |
-| Bus voltage (INA260-2) | f32 | V | 1 Hz |
-| Bus current (INA260-2) | f32 | A | 1 Hz |
+| 5V rail voltage (INA260-1) | f32 | V | 1 Hz |
+| 5V rail current (INA260-1) | f32 | A | 1 Hz |
+| 3V3 rail voltage (INA260-2) | f32 | V | 1 Hz |
+| 3V3 rail current (INA260-2) | f32 | A | 1 Hz |
 
 **MCU-1 Housekeeping Parameters:**
 
@@ -865,10 +865,10 @@ Each node maintains a set of housekeeping parameters reported periodically or on
 | Battery charge state | u8 | percent | 0.1 Hz |
 | Solar panel voltage (x4 sides) | 4 x f32 | V | 1 Hz |
 | Solar panel current (x4 sides) | 4 x f32 | A | 1 Hz |
-| 5V_MAIN rail voltage | f32 | V | 1 Hz |
-| 5V_MAIN rail current | f32 | A | 1 Hz |
-| 3V3_MAIN rail voltage | f32 | V | 1 Hz |
-| 3V3_MAIN rail current | f32 | A | 1 Hz |
+| 5V_MAIN rail voltage (per bacBus) | f32 | V | 1 Hz |
+| 5V_MAIN rail current (per bacBus) | f32 | A | 1 Hz |
+| 3V3_MAIN rail voltage (per bacBus) | f32 | V | 1 Hz |
+| 3V3_MAIN rail current (per bacBus) | f32 | A | 1 Hz |
 | 3V3_AUX rail voltage | f32 | V | 1 Hz |
 | Power switch states | u8 | bitmask | 1 Hz |
 | EPS temperature | f32 | deg C | 1 Hz |
