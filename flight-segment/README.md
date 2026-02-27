@@ -20,4 +20,4 @@ Architecture definition phase. No flight software code yet.
 3. **Zephyr workspace setup** — west manifest, board definitions, CAN validation
 4. **Protocol implementation** — heartbeat, time sync, housekeeping, telecommand
 5. **Application integration** — node-specific tasks, FDIR, mode management
-6. **Simulation and testing** — vCAN, SIL, HIL, flatsat
+6. **Simulation and testing** — vCAN, SIL, HIL, dev kit
