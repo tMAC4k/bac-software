@@ -1,0 +1,6 @@
+if BOARD_MICROMOD_STM32F405
+
+config BOARD
+	default "micromod_stm32f405"
+
+endif # BOARD_MICROMOD_STM32F405
