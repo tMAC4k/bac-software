@@ -4,6 +4,7 @@
 
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/sys/atomic.h>
 
 #include <csp/csp.h>
 
@@ -19,8 +20,8 @@ static K_THREAD_STACK_DEFINE(hb_rx_stack, HB_RX_STACK_SIZE);
 static struct k_thread hb_tx_thread;
 static struct k_thread hb_rx_thread;
 
-static uint32_t tx_seq;
-static uint32_t rx_gap_count;
+static atomic_t tx_seq;
+static atomic_t rx_gap_count;
 static bac_heartbeat_loss_cb_t loss_callback;
 
 static void hb_tx_task(void *p1, void *p2, void *p3)
@@ -54,10 +55,11 @@ static void hb_tx_task(void *p1, void *p2, void *p3)
 
 		struct bac_heartbeat *hb =
 			(struct bac_heartbeat *)pkt->data;
-		hb->node_state = 1; /* NOMINAL */
+		hb->node_state = BAC_NODE_NOMINAL;
 		hb->error_count = 0;
+		/* k_uptime_get_32() wraps at ~49.7 days — acceptable for PoC */
 		hb->uptime_ms = k_uptime_get_32();
-		hb->seq = tx_seq++;
+		hb->seq = (uint32_t)atomic_inc(&tx_seq);
 
 		pkt->length = sizeof(struct bac_heartbeat);
 
@@ -79,7 +81,7 @@ static void hb_rx_task(void *p1, void *p2, void *p3)
 	csp_packet_t *pkt;
 	uint32_t last_seq = UINT32_MAX;
 	uint32_t miss_count = 0;
-	int64_t last_rx_time = 0;
+	int64_t last_rx_time = k_uptime_get();
 	int64_t timeout_ms = (int64_t)CONFIG_BAC_HEARTBEAT_INTERVAL_MS *
 			     CONFIG_BAC_HEARTBEAT_MISS_THRESHOLD;
 
@@ -93,18 +95,17 @@ static void hb_rx_task(void *p1, void *p2, void *p3)
 		conn = csp_accept(&sock, CONFIG_BAC_HEARTBEAT_INTERVAL_MS);
 		if (conn == NULL) {
 			/* Timeout — check if we've lost the peer */
-			if (last_rx_time > 0) {
-				int64_t elapsed = k_uptime_get() - last_rx_time;
-				if (elapsed > timeout_ms) {
-					miss_count++;
-					LOG_WRN("HB RX: peer lost — %lld ms "
-						"since last HB (miss #%u)",
-						elapsed, miss_count);
-					if (loss_callback) {
-						loss_callback(
-						    CONFIG_BAC_PEER_ADDRESS,
-						    miss_count);
-					}
+			int64_t elapsed = k_uptime_get() - last_rx_time;
+
+			if (elapsed > timeout_ms) {
+				miss_count++;
+				LOG_WRN("HB RX: peer lost — %lld ms "
+					"since last HB (miss #%u)",
+					elapsed, miss_count);
+				if (loss_callback) {
+					loss_callback(
+					    CONFIG_BAC_PEER_ADDRESS,
+					    miss_count);
 				}
 			}
 			continue;
@@ -119,7 +120,7 @@ static void hb_rx_task(void *p1, void *p2, void *p3)
 			if (last_seq != UINT32_MAX &&
 			    hb->seq != last_seq + 1) {
 				uint32_t gap = hb->seq - last_seq - 1;
-				rx_gap_count += gap;
+				atomic_add(&rx_gap_count, gap);
 				LOG_WRN("HB RX: gap detected — expected "
 					"seq %u, got %u (%u missed)",
 					last_seq + 1, hb->seq, gap);
@@ -141,7 +142,7 @@ static void hb_rx_task(void *p1, void *p2, void *p3)
 
 void bac_heartbeat_tx_start(void)
 {
-	tx_seq = 0;
+	atomic_set(&tx_seq, 0);
 
 	k_thread_create(&hb_tx_thread, hb_tx_stack,
 			K_THREAD_STACK_SIZEOF(hb_tx_stack),
@@ -152,7 +153,7 @@ void bac_heartbeat_tx_start(void)
 
 void bac_heartbeat_rx_start(bac_heartbeat_loss_cb_t loss_cb)
 {
-	rx_gap_count = 0;
+	atomic_set(&rx_gap_count, 0);
 	loss_callback = loss_cb;
 
 	k_thread_create(&hb_rx_thread, hb_rx_stack,
@@ -164,10 +165,10 @@ void bac_heartbeat_rx_start(bac_heartbeat_loss_cb_t loss_cb)
 
 uint32_t bac_heartbeat_get_seq(void)
 {
-	return tx_seq;
+	return (uint32_t)atomic_get(&tx_seq);
 }
 
 uint32_t bac_heartbeat_get_rx_gaps(void)
 {
-	return rx_gap_count;
+	return (uint32_t)atomic_get(&rx_gap_count);
 }

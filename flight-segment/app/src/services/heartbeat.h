@@ -9,9 +9,14 @@
 /** CSP port for heartbeat service (SDD-001 §5). */
 #define BAC_CSP_PORT_HEARTBEAT 8
 
+/** Node operating state (SDD-001 §4). */
+enum bac_node_state {
+	BAC_NODE_NOMINAL = 1,
+};
+
 /** Heartbeat payload — broadcast periodically by each node. */
 struct bac_heartbeat {
-	uint8_t  node_state;    /* Operating mode enum */
+	uint8_t  node_state;    /* enum bac_node_state */
 	uint16_t error_count;   /* Cumulative error counter */
 	uint32_t uptime_ms;     /* Milliseconds since boot */
 	uint32_t seq;           /* Sequence number */
