@@ -1,0 +1,97 @@
+/* SPDX-License-Identifier: Apache-2.0
+ *
+ * BAC CubeSat PoC — Main entry point
+ *
+ * Dispatches to the selected test based on Kconfig BAC_TEST_MODE.
+ * T1 uses raw Zephyr CAN API; T2-T5 initialize CSP first.
+ */
+
+#include <zephyr/kernel.h>
+#include <zephyr/drivers/gpio.h>
+#include <zephyr/logging/log.h>
+
+#ifdef CONFIG_LIBCSP
+#include "csp_setup.h"
+#endif
+
+#ifdef CONFIG_BAC_TEST_T1
+#include "test_t1_can_raw.h"
+#endif
+#ifdef CONFIG_BAC_TEST_T2
+#include "test_t2_csp_ping.h"
+#endif
+#ifdef CONFIG_BAC_TEST_T3
+#include "test_t3_heartbeat.h"
+#endif
+#ifdef CONFIG_BAC_TEST_T4
+#include "test_t4_fragmented.h"
+#endif
+#ifdef CONFIG_BAC_TEST_T5
+#include "test_t5_bus_error.h"
+#endif
+#ifdef CONFIG_BAC_TEST_T6
+#include "test_t6_failover.h"
+#endif
+
+LOG_MODULE_REGISTER(main, CONFIG_LOG_DEFAULT_LEVEL);
+
+static const struct gpio_dt_spec led =
+	GPIO_DT_SPEC_GET_OR(DT_ALIAS(led0), gpios, {0});
+
+static void blink_led(void)
+{
+	if (!gpio_is_ready_dt(&led)) {
+		return;
+	}
+
+	gpio_pin_configure_dt(&led, GPIO_OUTPUT_ACTIVE);
+
+	/* Blink 3 times to indicate boot */
+	for (int i = 0; i < 3; i++) {
+		gpio_pin_toggle_dt(&led);
+		k_sleep(K_MSEC(200));
+		gpio_pin_toggle_dt(&led);
+		k_sleep(K_MSEC(200));
+	}
+}
+
+int main(void)
+{
+	LOG_INF("========================================");
+	LOG_INF("BAC CubeSat PoC");
+	LOG_INF("Node address: %d", CONFIG_BAC_NODE_ADDRESS);
+	LOG_INF("Peer address: %d", CONFIG_BAC_PEER_ADDRESS);
+	LOG_INF("Role: %s",
+		IS_ENABLED(CONFIG_BAC_NODE_ROLE_SERVER) ? "SERVER" : "CLIENT");
+	LOG_INF("========================================");
+
+	blink_led();
+
+	/* T1 uses raw CAN — no CSP init needed */
+#ifdef CONFIG_LIBCSP
+	int ret = bac_csp_init();
+	if (ret != 0) {
+		LOG_ERR("CSP init failed: %d — aborting", ret);
+		return ret;
+	}
+#endif
+
+	/* Dispatch to selected test */
+#ifdef CONFIG_BAC_TEST_T1
+	test_t1_run();
+#elif defined(CONFIG_BAC_TEST_T2)
+	test_t2_run();
+#elif defined(CONFIG_BAC_TEST_T3)
+	test_t3_run();
+#elif defined(CONFIG_BAC_TEST_T4)
+	test_t4_run();
+#elif defined(CONFIG_BAC_TEST_T5)
+	test_t5_run();
+#elif defined(CONFIG_BAC_TEST_T6)
+	test_t6_run();
+#else
+	LOG_WRN("No test selected — enable BAC_TEST_T1..T6 in Kconfig");
+#endif
+
+	return 0;
+}
