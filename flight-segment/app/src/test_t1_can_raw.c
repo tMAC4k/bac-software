@@ -83,8 +83,8 @@ static void t1_client(void)
 	/* Brief delay to let server set up RX filter */
 	k_sleep(K_SECONDS(1));
 
-	for (uint8_t i = 0; i < T1_FRAME_COUNT; i++) {
-		frame.data[0] = i;
+	for (int i = 0; i < T1_FRAME_COUNT; i++) {
+		frame.data[0] = (uint8_t)i;
 		frame.data[1] = (uint8_t)(i >> 8);
 		frame.data[2] = 0xBA;
 		frame.data[3] = 0xC0;

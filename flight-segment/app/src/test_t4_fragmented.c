@@ -3,6 +3,7 @@
 #include "test_t4_fragmented.h"
 #include "services/hk.h"
 
+#include <math.h>
 #include <string.h>
 
 #include <zephyr/kernel.h>
@@ -54,7 +55,7 @@ static void t4_client(void)
 		/* Compare static fields (skip uptime/rtc which change) */
 		bool match = true;
 
-		if (received.mcu_temp != expected.mcu_temp) {
+		if (fabsf(received.mcu_temp - expected.mcu_temp) > 1e-5f) {
 			LOG_ERR("  mcu_temp mismatch: %.1f != %.1f",
 				(double)received.mcu_temp,
 				(double)expected.mcu_temp);
@@ -70,11 +71,11 @@ static void t4_client(void)
 				received.gnss_fix, expected.gnss_fix);
 			match = false;
 		}
-		if (received.bus_voltage != expected.bus_voltage) {
+		if (fabsf(received.bus_voltage - expected.bus_voltage) > 1e-5f) {
 			LOG_ERR("  bus_voltage mismatch");
 			match = false;
 		}
-		if (received.imu_quat[0] != expected.imu_quat[0]) {
+		if (fabsf(received.imu_quat[0] - expected.imu_quat[0]) > 1e-5f) {
 			LOG_ERR("  imu_quat[0] mismatch");
 			match = false;
 		}
