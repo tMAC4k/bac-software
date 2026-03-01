@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
 #include "hk.h"
+#include "heartbeat.h"
 
 #include <string.h>
 
@@ -23,9 +24,9 @@ void bac_hk_fill_mock(struct bac_hk_packet *pkt)
 
 	pkt->mcu_temp    = 25.5f;
 	pkt->uptime      = k_uptime_get_32() / 1000;
-	pkt->node_state  = 1;   /* NOMINAL */
+	pkt->node_state  = BAC_NODE_NOMINAL;
 	pkt->can_errors  = 0;
-	pkt->gnss_fix    = 1;   /* 3D fix */
+	pkt->gnss_fix    = BAC_GNSS_FIX_3D;
 	pkt->gnss_lat    = 51.4934;  /* Mock: London */
 	pkt->gnss_lon    = -0.0098;
 	pkt->gnss_alt    = 400000.0f; /* 400 km LEO */

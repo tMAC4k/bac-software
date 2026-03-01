@@ -12,7 +12,7 @@
 LOG_MODULE_REGISTER(csp_setup, CONFIG_LOG_DEFAULT_LEVEL);
 
 #define CSP_ROUTER_STACK_SIZE 1024
-#define CSP_ROUTER_PRIORITY   5
+#define CSP_ROUTER_PRIORITY   2
 
 static K_THREAD_STACK_DEFINE(router_stack, CSP_ROUTER_STACK_SIZE);
 static struct k_thread router_thread;

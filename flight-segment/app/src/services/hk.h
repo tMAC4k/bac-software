@@ -9,6 +9,12 @@
 /** CSP port for housekeeping service (SDD-001 §5). */
 #define BAC_CSP_PORT_HK 11
 
+/** GNSS fix status. */
+enum bac_gnss_fix {
+	BAC_GNSS_NO_FIX = 0,
+	BAC_GNSS_FIX_3D = 3,
+};
+
 /**
  * MCU housekeeping packet — mock of SDD-001 Appendix A MCU-1 params.
  *
