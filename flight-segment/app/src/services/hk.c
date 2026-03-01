@@ -1,0 +1,141 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+#include "hk.h"
+
+#include <string.h>
+
+#include <zephyr/kernel.h>
+#include <zephyr/logging/log.h>
+
+#include <csp/csp.h>
+
+LOG_MODULE_REGISTER(hk, CONFIG_LOG_DEFAULT_LEVEL);
+
+#define HK_SERVER_STACK_SIZE 1536
+#define HK_SERVER_PRIORITY   9
+
+static K_THREAD_STACK_DEFINE(hk_server_stack, HK_SERVER_STACK_SIZE);
+static struct k_thread hk_server_thread;
+
+void bac_hk_fill_mock(struct bac_hk_packet *pkt)
+{
+	memset(pkt, 0, sizeof(*pkt));
+
+	pkt->mcu_temp    = 25.5f;
+	pkt->uptime      = k_uptime_get_32() / 1000;
+	pkt->node_state  = 1;   /* NOMINAL */
+	pkt->can_errors  = 0;
+	pkt->gnss_fix    = 1;   /* 3D fix */
+	pkt->gnss_lat    = 51.4934;  /* Mock: London */
+	pkt->gnss_lon    = -0.0098;
+	pkt->gnss_alt    = 400000.0f; /* 400 km LEO */
+	pkt->bus_voltage = 3.3f;
+	pkt->bus_current = 0.15f;
+	pkt->rtc_time    = 1740700000; /* Mock epoch */
+	pkt->fram_usage  = 128;
+	pkt->imu_quat[0] = 1.0f;  /* w — identity quaternion */
+	pkt->imu_quat[1] = 0.0f;  /* x */
+	pkt->imu_quat[2] = 0.0f;  /* y */
+	pkt->imu_quat[3] = 0.0f;  /* z */
+}
+
+static void hk_server_task(void *p1, void *p2, void *p3)
+{
+	ARG_UNUSED(p1);
+	ARG_UNUSED(p2);
+	ARG_UNUSED(p3);
+
+	csp_socket_t sock = {0};
+	csp_conn_t *conn;
+	csp_packet_t *req;
+	csp_packet_t *resp;
+
+	csp_bind(&sock, BAC_CSP_PORT_HK);
+	csp_listen(&sock, 5);
+
+	LOG_INF("HK server started on port %d", BAC_CSP_PORT_HK);
+
+	while (1) {
+		conn = csp_accept(&sock, CSP_MAX_TIMEOUT);
+		if (conn == NULL) {
+			continue;
+		}
+
+		/* Read (and discard) the request packet */
+		req = csp_read(conn, 1000);
+		if (req != NULL) {
+			csp_buffer_free(req);
+		}
+
+		/* Send HK response */
+		resp = csp_buffer_get(sizeof(struct bac_hk_packet));
+		if (resp != NULL) {
+			bac_hk_fill_mock(
+				(struct bac_hk_packet *)resp->data);
+			resp->length = sizeof(struct bac_hk_packet);
+			csp_send(conn, resp);
+			LOG_DBG("HK response sent (%zu bytes)",
+				sizeof(struct bac_hk_packet));
+		} else {
+			LOG_WRN("HK server: buffer alloc failed");
+		}
+
+		csp_close(conn);
+	}
+}
+
+void bac_hk_server_start(void)
+{
+	k_thread_create(&hk_server_thread, hk_server_stack,
+			K_THREAD_STACK_SIZEOF(hk_server_stack),
+			hk_server_task, NULL, NULL, NULL,
+			HK_SERVER_PRIORITY, 0, K_NO_WAIT);
+	k_thread_name_set(&hk_server_thread, "hk_server");
+}
+
+int bac_hk_request(uint8_t peer_addr, struct bac_hk_packet *out,
+		   uint32_t timeout_ms)
+{
+	csp_conn_t *conn;
+	csp_packet_t *req;
+	csp_packet_t *resp;
+
+	conn = csp_connect(CSP_PRIO_NORM, peer_addr, BAC_CSP_PORT_HK,
+			   timeout_ms, CSP_O_NONE);
+	if (conn == NULL) {
+		LOG_ERR("HK request: connect to node %d failed", peer_addr);
+		return -ECONNREFUSED;
+	}
+
+	/* Send empty request packet */
+	req = csp_buffer_get(1);
+	if (req == NULL) {
+		csp_close(conn);
+		return -ENOMEM;
+	}
+	req->data[0] = 0x01; /* HK request marker */
+	req->length = 1;
+	csp_send(conn, req);
+
+	/* Wait for response */
+	resp = csp_read(conn, timeout_ms);
+	if (resp == NULL) {
+		LOG_ERR("HK request: no response from node %d", peer_addr);
+		csp_close(conn);
+		return -ETIMEDOUT;
+	}
+
+	if (resp->length < sizeof(struct bac_hk_packet)) {
+		LOG_ERR("HK request: short response (%u < %zu)",
+			resp->length, sizeof(struct bac_hk_packet));
+		csp_buffer_free(resp);
+		csp_close(conn);
+		return -EMSGSIZE;
+	}
+
+	memcpy(out, resp->data, sizeof(struct bac_hk_packet));
+	csp_buffer_free(resp);
+	csp_close(conn);
+
+	return 0;
+}
