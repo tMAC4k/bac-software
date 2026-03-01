@@ -99,15 +99,16 @@ Cargo.lock
 # -----------------------------------------------------------------------------
 # Zephyr / west
 # -----------------------------------------------------------------------------
-# Zephyr build output
-zephyr/
+# Zephyr build output (anchored to repo root)
+/zephyr/
 *.lst
 *.dts.pre.tmp
 *.config
 *.config.old
 
-# West workspace metadata
+# West workspace metadata and downloaded modules
 .west/
+/modules/
 
 # Twister / test artifacts (if you use them)
 twister-out/
