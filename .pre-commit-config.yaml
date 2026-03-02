@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: Apache-2.0
+# pre-commit hooks for BAC flight software
+# Install: pre-commit install && pre-commit install --hook-type pre-push
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-merge-conflict
+
+  - repo: https://github.com/pre-commit/mirrors-clang-format
+    rev: v18.1.8
+    hooks:
+      - id: clang-format
+        files: ^flight-segment/(app|boards)/.*\.(c|h)$
+
+  - repo: local
+    hooks:
+      - id: west-build-check
+        name: west build check (T1)
+        entry: python3 -m west build -b micromod_stm32f405 flight-segment/app -- -DOVERLAY_CONFIG="node_a.conf" -DCONFIG_BAC_TEST_T1=y
+        language: system
+        stages: [pre-push]
+        pass_filenames: false
+        files: ^flight-segment/
