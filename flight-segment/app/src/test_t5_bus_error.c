@@ -8,6 +8,7 @@
 #include <zephyr/device.h>
 #include <zephyr/drivers/can.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/sys/atomic.h>
 
 LOG_MODULE_REGISTER(test_t5, CONFIG_LOG_DEFAULT_LEVEL);
 
@@ -17,12 +18,12 @@ LOG_MODULE_REGISTER(test_t5, CONFIG_LOG_DEFAULT_LEVEL);
 
 static const struct device *const can_dev = DEVICE_DT_GET(DT_CHOSEN(zephyr_canbus));
 
-static volatile bool bus_recovered;
+static atomic_t bus_recovered;
 
 static void t5_loss_cb(uint8_t peer_addr, uint32_t missed)
 {
 	LOG_WRN("T5: peer %d lost — miss #%u", peer_addr, missed);
-	bus_recovered = false;
+	atomic_set(&bus_recovered, 0);
 }
 
 static const char *can_state_str(enum can_state state)
@@ -53,7 +54,7 @@ static void t5_monitor(void)
 	uint32_t recovery_count = 0;
 	bool was_disconnected = false;
 
-	bus_recovered = true;
+	atomic_set(&bus_recovered, 1);
 
 	LOG_INF("T5: monitoring CAN bus for 5 minutes");
 	LOG_INF("T5: disconnect/reconnect the CAN bus during this test");
@@ -67,13 +68,15 @@ static void t5_monitor(void)
 				err_cnt.tx_err_cnt, err_cnt.rx_err_cnt);
 
 			if (state == CAN_STATE_BUS_OFF) {
-				LOG_WRN("T5: BUS_OFF — attempting recovery");
-				can_recover(can_dev, K_SECONDS(2));
+				int ret = can_recover(can_dev, K_SECONDS(2));
+
+				LOG_WRN("T5: BUS_OFF — recovery %s",
+					ret == 0 ? "succeeded" : "failed");
 			}
 		} else if (was_disconnected) {
 			recovery_count++;
 			was_disconnected = false;
-			bus_recovered = true;
+			atomic_set(&bus_recovered, 1);
 			LOG_INF("T5: bus RECOVERED (recovery #%u)", recovery_count);
 		}
 
@@ -92,7 +95,7 @@ static void t5_monitor(void)
 	LOG_INF("Bus recoveries: %u", recovery_count);
 	LOG_INF("Heartbeat gaps: %u", bac_heartbeat_get_rx_gaps());
 
-	if (bus_recovered) {
+	if (atomic_get(&bus_recovered)) {
 		LOG_INF("T5 PASS: communication active at end of test");
 	} else {
 		LOG_ERR("T5 FAIL: communication not recovered");
