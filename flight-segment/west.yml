@@ -19,7 +19,7 @@ manifest:
     - name: libcsp
       remote: libcsp
       repo-path: libcsp
-      revision: develop
+      revision: aceef30a
       path: modules/lib/libcsp
 
   self:
