@@ -13,6 +13,7 @@ PoC validation phase — CSP over CAN on STM32F405 hardware.
 | [Flight Software Architecture](docs/BAC-FSW-SDD-001.md) | BAC-FSW-SDD-001 | Node roles, operating modes, communication, FDIR |
 | [Protocol Trade Study](docs/BAC-FSW-TN-001.md) | BAC-FSW-TN-001 | SpaceCAN vs CSP evaluation and recommendation |
 | [PoC Test Procedure](docs/BAC-FSW-TP-001.md) | BAC-FSW-TP-001 | Hardware setup, build instructions, test procedures |
+| [Code Quality Guide](docs/BAC-FSW-QA-001.md) | BAC-FSW-QA-001 | Coding standards (MISRA-C, CERT-C, JPL), static analysis, hooks |
 
 ## Development Sequence
 
