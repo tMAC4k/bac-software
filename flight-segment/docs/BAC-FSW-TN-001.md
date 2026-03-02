@@ -270,7 +270,7 @@ On CAN, this header is partially encoded in the 29-bit extended CAN ID (CFP v2):
 | Implementation | Language | Platform | Status |
 |----------------|----------|----------|--------|
 | libcsp | C | FreeRTOS, Zephyr, Linux/POSIX | Active (633 stars, v2.1, 64 contributors) |
-| libcsp-zephyr | C | Zephyr (test harness) | Active |
+| libcsp (Zephyr module) | C | Zephyr (integrated in libcsp repo) | Active |
 | pycsp bindings | Python 3 | Linux | Available (CMake option) |
 
 **Zephyr RTOS support: Official module** with Kconfig integration, CAN driver support, and west manifest compatibility.
@@ -525,11 +525,11 @@ No Zephyr implementation of SpaceCAN exists. The only C reference is `freertos-s
 
 #### 4.5.2 CSP on Zephyr: Module Integration
 
-libcsp provides an official Zephyr module (`libcsp-zephyr`) with CAN driver support. Integration requires:
+libcsp provides an official Zephyr module (integrated in the main libcsp repository) with CAN driver support. Integration requires:
 
 | Component | Scope | Dependencies |
 |-----------|-------|-------------|
-| West manifest entry | Add libcsp and libcsp-zephyr to `west.yml` | None |
+| West manifest entry | Add libcsp to `west.yml` (single entry, Zephyr support is built-in) | None |
 | Kconfig configuration | Set `CONFIG_CSP_HAVE_CAN=y`, buffer sizes, thread priorities | Zephyr build system |
 | CAN interface setup | Call `csp_can_open_and_add_interface()` with bxCAN device (STM32) or MCP251863 device (CM5) | Zephyr CAN driver (bxCAN or MCP251xFD) |
 | Routing table | Configure static routes for 4-node topology | CSP API |
@@ -618,7 +618,7 @@ Regardless of protocol selection, the heartbeat mechanism must address:
 | Heartbeat interval | 500 ms | SpaceCAN default; provides 2 Hz health monitoring without significant bus load (<0.1%) |
 | Miss threshold | 3 consecutive misses | 1.5 s total timeout; balances false-positive avoidance with detection speed |
 | Recovery action | Enter SAFE mode, attempt bus switch | ECSS-E-ST-70-41C recommends graduated response [R22] |
-| Heartbeat payload | Node state + error count (1-2 bytes) | Provides diagnostic information beyond simple liveness |
+| Heartbeat payload | Node state (u8) + error count (u16) + uptime (u32) + seq (u32) = 11 bytes | Provides diagnostic information beyond simple liveness; requires CSP fragmentation (2 CAN frames) |
 
 **ECSS-E-ST-10-04C (Space engineering — Space environment)** recommends that watchdog and heartbeat mechanisms account for radiation-induced single-event upsets (SEU) that can cause transient software faults [R25]. A miss threshold of 1 (immediate failover) is too aggressive for LEO environments where transient bus errors are expected during South Atlantic Anomaly (SAA) passes.
 

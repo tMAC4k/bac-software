@@ -135,7 +135,7 @@ The Build a CubeSat project develops a 2U CubeSat for Low Earth Orbit (LEO) depl
 | Parameter | Value |
 |-----------|-------|
 | Form Factor | 2U (227 x 100 x 100 mm) |
-| Mass Budget | ≤ 4 kg |
+| Mass Budget | ≤ 2.66 kg (per CDS Rev. 14.1 for 2U) |
 | Target Orbit | LEO |
 | Launch Target | NET 2035 |
 | Primary Payload | Dual camera imaging (Raspberry Pi cameras) |
@@ -613,7 +613,7 @@ stateDiagram-v2
 
 | Parameter | Value |
 |-----------|-------|
-| Bus Standard | CAN 2.0A (11-bit ID) or CAN FD (depends on protocol selection) |
+| Bus Standard | CAN 2.0B (29-bit extended ID) — CSP CFP v2 |
 | CAN Interface (CM5) | MCP251863T-H/SS (SPI CAN FD controller with integrated transceiver) |
 | CAN Interface (MCU-1, MCU-2) | bxCAN (STM32F405 native) + ATA6571 transceiver |
 | CAN Interface (EPS) | bxCAN (STM32 native) + ATA6571 transceiver |
@@ -623,7 +623,7 @@ stateDiagram-v2
 | Redundancy | CAN_1 + CAN_2 per bacBus (failover within same bacBus); bacBus B pass-through on EPS (Dev Kit: bacBus A only) |
 | Max Bus Length | ~450 mm (4U stack maximum) |
 
-> **Note:** The MCP251863 (SPI CAN FD controller with integrated transceiver) is used only on the CM5, which has no native CAN peripheral. MCU-1, MCU-2, and EPS use the STM32 native bxCAN controller with an ATA6571 CAN transceiver. SpaceCAN uses CAN 2.0A with 11-bit IDs. CSP uses CAN 2.0B with 29-bit extended IDs. See AD-9.
+> **Note:** The MCP251863 (SPI CAN FD controller with integrated transceiver) is used only on the CM5, which has no native CAN peripheral. MCU-1, MCU-2, and EPS use the STM32 native bxCAN controller with an ATA6571 CAN transceiver. The hybrid protocol (AD-9) uses CSP over CAN 2.0B with 29-bit extended IDs (CFP v2).
 
 ### 5.2 Protocol Requirements
 
@@ -1126,8 +1126,12 @@ graph TD
     REPORT["Report to OBC"]
     FDIR["OBC FDIR Logic: Log, Assess, Classify, Select action"]
     L1["Node Reset L1"]
+    L1FAIL{"Node recovered?"}
     L2["Subsystem Power Cycle L2"]
+    L2FAIL{"Node recovered?"}
+    L3["Subsystem Isolation L3"]
     L4["System SAFE L4"]
+    L5["Ground Intervention L5"]
     DONE["Resolved"]
 
     FAULT --> LOCAL
@@ -1138,17 +1142,27 @@ graph TD
     L0FAIL -- No --> REPORT
     REPORT --> FDIR
     FDIR --> L1
-    FDIR --> L2
-    FDIR --> L4
+    L1 --> L1FAIL
+    L1FAIL -- Yes --> DONE
+    L1FAIL -- No --> L2
+    L2 --> L2FAIL
+    L2FAIL -- Yes --> DONE
+    L2FAIL -- "No (N cycles)" --> L3
+    L3 --> L4
+    L4 --> L5
 
     style FAULT fill:#d9534f,stroke:#a33a37,color:#fff
     style LOCAL fill:#f0ad4e,stroke:#c77c25,color:#000
     style L0 fill:#5bc0de,stroke:#31b0d5,color:#000
     style L0FAIL fill:#f0ad4e,stroke:#c77c25,color:#000
     style FDIR fill:#4a90d9,stroke:#2c5f8a,color:#fff
-    style L1 fill:#d9534f,stroke:#a33a37,color:#fff
+    style L1 fill:#5bc0de,stroke:#31b0d5,color:#000
+    style L1FAIL fill:#f0ad4e,stroke:#c77c25,color:#000
     style L2 fill:#d9534f,stroke:#a33a37,color:#fff
+    style L2FAIL fill:#f0ad4e,stroke:#c77c25,color:#000
+    style L3 fill:#d9534f,stroke:#a33a37,color:#fff
     style L4 fill:#d9534f,stroke:#a33a37,color:#fff
+    style L5 fill:#8B0000,stroke:#5c0000,color:#fff
     style DONE fill:#5ba55b,stroke:#3a7a3a,color:#fff
 ```
 

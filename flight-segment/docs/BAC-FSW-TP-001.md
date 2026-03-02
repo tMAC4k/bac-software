@@ -113,7 +113,7 @@ The PoC covers six tests of increasing complexity:
 
 ### 3.2 Workspace Initialization
 
-The west manifest (`west.yml`) pulls Zephyr v3.7.1 and libcsp (develop branch). Only essential modules are imported (cmsis, hal_stm32, picolibc, mbedtls) to keep `west update` fast.
+The west manifest (`west.yml`) pulls Zephyr v3.7.1 and libcsp (pinned to commit `aceef30a`). Only essential modules are imported (cmsis, hal_stm32, picolibc, mbedtls) to keep `west update` fast.
 
 ```bash
 cd flight-segment
