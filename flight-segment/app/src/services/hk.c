@@ -22,22 +22,22 @@ void bac_hk_fill_mock(struct bac_hk_packet *pkt)
 {
 	memset(pkt, 0, sizeof(*pkt));
 
-	pkt->mcu_temp    = 25.5f;
-	pkt->uptime      = k_uptime_get_32() / 1000;
-	pkt->node_state  = BAC_NODE_NOMINAL;
-	pkt->can_errors  = 0;
-	pkt->gnss_fix    = BAC_GNSS_FIX_3D;
-	pkt->gnss_lat    = 51.4934;  /* Mock: London */
-	pkt->gnss_lon    = -0.0098;
-	pkt->gnss_alt    = 400000.0f; /* 400 km LEO */
+	pkt->mcu_temp = 25.5f;
+	pkt->uptime = k_uptime_get_32() / 1000;
+	pkt->node_state = BAC_NODE_NOMINAL;
+	pkt->can_errors = 0;
+	pkt->gnss_fix = BAC_GNSS_FIX_3D;
+	pkt->gnss_lat = 51.4934; /* Mock: London */
+	pkt->gnss_lon = -0.0098;
+	pkt->gnss_alt = 400000.0f; /* 400 km LEO */
 	pkt->bus_voltage = 3.3f;
 	pkt->bus_current = 0.15f;
-	pkt->rtc_time    = 1740700000; /* Mock epoch */
-	pkt->fram_usage  = 128;
-	pkt->imu_quat[0] = 1.0f;  /* w — identity quaternion */
-	pkt->imu_quat[1] = 0.0f;  /* x */
-	pkt->imu_quat[2] = 0.0f;  /* y */
-	pkt->imu_quat[3] = 0.0f;  /* z */
+	pkt->rtc_time = 1740700000; /* Mock epoch */
+	pkt->fram_usage = 128;
+	pkt->imu_quat[0] = 1.0f; /* w — identity quaternion */
+	pkt->imu_quat[1] = 0.0f; /* x */
+	pkt->imu_quat[2] = 0.0f; /* y */
+	pkt->imu_quat[3] = 0.0f; /* z */
 }
 
 static void hk_server_task(void *p1, void *p2, void *p3)
@@ -71,12 +71,10 @@ static void hk_server_task(void *p1, void *p2, void *p3)
 		/* Send HK response */
 		resp = csp_buffer_get(sizeof(struct bac_hk_packet));
 		if (resp != NULL) {
-			bac_hk_fill_mock(
-				(struct bac_hk_packet *)resp->data);
+			bac_hk_fill_mock((struct bac_hk_packet *)resp->data);
 			resp->length = sizeof(struct bac_hk_packet);
 			csp_send(conn, resp);
-			LOG_DBG("HK response sent (%zu bytes)",
-				sizeof(struct bac_hk_packet));
+			LOG_DBG("HK response sent (%zu bytes)", sizeof(struct bac_hk_packet));
 		} else {
 			LOG_WRN("HK server: buffer alloc failed");
 		}
@@ -87,22 +85,18 @@ static void hk_server_task(void *p1, void *p2, void *p3)
 
 void bac_hk_server_start(void)
 {
-	k_thread_create(&hk_server_thread, hk_server_stack,
-			K_THREAD_STACK_SIZEOF(hk_server_stack),
-			hk_server_task, NULL, NULL, NULL,
-			HK_SERVER_PRIORITY, 0, K_NO_WAIT);
+	k_thread_create(&hk_server_thread, hk_server_stack, K_THREAD_STACK_SIZEOF(hk_server_stack),
+			hk_server_task, NULL, NULL, NULL, HK_SERVER_PRIORITY, 0, K_NO_WAIT);
 	k_thread_name_set(&hk_server_thread, "hk_server");
 }
 
-int bac_hk_request(uint8_t peer_addr, struct bac_hk_packet *out,
-		   uint32_t timeout_ms)
+int bac_hk_request(uint8_t peer_addr, struct bac_hk_packet *out, uint32_t timeout_ms)
 {
 	csp_conn_t *conn;
 	csp_packet_t *req;
 	csp_packet_t *resp;
 
-	conn = csp_connect(CSP_PRIO_NORM, peer_addr, BAC_CSP_PORT_HK,
-			   timeout_ms, CSP_O_NONE);
+	conn = csp_connect(CSP_PRIO_NORM, peer_addr, BAC_CSP_PORT_HK, timeout_ms, CSP_O_NONE);
 	if (conn == NULL) {
 		LOG_ERR("HK request: connect to node %d failed", peer_addr);
 		return -ECONNREFUSED;
@@ -127,8 +121,8 @@ int bac_hk_request(uint8_t peer_addr, struct bac_hk_packet *out,
 	}
 
 	if (resp->length < sizeof(struct bac_hk_packet)) {
-		LOG_ERR("HK request: short response (%u < %zu)",
-			resp->length, sizeof(struct bac_hk_packet));
+		LOG_ERR("HK request: short response (%u < %zu)", resp->length,
+			sizeof(struct bac_hk_packet));
 		csp_buffer_free(resp);
 		csp_close(conn);
 		return -EMSGSIZE;

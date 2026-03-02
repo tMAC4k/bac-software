@@ -33,12 +33,12 @@ static void hb_tx_task(void *p1, void *p2, void *p3)
 	csp_conn_t *conn;
 	csp_packet_t *pkt;
 
-	LOG_INF("Heartbeat TX started — interval %d ms, addr %d",
-		CONFIG_BAC_HEARTBEAT_INTERVAL_MS, CONFIG_BAC_NODE_ADDRESS);
+	LOG_INF("Heartbeat TX started — interval %d ms, addr %d", CONFIG_BAC_HEARTBEAT_INTERVAL_MS,
+		CONFIG_BAC_NODE_ADDRESS);
 
 	while (1) {
-		conn = csp_connect(CSP_PRIO_HIGH, CONFIG_BAC_PEER_ADDRESS,
-				   BAC_CSP_PORT_HEARTBEAT, 0, CSP_O_NONE);
+		conn = csp_connect(CSP_PRIO_HIGH, CONFIG_BAC_PEER_ADDRESS, BAC_CSP_PORT_HEARTBEAT,
+				   0, CSP_O_NONE);
 		if (conn == NULL) {
 			LOG_WRN("HB TX: connect failed");
 			k_sleep(K_MSEC(CONFIG_BAC_HEARTBEAT_INTERVAL_MS));
@@ -53,8 +53,7 @@ static void hb_tx_task(void *p1, void *p2, void *p3)
 			continue;
 		}
 
-		struct bac_heartbeat *hb =
-			(struct bac_heartbeat *)pkt->data;
+		struct bac_heartbeat *hb = (struct bac_heartbeat *)pkt->data;
 		hb->node_state = BAC_NODE_NOMINAL;
 		hb->error_count = 0;
 		/* k_uptime_get_32() wraps at ~49.7 days — acceptable for PoC */
@@ -82,8 +81,8 @@ static void hb_rx_task(void *p1, void *p2, void *p3)
 	uint32_t last_seq = UINT32_MAX;
 	uint32_t miss_count = 0;
 	int64_t last_rx_time = k_uptime_get();
-	int64_t timeout_ms = (int64_t)CONFIG_BAC_HEARTBEAT_INTERVAL_MS *
-			     CONFIG_BAC_HEARTBEAT_MISS_THRESHOLD;
+	int64_t timeout_ms =
+		(int64_t)CONFIG_BAC_HEARTBEAT_INTERVAL_MS * CONFIG_BAC_HEARTBEAT_MISS_THRESHOLD;
 
 	csp_bind(&sock, BAC_CSP_PORT_HEARTBEAT);
 	csp_listen(&sock, 5);
@@ -103,9 +102,7 @@ static void hb_rx_task(void *p1, void *p2, void *p3)
 					"since last HB (miss #%u)",
 					elapsed, miss_count);
 				if (loss_callback) {
-					loss_callback(
-					    CONFIG_BAC_PEER_ADDRESS,
-					    miss_count);
+					loss_callback(CONFIG_BAC_PEER_ADDRESS, miss_count);
 				}
 			}
 			continue;
@@ -113,12 +110,10 @@ static void hb_rx_task(void *p1, void *p2, void *p3)
 
 		pkt = csp_read(conn, 100);
 		if (pkt != NULL && pkt->length >= sizeof(struct bac_heartbeat)) {
-			struct bac_heartbeat *hb =
-				(struct bac_heartbeat *)pkt->data;
+			struct bac_heartbeat *hb = (struct bac_heartbeat *)pkt->data;
 
 			/* Check for sequence gaps */
-			if (last_seq != UINT32_MAX &&
-			    hb->seq != last_seq + 1) {
+			if (last_seq != UINT32_MAX && hb->seq != last_seq + 1) {
 				uint32_t gap = hb->seq - last_seq - 1;
 				atomic_add(&rx_gap_count, gap);
 				LOG_WRN("HB RX: gap detected — expected "
@@ -130,8 +125,8 @@ static void hb_rx_task(void *p1, void *p2, void *p3)
 			last_rx_time = k_uptime_get();
 			miss_count = 0;
 
-			LOG_DBG("HB RX: seq=%u state=%u uptime=%u ms",
-				hb->seq, hb->node_state, hb->uptime_ms);
+			LOG_DBG("HB RX: seq=%u state=%u uptime=%u ms", hb->seq, hb->node_state,
+				hb->uptime_ms);
 
 			csp_buffer_free(pkt);
 		}
@@ -144,10 +139,8 @@ void bac_heartbeat_tx_start(void)
 {
 	atomic_set(&tx_seq, 0);
 
-	k_thread_create(&hb_tx_thread, hb_tx_stack,
-			K_THREAD_STACK_SIZEOF(hb_tx_stack),
-			hb_tx_task, NULL, NULL, NULL,
-			HB_TX_PRIORITY, 0, K_NO_WAIT);
+	k_thread_create(&hb_tx_thread, hb_tx_stack, K_THREAD_STACK_SIZEOF(hb_tx_stack), hb_tx_task,
+			NULL, NULL, NULL, HB_TX_PRIORITY, 0, K_NO_WAIT);
 	k_thread_name_set(&hb_tx_thread, "hb_tx");
 }
 
@@ -156,10 +149,8 @@ void bac_heartbeat_rx_start(bac_heartbeat_loss_cb_t loss_cb)
 	atomic_set(&rx_gap_count, 0);
 	loss_callback = loss_cb;
 
-	k_thread_create(&hb_rx_thread, hb_rx_stack,
-			K_THREAD_STACK_SIZEOF(hb_rx_stack),
-			hb_rx_task, NULL, NULL, NULL,
-			HB_RX_PRIORITY, 0, K_NO_WAIT);
+	k_thread_create(&hb_rx_thread, hb_rx_stack, K_THREAD_STACK_SIZEOF(hb_rx_stack), hb_rx_task,
+			NULL, NULL, NULL, HB_RX_PRIORITY, 0, K_NO_WAIT);
 	k_thread_name_set(&hb_rx_thread, "hb_rx");
 }
 

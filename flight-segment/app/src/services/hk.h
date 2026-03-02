@@ -39,25 +39,24 @@ enum bac_gnss_fix {
  *   Total:               64
  */
 struct bac_hk_packet {
-	float    mcu_temp;
+	float mcu_temp;
 	uint32_t uptime;
-	uint8_t  node_state;
+	uint8_t node_state;
 	uint16_t can_errors;
-	uint8_t  gnss_fix;
-	double   gnss_lat;
-	double   gnss_lon;
-	float    gnss_alt;
-	float    bus_voltage;
-	float    bus_current;
+	uint8_t gnss_fix;
+	double gnss_lat;
+	double gnss_lon;
+	float gnss_alt;
+	float bus_voltage;
+	float bus_current;
 	uint32_t rtc_time;
 	uint16_t fram_usage;
-	float    imu_quat[4];
-	uint8_t  _pad[2];
+	float imu_quat[4];
+	uint8_t _pad[2];
 } __packed;
 
 /* Compile-time size check */
-_Static_assert(sizeof(struct bac_hk_packet) == 64,
-	       "HK packet must be exactly 64 bytes");
+_Static_assert(sizeof(struct bac_hk_packet) == 64, "HK packet must be exactly 64 bytes");
 
 /**
  * Fill an HK packet with mock sensor data.
@@ -80,7 +79,6 @@ void bac_hk_server_start(void);
  * @param timeout_ms Timeout in milliseconds.
  * @return 0 on success, negative errno on failure.
  */
-int bac_hk_request(uint8_t peer_addr, struct bac_hk_packet *out,
-		   uint32_t timeout_ms);
+int bac_hk_request(uint8_t peer_addr, struct bac_hk_packet *out, uint32_t timeout_ms);
 
 #endif /* BAC_SERVICES_HK_H */

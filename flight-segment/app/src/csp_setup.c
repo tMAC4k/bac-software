@@ -39,21 +39,16 @@ int bac_csp_init(void)
 		return -ENODEV;
 	}
 
-	LOG_INF("Initializing CSP — node address %d",
-		CONFIG_BAC_NODE_ADDRESS);
+	LOG_INF("Initializing CSP — node address %d", CONFIG_BAC_NODE_ADDRESS);
 
 	csp_init();
 
 	/* Open CAN interface via Zephyr CAN driver.
 	 * Filter: accept packets addressed to this node only.
 	 */
-	ret = csp_can_open_and_add_interface(can_dev,
-					     CSP_IF_CAN_DEFAULT_NAME,
-					     CONFIG_BAC_NODE_ADDRESS,
-					     500000,
-					     CONFIG_BAC_NODE_ADDRESS,
-					     0x3FFF,
-					     &can_iface);
+	ret = csp_can_open_and_add_interface(can_dev, CSP_IF_CAN_DEFAULT_NAME,
+					     CONFIG_BAC_NODE_ADDRESS, 500000,
+					     CONFIG_BAC_NODE_ADDRESS, 0x3FFF, &can_iface);
 	if (ret != CSP_ERR_NONE) {
 		LOG_ERR("Failed to open CAN interface: %d", ret);
 		return -EIO;
@@ -64,10 +59,8 @@ int bac_csp_init(void)
 
 	LOG_INF("CSP CAN interface opened, starting router task");
 
-	k_thread_create(&router_thread, router_stack,
-			K_THREAD_STACK_SIZEOF(router_stack),
-			csp_router_task, NULL, NULL, NULL,
-			CSP_ROUTER_PRIORITY, 0, K_NO_WAIT);
+	k_thread_create(&router_thread, router_stack, K_THREAD_STACK_SIZEOF(router_stack),
+			csp_router_task, NULL, NULL, NULL, CSP_ROUTER_PRIORITY, 0, K_NO_WAIT);
 	k_thread_name_set(&router_thread, "csp_router");
 
 	return 0;

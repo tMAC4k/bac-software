@@ -11,8 +11,8 @@
 
 LOG_MODULE_REGISTER(test_t4, CONFIG_LOG_DEFAULT_LEVEL);
 
-#define T4_REQUEST_COUNT   5
-#define T4_REQUEST_TIMEOUT 5000  /* ms */
+#define T4_REQUEST_COUNT    5
+#define T4_REQUEST_TIMEOUT  5000 /* ms */
 #define T4_REQUEST_INTERVAL K_SECONDS(3)
 
 static void t4_server(void)
@@ -31,8 +31,8 @@ static void t4_client(void)
 	uint32_t success = 0;
 	int ret;
 
-	LOG_INF("T4 Client: requesting HK from node %d, %d attempts",
-		CONFIG_BAC_PEER_ADDRESS, T4_REQUEST_COUNT);
+	LOG_INF("T4 Client: requesting HK from node %d, %d attempts", CONFIG_BAC_PEER_ADDRESS,
+		T4_REQUEST_COUNT);
 
 	/* Brief delay to let server start */
 	k_sleep(K_SECONDS(2));
@@ -40,11 +40,9 @@ static void t4_client(void)
 	for (int i = 0; i < T4_REQUEST_COUNT; i++) {
 		memset(&received, 0, sizeof(received));
 
-		ret = bac_hk_request(CONFIG_BAC_PEER_ADDRESS, &received,
-				     T4_REQUEST_TIMEOUT);
+		ret = bac_hk_request(CONFIG_BAC_PEER_ADDRESS, &received, T4_REQUEST_TIMEOUT);
 		if (ret != 0) {
-			LOG_ERR("HK request %d/%d failed: %d",
-				i + 1, T4_REQUEST_COUNT, ret);
+			LOG_ERR("HK request %d/%d failed: %d", i + 1, T4_REQUEST_COUNT, ret);
 			k_sleep(T4_REQUEST_INTERVAL);
 			continue;
 		}
@@ -56,19 +54,18 @@ static void t4_client(void)
 		bool match = true;
 
 		if (fabsf(received.mcu_temp - expected.mcu_temp) > 1e-5f) {
-			LOG_ERR("  mcu_temp mismatch: %.1f != %.1f",
-				(double)received.mcu_temp,
+			LOG_ERR("  mcu_temp mismatch: %.1f != %.1f", (double)received.mcu_temp,
 				(double)expected.mcu_temp);
 			match = false;
 		}
 		if (received.node_state != expected.node_state) {
-			LOG_ERR("  node_state mismatch: %u != %u",
-				received.node_state, expected.node_state);
+			LOG_ERR("  node_state mismatch: %u != %u", received.node_state,
+				expected.node_state);
 			match = false;
 		}
 		if (received.gnss_fix != expected.gnss_fix) {
-			LOG_ERR("  gnss_fix mismatch: %u != %u",
-				received.gnss_fix, expected.gnss_fix);
+			LOG_ERR("  gnss_fix mismatch: %u != %u", received.gnss_fix,
+				expected.gnss_fix);
 			match = false;
 		}
 		if (fabsf(received.bus_voltage - expected.bus_voltage) > 1e-5f) {
@@ -83,12 +80,9 @@ static void t4_client(void)
 		/* Verify total packet size was correct */
 		LOG_INF("HK %d/%d: size=%zu, temp=%.1f, state=%u, "
 			"voltage=%.2f V, current=%.3f A",
-			i + 1, T4_REQUEST_COUNT,
-			sizeof(struct bac_hk_packet),
-			(double)received.mcu_temp,
-			received.node_state,
-			(double)received.bus_voltage,
-			(double)received.bus_current);
+			i + 1, T4_REQUEST_COUNT, sizeof(struct bac_hk_packet),
+			(double)received.mcu_temp, received.node_state,
+			(double)received.bus_voltage, (double)received.bus_current);
 
 		if (match) {
 			success++;
@@ -102,15 +96,13 @@ static void t4_client(void)
 
 	LOG_INF("=== T4 Results ===");
 	LOG_INF("Success: %u/%d", success, T4_REQUEST_COUNT);
-	LOG_INF("Packet size: %zu bytes (CAN frames: %zu)",
-		sizeof(struct bac_hk_packet),
+	LOG_INF("Packet size: %zu bytes (CAN frames: %zu)", sizeof(struct bac_hk_packet),
 		(sizeof(struct bac_hk_packet) + 7) / 8);
 
 	if (success == T4_REQUEST_COUNT) {
 		LOG_INF("T4 PASS");
 	} else {
-		LOG_ERR("T4 FAIL: %u/%d transfers verified",
-			success, T4_REQUEST_COUNT);
+		LOG_ERR("T4 FAIL: %u/%d transfers verified", success, T4_REQUEST_COUNT);
 	}
 }
 

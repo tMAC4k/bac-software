@@ -90,4 +90,3 @@ If you’d like to support the _Build a CubeSat_ project financially, consider t
 *   [Patreon](https://www.patreon.com/buildacubesat)
 *   [KoFi](https://ko-fi.com/buildacubesat)
 *   [PayPal](https://tinyurl.com/bac-donate)
-

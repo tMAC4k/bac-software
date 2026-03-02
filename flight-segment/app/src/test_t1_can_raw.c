@@ -9,18 +9,17 @@
 
 LOG_MODULE_REGISTER(test_t1, CONFIG_LOG_DEFAULT_LEVEL);
 
-#define T1_CAN_ID        0x100
-#define T1_FRAME_COUNT   100
-#define T1_TX_INTERVAL   K_MSEC(100)
-#define T1_RX_TIMEOUT    K_SECONDS(15)
+#define T1_CAN_ID      0x100
+#define T1_FRAME_COUNT 100
+#define T1_TX_INTERVAL K_MSEC(100)
+#define T1_RX_TIMEOUT  K_SECONDS(15)
 
 static const struct device *const can_dev = DEVICE_DT_GET(DT_CHOSEN(zephyr_canbus));
 
 static volatile uint32_t rx_count;
 static struct k_sem rx_done;
 
-static void t1_rx_callback(const struct device *dev, struct can_frame *frame,
-			    void *user_data)
+static void t1_rx_callback(const struct device *dev, struct can_frame *frame, void *user_data)
 {
 	ARG_UNUSED(dev);
 	ARG_UNUSED(user_data);
@@ -44,8 +43,7 @@ static void t1_server(void)
 	};
 	int filter_id;
 
-	LOG_INF("T1 Server: waiting for %d frames on CAN ID 0x%03X",
-		T1_FRAME_COUNT, T1_CAN_ID);
+	LOG_INF("T1 Server: waiting for %d frames on CAN ID 0x%03X", T1_FRAME_COUNT, T1_CAN_ID);
 
 	k_sem_init(&rx_done, 0, 1);
 	rx_count = 0;
@@ -57,11 +55,9 @@ static void t1_server(void)
 	}
 
 	if (k_sem_take(&rx_done, T1_RX_TIMEOUT) == 0) {
-		LOG_INF("T1 PASS: received %u/%d frames", rx_count,
-			T1_FRAME_COUNT);
+		LOG_INF("T1 PASS: received %u/%d frames", rx_count, T1_FRAME_COUNT);
 	} else {
-		LOG_ERR("T1 FAIL: received %u/%d frames (timeout)",
-			rx_count, T1_FRAME_COUNT);
+		LOG_ERR("T1 FAIL: received %u/%d frames (timeout)", rx_count, T1_FRAME_COUNT);
 	}
 
 	can_remove_rx_filter(can_dev, filter_id);
@@ -77,8 +73,7 @@ static void t1_client(void)
 	int ret;
 	uint32_t err_count = 0;
 
-	LOG_INF("T1 Client: sending %d frames on CAN ID 0x%03X",
-		T1_FRAME_COUNT, T1_CAN_ID);
+	LOG_INF("T1 Client: sending %d frames on CAN ID 0x%03X", T1_FRAME_COUNT, T1_CAN_ID);
 
 	/* Brief delay to let server set up RX filter */
 	k_sleep(K_SECONDS(1));
@@ -98,8 +93,7 @@ static void t1_client(void)
 		k_sleep(T1_TX_INTERVAL);
 	}
 
-	LOG_INF("T1 Client: sent %d frames, %u errors",
-		T1_FRAME_COUNT, err_count);
+	LOG_INF("T1 Client: sent %d frames, %u errors", T1_FRAME_COUNT, err_count);
 
 	if (err_count == 0) {
 		LOG_INF("T1 Client: PASS — all frames sent");

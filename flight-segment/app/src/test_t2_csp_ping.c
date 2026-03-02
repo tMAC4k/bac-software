@@ -10,8 +10,8 @@
 LOG_MODULE_REGISTER(test_t2, CONFIG_LOG_DEFAULT_LEVEL);
 
 #define T2_PING_COUNT    10
-#define T2_PING_TIMEOUT  1000   /* ms */
-#define T2_PING_SIZE     10     /* bytes */
+#define T2_PING_TIMEOUT  1000 /* ms */
+#define T2_PING_SIZE     10   /* bytes */
 #define T2_PING_INTERVAL K_SECONDS(2)
 
 #define T2_SERVER_STACK_SIZE 1024
@@ -47,10 +47,8 @@ static void t2_server(void)
 {
 	LOG_INF("T2 Server: starting CSP service handler");
 
-	k_thread_create(&server_thread, server_stack,
-			K_THREAD_STACK_SIZEOF(server_stack),
-			t2_server_task, NULL, NULL, NULL,
-			T2_SERVER_PRIORITY, 0, K_NO_WAIT);
+	k_thread_create(&server_thread, server_stack, K_THREAD_STACK_SIZEOF(server_stack),
+			t2_server_task, NULL, NULL, NULL, T2_SERVER_PRIORITY, 0, K_NO_WAIT);
 	k_thread_name_set(&server_thread, "t2_server");
 
 	/* Server runs indefinitely */
@@ -62,19 +60,16 @@ static void t2_client(void)
 	int rtt;
 	uint32_t success = 0;
 
-	LOG_INF("T2 Client: pinging node %d, %d attempts",
-		CONFIG_BAC_PEER_ADDRESS, T2_PING_COUNT);
+	LOG_INF("T2 Client: pinging node %d, %d attempts", CONFIG_BAC_PEER_ADDRESS, T2_PING_COUNT);
 
 	/* Brief delay to let server initialize */
 	k_sleep(K_SECONDS(2));
 
 	for (int i = 0; i < T2_PING_COUNT; i++) {
-		rtt = csp_ping(CONFIG_BAC_PEER_ADDRESS, T2_PING_TIMEOUT,
-			       T2_PING_SIZE, CSP_O_NONE);
+		rtt = csp_ping(CONFIG_BAC_PEER_ADDRESS, T2_PING_TIMEOUT, T2_PING_SIZE, CSP_O_NONE);
 		if (rtt >= 0) {
 			success++;
-			LOG_INF("Ping %d/%d: RTT = %u ms", i + 1,
-				T2_PING_COUNT, rtt);
+			LOG_INF("Ping %d/%d: RTT = %u ms", i + 1, T2_PING_COUNT, rtt);
 		} else {
 			LOG_WRN("Ping %d/%d: timeout", i + 1, T2_PING_COUNT);
 		}
@@ -88,8 +83,7 @@ static void t2_client(void)
 	if (success == T2_PING_COUNT) {
 		LOG_INF("T2 PASS");
 	} else {
-		LOG_ERR("T2 FAIL: %u/%d pings succeeded",
-			success, T2_PING_COUNT);
+		LOG_ERR("T2 FAIL: %u/%d pings succeeded", success, T2_PING_COUNT);
 	}
 }
 

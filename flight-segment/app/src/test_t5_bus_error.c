@@ -11,9 +11,9 @@
 
 LOG_MODULE_REGISTER(test_t5, CONFIG_LOG_DEFAULT_LEVEL);
 
-#define T5_DURATION       K_MINUTES(5)
+#define T5_DURATION        K_MINUTES(5)
 #define T5_REPORT_INTERVAL K_SECONDS(10)
-#define T5_HK_INTERVAL    K_SECONDS(5)
+#define T5_HK_INTERVAL     K_SECONDS(5)
 
 static const struct device *const can_dev = DEVICE_DT_GET(DT_CHOSEN(zephyr_canbus));
 
@@ -28,12 +28,18 @@ static void t5_loss_cb(uint8_t peer_addr, uint32_t missed)
 static const char *can_state_str(enum can_state state)
 {
 	switch (state) {
-	case CAN_STATE_ERROR_ACTIVE:  return "ERROR_ACTIVE";
-	case CAN_STATE_ERROR_WARNING: return "ERROR_WARNING";
-	case CAN_STATE_ERROR_PASSIVE: return "ERROR_PASSIVE";
-	case CAN_STATE_BUS_OFF:       return "BUS_OFF";
-	case CAN_STATE_STOPPED:       return "STOPPED";
-	default:                      return "UNKNOWN";
+	case CAN_STATE_ERROR_ACTIVE:
+		return "ERROR_ACTIVE";
+	case CAN_STATE_ERROR_WARNING:
+		return "ERROR_WARNING";
+	case CAN_STATE_ERROR_PASSIVE:
+		return "ERROR_PASSIVE";
+	case CAN_STATE_BUS_OFF:
+		return "BUS_OFF";
+	case CAN_STATE_STOPPED:
+		return "STOPPED";
+	default:
+		return "UNKNOWN";
 	}
 }
 
@@ -57,10 +63,8 @@ static void t5_monitor(void)
 
 		if (state != CAN_STATE_ERROR_ACTIVE) {
 			was_disconnected = true;
-			LOG_WRN("T5: CAN state=%s TX_ERR=%u RX_ERR=%u",
-				can_state_str(state),
-				err_cnt.tx_err_cnt,
-				err_cnt.rx_err_cnt);
+			LOG_WRN("T5: CAN state=%s TX_ERR=%u RX_ERR=%u", can_state_str(state),
+				err_cnt.tx_err_cnt, err_cnt.rx_err_cnt);
 
 			if (state == CAN_STATE_BUS_OFF) {
 				LOG_WRN("T5: BUS_OFF — attempting recovery");
@@ -70,18 +74,15 @@ static void t5_monitor(void)
 			recovery_count++;
 			was_disconnected = false;
 			bus_recovered = true;
-			LOG_INF("T5: bus RECOVERED (recovery #%u)",
-				recovery_count);
+			LOG_INF("T5: bus RECOVERED (recovery #%u)", recovery_count);
 		}
 
 		report_num++;
 		if (report_num % 10 == 0) {
 			LOG_INF("T5 Status: state=%s, HB gaps=%u, "
 				"TX_ERR=%u, RX_ERR=%u",
-				can_state_str(state),
-				bac_heartbeat_get_rx_gaps(),
-				err_cnt.tx_err_cnt,
-				err_cnt.rx_err_cnt);
+				can_state_str(state), bac_heartbeat_get_rx_gaps(),
+				err_cnt.tx_err_cnt, err_cnt.rx_err_cnt);
 		}
 
 		k_sleep(T5_REPORT_INTERVAL);

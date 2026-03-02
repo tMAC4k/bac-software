@@ -16,10 +16,10 @@ enum bac_node_state {
 
 /** Heartbeat payload — broadcast periodically by each node. */
 struct bac_heartbeat {
-	uint8_t  node_state;    /* enum bac_node_state */
-	uint16_t error_count;   /* Cumulative error counter */
-	uint32_t uptime_ms;     /* Milliseconds since boot */
-	uint32_t seq;           /* Sequence number */
+	uint8_t node_state;   /* enum bac_node_state */
+	uint16_t error_count; /* Cumulative error counter */
+	uint32_t uptime_ms;   /* Milliseconds since boot */
+	uint32_t seq;         /* Sequence number */
 } __packed;
 
 /**

@@ -13,8 +13,7 @@ LOG_MODULE_REGISTER(test_t3, CONFIG_LOG_DEFAULT_LEVEL);
 
 static void t3_loss_cb(uint8_t peer_addr, uint32_t missed)
 {
-	LOG_WRN("T3: peer %d lost — %u consecutive misses", peer_addr,
-		missed);
+	LOG_WRN("T3: peer %d lost — %u consecutive misses", peer_addr, missed);
 }
 
 void test_t3_run(void)
@@ -37,8 +36,8 @@ void test_t3_run(void)
 		elapsed_min = (k_uptime_get() - start_time) / 60000;
 		gaps = bac_heartbeat_get_rx_gaps();
 
-		LOG_INF("T3 Report [%lld min]: TX seq=%u, RX gaps=%u",
-			elapsed_min, bac_heartbeat_get_seq(), gaps);
+		LOG_INF("T3 Report [%lld min]: TX seq=%u, RX gaps=%u", elapsed_min,
+			bac_heartbeat_get_seq(), gaps);
 	}
 
 	/* Final report */

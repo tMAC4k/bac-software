@@ -35,8 +35,7 @@
 
 LOG_MODULE_REGISTER(main, CONFIG_LOG_DEFAULT_LEVEL);
 
-static const struct gpio_dt_spec led =
-	GPIO_DT_SPEC_GET_OR(DT_ALIAS(led0), gpios, {0});
+static const struct gpio_dt_spec led = GPIO_DT_SPEC_GET_OR(DT_ALIAS(led0), gpios, {0});
 
 static void blink_led(void)
 {
@@ -61,8 +60,7 @@ int main(void)
 	LOG_INF("BAC CubeSat PoC");
 	LOG_INF("Node address: %d", CONFIG_BAC_NODE_ADDRESS);
 	LOG_INF("Peer address: %d", CONFIG_BAC_PEER_ADDRESS);
-	LOG_INF("Role: %s",
-		IS_ENABLED(CONFIG_BAC_NODE_ROLE_SERVER) ? "SERVER" : "CLIENT");
+	LOG_INF("Role: %s", IS_ENABLED(CONFIG_BAC_NODE_ROLE_SERVER) ? "SERVER" : "CLIENT");
 	LOG_INF("========================================");
 
 	blink_led();
