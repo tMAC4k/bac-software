@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # pre-commit hooks for BAC flight software
-# Install: pre-commit install && pre-commit install --hook-type pre-push
+# Install: pre-commit install
 #
 # Standards enforced:
 #   - Zephyr coding style (clang-format, Linux kernel style)
 #   - MISRA-C:2012 subset (cppcheck --addon=misra)
-#   - CERT-C + bugprone (clang-tidy, pre-push — needs compile_commands.json)
+#   - CERT-C + bugprone (clang-tidy — run via CI or manually, see QA-001 §7)
 #   - JPL Power of 10 (assertions, bounded loops — code review)
 
 exclude: "^(build/|third-party/)"
@@ -29,7 +29,7 @@ repos:
       - id: clang-format
         files: ^flight-segment/(app|boards)/.*\.(c|h)$
 
-  # ── Static analysis — cppcheck (pre-commit) ─────────────────────
+  # ── Static analysis — cppcheck ───────────────────────────────────
   # Catches: null deref, out-of-bounds, uninit vars, dead code,
   #          MISRA-C:2012 (via addon, when rule text is available)
   - repo: local
@@ -51,27 +51,7 @@ repos:
           - --std=c11
           - --quiet
 
-  # ── Pre-push hooks ──────────────────────────────────────────────
-  - repo: local
-    hooks:
-      # Build check — ensures code compiles
-      - id: west-build-check
-        name: west build check (T1)
-        entry: python3 -m west build -b micromod_stm32f405 flight-segment/app -- -DOVERLAY_CONFIG="node_a.conf" -DCONFIG_BAC_TEST_T1=y
-        language: system
-        stages: [pre-push]
-        pass_filenames: false
-        files: ^flight-segment/
-
-      # clang-tidy — CERT-C, bugprone, clang static analyzer
-      # Runs on pre-push because it needs compile_commands.json from build
-      - id: clang-tidy
-        name: clang-tidy (CERT-C / bugprone)
-        entry: clang-tidy
-        language: system
-        types: [c]
-        files: ^flight-segment/app/src/.*\.(c|h)$
-        stages: [pre-push]
-        args:
-          - -p=flight-segment/build
-          - --quiet
+# Note: west build check and clang-tidy require a full Zephyr build
+# environment with compile_commands.json. These are suited for CI
+# pipelines, not local pre-push hooks. See docs/BAC-FSW-QA-001.md
+# for manual and CI usage instructions.
