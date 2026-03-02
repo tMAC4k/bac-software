@@ -1387,4 +1387,4 @@ Telecommand IDs are allocated per node in blocks of 256.
 | R7 | OBC (CM5) has no battery-backed RTC | Time is lost on every OBC power cycle | Rely on GNSS time via CAN from MCU-1; DS3231 RTC on MCU boards as fallback |
 | R8 | Power budget not yet analyzed | All four nodes may not run simultaneously | Perform power budget analysis after EPS design; define power modes per subsystem |
 | R9 | BNO086 IMU not functional on CM5 Carrier v1r1 (suspected clock issue) | No attitude data from OBC | Debug hardware issue; MCU-1/MCU-2 IMU can serve as backup |
-| R10 | Protocol decision not yet made (SpaceCAN vs CSP vs Hybrid) | Blocks all software implementation | Complete PoC validation (BAC-FSW-TN-001, Section 4.7) and community review (Issue #6); target decision before M1 |
+| R10 | **RESOLVED.** Hybrid approach selected (CSP transport + SpaceCAN services) per BAC-FSW-TN-001 v0.2.1. | — | — |
