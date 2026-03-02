@@ -397,7 +397,8 @@ flight-segment/
 └── docs/
     ├── BAC-FSW-SDD-001.md
     ├── BAC-FSW-TN-001.md
-    └── BAC-FSW-TP-001.md                # This document
+    ├── BAC-FSW-TP-001.md                # This document
+    └── BAC-FSW-QA-001.md                # Code quality and static analysis guide
 ```
 
 ---

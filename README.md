@@ -42,6 +42,35 @@ The flight software is currently in architecture and early implementation phases
 This repository should not be considered flight-ready.
 
 
+## Documentation
+
+| Document | Description |
+|----------|-------------|
+| [BAC-FSW-SDD-001](flight-segment/docs/BAC-FSW-SDD-001.md) | Flight Software Architecture |
+| [BAC-FSW-TN-001](flight-segment/docs/BAC-FSW-TN-001.md) | Communication Protocol Trade Study |
+| [BAC-FSW-TP-001](flight-segment/docs/BAC-FSW-TP-001.md) | CSP over CAN PoC Test Procedure |
+| [BAC-FSW-QA-001](flight-segment/docs/BAC-FSW-QA-001.md) | Code Quality and Static Analysis Guide |
+
+
+## Code Quality
+
+All code is checked automatically via pre-commit hooks. The project enforces:
+
+- **MISRA-C:2012** (Zephyr's 147-rule subset) via cppcheck
+- **CERT-C** secure coding via clang-tidy
+- **JPL Power of 10** design rules via compiler flags and code review
+- **Zephyr coding style** (Linux kernel style) via clang-format
+
+See [BAC-FSW-QA-001](flight-segment/docs/BAC-FSW-QA-001.md) for full details, tool versions, and installation instructions.
+
+Quick setup:
+
+```bash
+pip install --user pre-commit cppcheck clang-tidy clang-format
+./scripts/setup-hooks.sh
+```
+
+
 ## Development Workflow
 
 - The `main` branch represents the current working baseline.
