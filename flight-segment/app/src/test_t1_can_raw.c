@@ -6,6 +6,7 @@
 #include <zephyr/device.h>
 #include <zephyr/drivers/can.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/sys/atomic.h>
 
 LOG_MODULE_REGISTER(test_t1, CONFIG_LOG_DEFAULT_LEVEL);
 
@@ -16,7 +17,7 @@ LOG_MODULE_REGISTER(test_t1, CONFIG_LOG_DEFAULT_LEVEL);
 
 static const struct device *const can_dev = DEVICE_DT_GET(DT_CHOSEN(zephyr_canbus));
 
-static volatile uint32_t rx_count;
+static atomic_t rx_count;
 static struct k_sem rx_done;
 
 static void t1_rx_callback(const struct device *dev, struct can_frame *frame, void *user_data)
@@ -25,11 +26,11 @@ static void t1_rx_callback(const struct device *dev, struct can_frame *frame, vo
 	ARG_UNUSED(user_data);
 
 	uint8_t seq = frame->data[0];
+	atomic_val_t count = atomic_inc(&rx_count) + 1;
 
-	rx_count++;
-	LOG_DBG("RX frame seq=%u (total %u)", seq, rx_count);
+	LOG_DBG("RX frame seq=%u (total %ld)", seq, count);
 
-	if (rx_count >= T1_FRAME_COUNT) {
+	if (count >= T1_FRAME_COUNT) {
 		k_sem_give(&rx_done);
 	}
 }
@@ -46,7 +47,7 @@ static void t1_server(void)
 	LOG_INF("T1 Server: waiting for %d frames on CAN ID 0x%03X", T1_FRAME_COUNT, T1_CAN_ID);
 
 	k_sem_init(&rx_done, 0, 1);
-	rx_count = 0;
+	atomic_set(&rx_count, 0);
 
 	filter_id = can_add_rx_filter(can_dev, t1_rx_callback, NULL, &filter);
 	if (filter_id < 0) {
@@ -55,9 +56,10 @@ static void t1_server(void)
 	}
 
 	if (k_sem_take(&rx_done, T1_RX_TIMEOUT) == 0) {
-		LOG_INF("T1 PASS: received %u/%d frames", rx_count, T1_FRAME_COUNT);
+		LOG_INF("T1 PASS: received %ld/%d frames", atomic_get(&rx_count), T1_FRAME_COUNT);
 	} else {
-		LOG_ERR("T1 FAIL: received %u/%d frames (timeout)", rx_count, T1_FRAME_COUNT);
+		LOG_ERR("T1 FAIL: received %ld/%d frames (timeout)", atomic_get(&rx_count),
+			T1_FRAME_COUNT);
 	}
 
 	can_remove_rx_filter(can_dev, filter_id);
