@@ -10,8 +10,8 @@ Architecture definition phase. No flight software code yet.
 
 | Document | ID | Description |
 |----------|----|-------------|
-| [Flight Software Architecture](docs/architecture.md) | BAC-FSW-ARCH-001 | Node roles, operating modes, communication, FDIR |
-| [Protocol Trade Study](docs/protocol-trade-study.md) | BAC-FSW-TRADE-001 | SpaceCAN vs CSP evaluation and recommendation |
+| [Flight Software Architecture](docs/BAC-FSW-SDD-001.md) | BAC-FSW-SDD-001 | Node roles, operating modes, communication, FDIR |
+| [Protocol Trade Study](docs/BAC-FSW-TN-001.md) | BAC-FSW-TN-001 | SpaceCAN vs CSP evaluation and recommendation |
 
 ## Development Sequence
 
@@ -20,4 +20,4 @@ Architecture definition phase. No flight software code yet.
 3. **Zephyr workspace setup** — west manifest, board definitions, CAN validation
 4. **Protocol implementation** — heartbeat, time sync, housekeeping, telecommand
 5. **Application integration** — node-specific tasks, FDIR, mode management
-6. **Simulation and testing** — vCAN, SIL, HIL, flatsat
+6. **Simulation and testing** — vCAN, SIL, HIL, dev kit
