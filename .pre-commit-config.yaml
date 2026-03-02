@@ -6,7 +6,7 @@
 #   - Zephyr coding style (clang-format, Linux kernel style)
 #   - MISRA-C:2012 subset (cppcheck --addon=misra)
 #   - CERT-C + bugprone (clang-tidy — run via CI or manually, see QA-001 §7)
-#   - JPL Power of 10 (assertions, bounded loops — code review)
+#   - JPL Power of 10 / D-60411 Rule 14 (nesting depth ≤ 4)
 
 exclude: "^(build/|third-party/)"
 
@@ -50,6 +50,18 @@ repos:
           - --suppress=normalCheckLevelMaxBranches
           - --std=c11
           - --quiet
+
+  # ── Nesting depth — JPL Power of 10 / D-60411 Rule 14 ────────────
+  # Enforces max 4 levels of control-flow nesting per function.
+  # Uses scripts/check-nesting.py (no external dependencies).
+  - repo: local
+    hooks:
+      - id: check-nesting
+        name: nesting depth (JPL ≤ 4)
+        entry: python3 scripts/check-nesting.py --max-depth 4
+        language: system
+        types: [c]
+        files: ^flight-segment/(app|boards)/.*\.(c|h)$
 
 # Note: west build check and clang-tidy require a full Zephyr build
 # environment with compile_commands.json. These are suited for CI

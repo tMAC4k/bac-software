@@ -254,6 +254,7 @@ The project uses the [pre-commit framework](https://pre-commit.com/) (v3.5.0+) t
 | `check-added-large-files` | pre-commit-hooks | Blocks files > 256 KB |
 | `clang-format` | mirrors-clang-format | Formats C/H files to Zephyr style |
 | `cppcheck` | local | Static analysis (warning, style, performance, portability) |
+| `check-nesting` | local | Nesting depth ≤ 4 levels (JPL D-60411 Rule 14) |
 
 **Manual / CI checks** (not yet automated as hooks):
 
@@ -271,6 +272,7 @@ The project uses the [pre-commit framework](https://pre-commit.com/) (v3.5.0+) t
 - **Pre-commit hooks** run fast (< 10 seconds) and act on staged files only.
 - **clang-format** automatically fixes formatting in-place. If it modifies a file, the commit is aborted so you can review and re-stage the changes.
 - **cppcheck** exits with error code 1 if any warning, style, performance, or portability issue is found. The commit is blocked until the issue is resolved.
+- **check-nesting** enforces a maximum nesting depth of 4 levels per function, per JPL C Coding Standard D-60411 Rule 14. Uses `scripts/check-nesting.py` (Python 3, no external dependencies). Reduce nesting with early returns, guard clauses, or function extraction.
 - **clang-tidy** requires a `compile_commands.json` file from a previous west build. Run it manually before pushing (see Section 7.3).
 
 ### 4.3 Bypassing Hooks
