@@ -475,13 +475,15 @@ The BAC CubeSat has 4 nodes exchanging the following periodic traffic:
 
 | Traffic Type | Rate | Frames/s | Payload | Source |
 |-------------|------|----------|---------|--------|
-| Heartbeat | 2 Hz | 2 | 0-1 byte | OBC broadcast |
+| Heartbeat | 2 Hz | 2 | 0-1 byte (SpaceCAN) / 11 bytes (Hybrid CSP)¹ | OBC broadcast |
 | Time sync (SCET) | 1 Hz | 1 | 4-8 bytes | OBC broadcast |
 | HK request | 1 Hz per node | 3 | 2-4 bytes | OBC to each node |
 | HK reply | 1 Hz per node | 3 | 8 bytes | Each node to OBC |
 | EPS power status | 1 Hz | 1 | 4-6 bytes | EPS broadcast |
 | Telecommand (avg) | 0.1 Hz | ~1 | 2-8 bytes | OBC to node |
 | **Nominal total** | | **~11** | | |
+
+¹ SpaceCAN heartbeat (CAN ID 0x700) carries no data. The hybrid CSP implementation uses an 11-byte payload (node_state + error_count + uptime + seq), requiring 2 CAN frames per heartbeat due to CSP fragmentation (4 frames/s instead of 2). The difference is negligible at <0.01% bus utilization.
 
 **Peak traffic** occurs during bulk telemetry download or firmware upload, estimated at ~100 frames/s.
 
@@ -537,7 +539,7 @@ libcsp provides an official Zephyr module (integrated in the main libcsp reposit
 
 **Risk factors:**
 - The CM5 MCP251863 SPI-to-CAN driver in Zephyr (`mcp251xfd`) needs validation for CAN 2.0B extended frame mode (CM5-specific risk; STM32 nodes use native bxCAN which is well-tested in Zephyr)
-- libcsp-zephyr test coverage is limited (test harness exists but not comprehensive)
+- libcsp Zephyr module test coverage is limited (test harness exists but not comprehensive)
 - Application services (heartbeat, time, HK) are not provided by CSP — they must be designed and implemented
 
 **Precedent:** The GomSpace NanoMind A3200 OBC runs CSP on FreeRTOS and has been integrated into 11+ missions [R20]. The libcsp Zephyr module was contributed to support next-generation GomSpace hardware. The AlbertaSat Ex-Alta 2 mission (3U, 2023) uses CSP with FreeRTOS across 5 CAN nodes [R21].
@@ -886,7 +888,7 @@ For the BAC 4-node configuration (OBC=0, EPS=1, MCU-1=2, MCU-2=3):
 
 1. LibreCube, "SpaceCAN Standard" — https://librecube.gitlab.io/standards/spacecan/
 2. libcsp, "CubeSat Space Protocol v2.1" — https://github.com/libcsp/libcsp
-3. libcsp, "libcsp-zephyr" — https://github.com/libcsp/libcsp-zephyr
+3. libcsp, "libcsp Zephyr module" — https://github.com/libcsp/libcsp (integrated in main repo, commit `aceef30a`)
 4. LibreCube, "python-spacecan" — https://gitlab.com/librecube/lib/python-spacecan
 5. LibreCube, "freertos-spacecan" — https://gitlab.com/librecube/prototypes/freertos-spacecan
 
