@@ -33,9 +33,10 @@ Subscribe to the [YouTube channel](https://www.youtube.com/@buildacubesat) for r
 
 ## Project Status
 
-The flight software is currently in architecture and early implementation phases.
+The flight software is currently in PoC validation phase.
 
-- Communication protocol selection in progress (SpaceCAN vs CSP-based hybrid).
+- Communication protocol decided: **Hybrid CSP + SpaceCAN services** (see [TN-001](flight-segment/docs/BAC-FSW-TN-001.md)).
+- CSP over CAN PoC in progress on STM32F405 hardware (see [TP-001](flight-segment/docs/BAC-FSW-TP-001.md)).
 - No stable flight release yet.
 - Interfaces and internal APIs are subject to change.
 
@@ -66,7 +67,10 @@ See [BAC-FSW-QA-001](flight-segment/docs/BAC-FSW-QA-001.md) for full details, to
 Quick setup:
 
 ```bash
-pip install --user pre-commit cppcheck clang-tidy clang-format
+pip install --user pre-commit
+# cppcheck and clang-tidy/clang-format are native tools — install via:
+#   Debian/Ubuntu: sudo apt install cppcheck clang-tidy clang-format
+#   macOS:         brew install cppcheck llvm
 ./scripts/setup-hooks.sh
 ```
 
