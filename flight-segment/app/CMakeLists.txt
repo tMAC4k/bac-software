@@ -4,6 +4,24 @@ cmake_minimum_required(VERSION 3.20.0)
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(bac-poc)
 
+# ── Compiler warnings ──────────────────────────────────────────────
+# Standards: MISRA-C (subset), JPL Power of 10 Rule #10, CERT-C
+# All warnings are errors — no code ships with known warnings.
+target_compile_options(app PRIVATE
+    -Wall
+    -Wextra
+    -Werror
+    -Wshadow                # Catches shadowed variable bugs
+    -Wdouble-promotion      # float → double implicit promotion
+    -Wformat=2              # printf/scanf format string safety
+    -Wformat-truncation     # snprintf truncation detection
+    -Wundef                 # Undefined macro in #if
+    -Wconversion            # Implicit type conversion (MISRA)
+    -Wno-unused-parameter   # Zephyr callbacks have unused params
+    -fno-common             # Reject tentative definitions (MISRA)
+    -fstack-usage           # Generate .su files for stack analysis
+)
+
 target_sources(app PRIVATE
     src/main.c
 )
