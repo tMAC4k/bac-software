@@ -43,13 +43,16 @@ static void blink_led(void)
 		return;
 	}
 
-	gpio_pin_configure_dt(&led, GPIO_OUTPUT_ACTIVE);
+	if (gpio_pin_configure_dt(&led, GPIO_OUTPUT_ACTIVE) != 0) {
+		LOG_WRN("LED configure failed — skipping blink");
+		return;
+	}
 
 	/* Blink 3 times to indicate boot */
 	for (int i = 0; i < 3; i++) {
-		gpio_pin_toggle_dt(&led);
+		(void)gpio_pin_toggle_dt(&led);
 		k_sleep(K_MSEC(200));
-		gpio_pin_toggle_dt(&led);
+		(void)gpio_pin_toggle_dt(&led);
 		k_sleep(K_MSEC(200));
 	}
 }
