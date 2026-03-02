@@ -166,7 +166,7 @@ A custom Zephyr board definition (`micromod_stm32f405`) is provided for the Spar
 |------------|------|----------|
 | USART1 | PA9 (TX), PA10 (RX) | Console (115200 baud) |
 | CAN1 | PB8 (RX), PB9 (TX) | CAN bus (500 kbps, AF9) |
-| GPIO | PA1 | User LED |
+| GPIO | PA15 | STAT LED |
 
 ### 4.3 Flash Runners
 

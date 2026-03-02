@@ -29,8 +29,8 @@
 	leds {
 		compatible = "gpio-leds";
 		led0: led_0 {
-			gpios = <&gpioa 1 GPIO_ACTIVE_HIGH>;
-			label = "User LED (PA1)";
+			gpios = <&gpioa 15 GPIO_ACTIVE_HIGH>;
+			label = "STAT LED (PA15)";
 		};
 	};
 
