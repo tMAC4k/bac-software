@@ -62,7 +62,10 @@ static void hb_tx_task(void *p1, void *p2, void *p3)
 
 		pkt->length = sizeof(struct bac_heartbeat);
 
-		csp_send(conn, pkt);
+		if (csp_send(conn, pkt) == 0) {
+			LOG_WRN("HB TX: send failed");
+			csp_buffer_free(pkt);
+		}
 		csp_close(conn);
 
 		k_sleep(K_MSEC(CONFIG_BAC_HEARTBEAT_INTERVAL_MS));
@@ -84,8 +87,14 @@ static void hb_rx_task(void *p1, void *p2, void *p3)
 	int64_t timeout_ms =
 		(int64_t)CONFIG_BAC_HEARTBEAT_INTERVAL_MS * CONFIG_BAC_HEARTBEAT_MISS_THRESHOLD;
 
-	csp_bind(&sock, BAC_CSP_PORT_HEARTBEAT);
-	csp_listen(&sock, 5);
+	if (csp_bind(&sock, BAC_CSP_PORT_HEARTBEAT) != CSP_ERR_NONE) {
+		LOG_ERR("HB RX: bind failed on port %d", BAC_CSP_PORT_HEARTBEAT);
+		return;
+	}
+	if (csp_listen(&sock, 5) != CSP_ERR_NONE) {
+		LOG_ERR("HB RX: listen failed");
+		return;
+	}
 
 	LOG_INF("Heartbeat RX started — miss threshold %d (%lld ms)",
 		CONFIG_BAC_HEARTBEAT_MISS_THRESHOLD, timeout_ms);
@@ -109,12 +118,26 @@ static void hb_rx_task(void *p1, void *p2, void *p3)
 		}
 
 		pkt = csp_read(conn, 100);
-		if (pkt != NULL && pkt->length >= sizeof(struct bac_heartbeat)) {
+		if (pkt != NULL) {
+			if (pkt->length < sizeof(struct bac_heartbeat)) {
+				LOG_WRN("HB RX: short packet (%u < %zu)", pkt->length,
+					sizeof(struct bac_heartbeat));
+				csp_buffer_free(pkt);
+				csp_close(conn);
+				continue;
+			}
+
 			struct bac_heartbeat *hb = (struct bac_heartbeat *)pkt->data;
 
-			/* Check for sequence gaps */
-			if (last_seq != UINT32_MAX && hb->seq != last_seq + 1) {
+			/* Detect peer restart (seq wrapped far backwards) */
+			if (last_seq != UINT32_MAX && hb->seq < last_seq &&
+			    (last_seq - hb->seq) > (UINT32_MAX / 2)) {
+				LOG_WRN("HB RX: peer restart detected "
+					"(seq %u -> %u)",
+					last_seq, hb->seq);
+			} else if (last_seq != UINT32_MAX && hb->seq != last_seq + 1) {
 				uint32_t gap = hb->seq - last_seq - 1;
+
 				atomic_add(&rx_gap_count, gap);
 				LOG_WRN("HB RX: gap detected — expected "
 					"seq %u, got %u (%u missed)",
