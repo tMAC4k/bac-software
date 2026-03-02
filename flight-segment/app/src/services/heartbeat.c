@@ -62,10 +62,7 @@ static void hb_tx_task(void *p1, void *p2, void *p3)
 
 		pkt->length = sizeof(struct bac_heartbeat);
 
-		if (csp_send(conn, pkt) == 0) {
-			LOG_WRN("HB TX: send failed");
-			csp_buffer_free(pkt);
-		}
+		csp_send(conn, pkt);
 		csp_close(conn);
 
 		k_sleep(K_MSEC(CONFIG_BAC_HEARTBEAT_INTERVAL_MS));

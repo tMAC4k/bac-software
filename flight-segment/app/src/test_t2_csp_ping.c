@@ -29,8 +29,14 @@ static void t2_server_task(void *p1, void *p2, void *p3)
 	csp_socket_t sock = {0};
 	csp_conn_t *conn;
 
-	csp_bind(&sock, CSP_ANY);
-	csp_listen(&sock, 10);
+	if (csp_bind(&sock, CSP_ANY) != CSP_ERR_NONE) {
+		LOG_ERR("T2 Server: bind failed");
+		return;
+	}
+	if (csp_listen(&sock, 10) != CSP_ERR_NONE) {
+		LOG_ERR("T2 Server: listen failed");
+		return;
+	}
 
 	LOG_INF("T2 Server: listening on all ports");
 
@@ -39,7 +45,13 @@ static void t2_server_task(void *p1, void *p2, void *p3)
 		if (conn == NULL) {
 			continue;
 		}
-		csp_service_handler(conn);
+
+		csp_packet_t *pkt = csp_read(conn, 0);
+
+		if (pkt != NULL) {
+			csp_service_handler(pkt);
+		}
+		csp_close(conn);
 	}
 }
 

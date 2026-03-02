@@ -79,10 +79,7 @@ static void hk_server_task(void *p1, void *p2, void *p3)
 		if (resp != NULL) {
 			bac_hk_fill_mock((struct bac_hk_packet *)resp->data);
 			resp->length = sizeof(struct bac_hk_packet);
-			if (csp_send(conn, resp) == 0) {
-				LOG_WRN("HK server: send failed");
-				csp_buffer_free(resp);
-			}
+			csp_send(conn, resp);
 			LOG_DBG("HK response sent (%zu bytes)", sizeof(struct bac_hk_packet));
 		} else {
 			LOG_WRN("HK server: buffer alloc failed");
@@ -119,11 +116,7 @@ int bac_hk_request(uint8_t peer_addr, struct bac_hk_packet *out, uint32_t timeou
 	}
 	req->data[0] = 0x01; /* HK request marker */
 	req->length = 1;
-	if (csp_send(conn, req) == 0) {
-		LOG_ERR("HK request: send failed");
-		csp_close(conn);
-		return -EIO;
-	}
+	csp_send(conn, req);
 
 	/* Wait for response */
 	resp = csp_read(conn, timeout_ms);
