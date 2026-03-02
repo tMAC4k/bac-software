@@ -19,39 +19,40 @@ enum bac_gnss_fix {
  * MCU housekeeping packet — mock of SDD-001 Appendix A MCU-1 params.
  *
  * Total size: 64 bytes (forces CSP fragmentation over CAN).
+ * Fields ordered by descending alignment to avoid unaligned access.
  *
  * Fields:
- *   mcu_temp       f32   4   MCU temperature (deg C)
- *   uptime         u32   4   System uptime (seconds)
- *   node_state     u8    1   Operating mode enum
- *   can_errors     u16   2   CAN bus error count
- *   gnss_fix       u8    1   GNSS fix status enum
  *   gnss_lat       f64   8   GNSS latitude (degrees) — mock
  *   gnss_lon       f64   8   GNSS longitude (degrees) — mock
+ *   mcu_temp       f32   4   MCU temperature (deg C)
+ *   uptime         u32   4   System uptime (seconds)
  *   gnss_alt       f32   4   GNSS altitude (m) — mock
  *   bus_voltage    f32   4   Bus voltage INA260 (V)
  *   bus_current    f32   4   Bus current INA260 (A)
  *   rtc_time       u32   4   RTC time (UNIX epoch)
- *   fram_usage     u16   2   FRAM usage (bytes)
  *   imu_quat       4xf32 16  IMU quaternion (w,x,y,z)
+ *   can_errors     u16   2   CAN bus error count
+ *   fram_usage     u16   2   FRAM usage (bytes)
+ *   node_state     u8    1   Operating mode enum
+ *   gnss_fix       u8    1   GNSS fix status enum
  *   _pad           u8[2] 2   Padding to 64 bytes
  *   ---
  *   Total:               64
  */
 struct bac_hk_packet {
-	float mcu_temp;
-	uint32_t uptime;
-	uint8_t node_state;
-	uint16_t can_errors;
-	uint8_t gnss_fix;
 	double gnss_lat;
 	double gnss_lon;
+	float mcu_temp;
+	uint32_t uptime;
 	float gnss_alt;
 	float bus_voltage;
 	float bus_current;
 	uint32_t rtc_time;
-	uint16_t fram_usage;
 	float imu_quat[4];
+	uint16_t can_errors;
+	uint16_t fram_usage;
+	uint8_t node_state;
+	uint8_t gnss_fix;
 	uint8_t _pad[2];
 } __packed;
 

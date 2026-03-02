@@ -96,8 +96,9 @@ static void t4_client(void)
 
 	LOG_INF("=== T4 Results ===");
 	LOG_INF("Success: %u/%d", success, T4_REQUEST_COUNT);
-	LOG_INF("Packet size: %zu bytes (CAN frames: %zu)", sizeof(struct bac_hk_packet),
-		(sizeof(struct bac_hk_packet) + 7) / 8);
+	/* CSP CFP uses 4-byte header per CAN frame, leaving 4 bytes payload */
+	LOG_INF("Packet size: %zu bytes (CAN frames: ~%zu)", sizeof(struct bac_hk_packet),
+		(sizeof(struct bac_hk_packet) + 3) / 4);
 
 	if (success == T4_REQUEST_COUNT) {
 		LOG_INF("T4 PASS");
