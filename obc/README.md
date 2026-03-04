@@ -11,20 +11,99 @@ images, and handles ground communication.
 
 ## Architecture
 
+```mermaid
+graph TD
+    subgraph APPS["cFS APPLICATION LAYER"]
+        CSP["csp_bridge\nCSP ↔ SB"]
+        HK["bac_hk\nHousekeeping"]
+        CAM["bac_cam\nCamera"]
+        CI["ci_lab\nCmd Ingest"]
+        TO["to_lab\nTlm Output"]
+        SCH["sch_lab\nScheduler"]
+    end
+
+    subgraph SB["cFS SOFTWARE BUS"]
+        BUS["Message Routing\n(publish / subscribe)"]
+    end
+
+    subgraph CFE["cFE CORE SERVICES"]
+        ES["Executive\nServices (ES)"]
+        EVS["Event\nServices (EVS)"]
+        TBL["Table\nServices (TBL)"]
+        TIME["Time\nServices (TIME)"]
+    end
+
+    subgraph OSAL_PSP["OSAL + PSP"]
+        OSAL["OS Abstraction Layer\n(POSIX threads, files, queues)"]
+        PSP["Platform Support Package\n(Linux / CM5)"]
+    end
+
+    subgraph LINUX["YOCTO LINUX (ARM64)"]
+        SOCK["SocketCAN\nmcp251xfd"]
+        LCAM["libcamera\nCSI driver"]
+        I2CD["I2C\nINA260 · BNO086"]
+    end
+
+    subgraph HW["CM5 CARRIER BOARD"]
+        CAN["MCP251863\nSPI → CAN 2.0B"]
+        CSI["Dual CSI\nCameras"]
+        SENS["I2C Sensors\nIMU · Current"]
+    end
+
+    CSP & HK & CAM & CI & TO & SCH --> BUS
+    BUS --> ES & EVS & TBL & TIME
+    ES & EVS & TBL & TIME --> OSAL
+    OSAL --> PSP
+    PSP --> SOCK & LCAM & I2CD
+    SOCK --> CAN
+    LCAM --> CSI
+    I2CD --> SENS
+
+    style APPS fill:#4a90d9,stroke:#2c5f8a,color:#fff
+    style SB fill:#5ba55b,stroke:#3a7a3a,color:#fff
+    style CFE fill:#8e6bb5,stroke:#5e3d85,color:#fff
+    style OSAL_PSP fill:#f0ad4e,stroke:#c77c25,color:#000
+    style LINUX fill:#d9534f,stroke:#a33a37,color:#fff
+    style HW fill:#555,stroke:#333,color:#fff
 ```
-┌──────────────────────────────────────────────────┐
-│                 cFS App Layer                     │
-│  ┌───────────┐ ┌───────┐ ┌───────┐ ┌─────────┐  │
-│  │csp_bridge │ │bac_hk │ │bac_cam│ │ sch_lab │  │
-│  └─────┬─────┘ └───┬───┘ └───┬───┘ └────┬────┘  │
-│        └───────────┴─────────┴───────────┘       │
-│                 cFS Software Bus (SB)             │
-├──────────────────────────────────────────────────┤
-│  cFE Core  │  OSAL  │  PSP (Linux/CM5)           │
-├──────────────────────────────────────────────────┤
-│         Yocto Linux (ARM64, minimal)              │
-│  SocketCAN (mcp251xfd) │ libcamera │ I2C drivers  │
-└──────────────────────────────────────────────────┘
+
+### Data Flow
+
+```mermaid
+graph LR
+    MCU1["STM32\nMCU-1"]
+    MCU2["STM32\nMCU-2"]
+    TCAN["CAN Bus\n500 kbps"]
+    MCP["MCP251863\nSPI CAN"]
+    LIBCSP["libcsp\nSocketCAN"]
+    BRIDGE["csp_bridge"]
+    SBUF["cFS\nSoftware Bus"]
+    BHKAPP["bac_hk"]
+    BCAMAPP["bac_cam"]
+    TOAPP["to_lab"]
+    GND["Ground\nStation"]
+
+    MCU1 -->|CSP| TCAN
+    MCU2 -->|CSP| TCAN
+    TCAN --> MCP --> LIBCSP --> BRIDGE
+    BRIDGE -->|publish| SBUF
+    SBUF --> BHKAPP
+    SBUF --> BCAMAPP
+    SBUF --> TOAPP
+    TOAPP -->|downlink| GND
+    GND -->|uplink| SBUF
+
+    style MCU1 fill:#5ba55b,stroke:#3a7a3a,color:#fff
+    style MCU2 fill:#5ba55b,stroke:#3a7a3a,color:#fff
+    style TCAN fill:#f0ad4e,stroke:#c77c25,color:#000
+    style MCP fill:#f0ad4e,stroke:#c77c25,color:#000
+    style LIBCSP fill:#d9534f,stroke:#a33a37,color:#fff
+    style BRIDGE fill:#4a90d9,stroke:#2c5f8a,color:#fff
+    style SBUF fill:#5ba55b,stroke:#3a7a3a,color:#fff
+    style BHKAPP fill:#4a90d9,stroke:#2c5f8a,color:#fff
+    style BCAMAPP fill:#4a90d9,stroke:#2c5f8a,color:#fff
+    style TOAPP fill:#4a90d9,stroke:#2c5f8a,color:#fff
+    style GND fill:#8e6bb5,stroke:#5e3d85,color:#fff
 ```
 
 ## Directory Layout
