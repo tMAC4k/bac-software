@@ -1,0 +1,24 @@
+[submodule "obc/cfs/cfe"]
+	path = obc/cfs/cfe
+	url = https://github.com/nasa/cFE.git
+	branch = main
+[submodule "obc/cfs/osal"]
+	path = obc/cfs/osal
+	url = https://github.com/nasa/osal.git
+	branch = main
+[submodule "obc/cfs/psp"]
+	path = obc/cfs/psp
+	url = https://github.com/nasa/PSP.git
+	branch = main
+[submodule "obc/cfs/apps/ci_lab"]
+	path = obc/cfs/apps/ci_lab
+	url = https://github.com/nasa/ci_lab.git
+	branch = main
+[submodule "obc/cfs/apps/to_lab"]
+	path = obc/cfs/apps/to_lab
+	url = https://github.com/nasa/to_lab.git
+	branch = main
+[submodule "obc/cfs/apps/sch_lab"]
+	path = obc/cfs/apps/sch_lab
+	url = https://github.com/nasa/sch_lab.git
+	branch = main
