@@ -14,40 +14,40 @@ images, and handles ground communication.
 ```mermaid
 graph TD
     subgraph APPS["cFS APPLICATION LAYER"]
-        CSP["csp_bridge\nCSP ↔ SB"]
-        HK["bac_hk\nHousekeeping"]
-        CAM["bac_cam\nCamera"]
-        CI["ci_lab\nCmd Ingest"]
-        TO["to_lab\nTlm Output"]
-        SCH["sch_lab\nScheduler"]
+        CSP["csp_bridge<br>CSP ↔ SB"]
+        HK["bac_hk<br>Housekeeping"]
+        CAM["bac_cam<br>Camera"]
+        CI["ci_lab<br>Cmd Ingest"]
+        TO["to_lab<br>Tlm Output"]
+        SCH["sch_lab<br>Scheduler"]
     end
 
     subgraph SB["cFS SOFTWARE BUS"]
-        BUS["Message Routing\n(publish / subscribe)"]
+        BUS["Message Routing<br>(publish / subscribe)"]
     end
 
     subgraph CFE["cFE CORE SERVICES"]
-        ES["Executive\nServices (ES)"]
-        EVS["Event\nServices (EVS)"]
-        TBL["Table\nServices (TBL)"]
-        TIME["Time\nServices (TIME)"]
+        ES["Executive<br>Services (ES)"]
+        EVS["Event<br>Services (EVS)"]
+        TBL["Table<br>Services (TBL)"]
+        TIME["Time<br>Services (TIME)"]
     end
 
     subgraph OSAL_PSP["OSAL + PSP"]
-        OSAL["OS Abstraction Layer\n(POSIX threads, files, queues)"]
-        PSP["Platform Support Package\n(Linux / CM5)"]
+        OSAL["OS Abstraction Layer<br>(POSIX threads, files, queues)"]
+        PSP["Platform Support Package<br>(Linux / CM5)"]
     end
 
     subgraph LINUX["YOCTO LINUX (ARM64)"]
-        SOCK["SocketCAN\nmcp251xfd"]
-        LCAM["libcamera\nCSI driver"]
-        I2CD["I2C\nINA260 · BNO086"]
+        SOCK["SocketCAN<br>mcp251xfd"]
+        LCAM["libcamera<br>CSI driver"]
+        I2CD["I2C<br>INA260 · BNO086"]
     end
 
     subgraph HW["CM5 CARRIER BOARD"]
-        CAN["MCP251863\nSPI → CAN 2.0B"]
-        CSI["Dual CSI\nCameras"]
-        SENS["I2C Sensors\nIMU · Current"]
+        CAN["MCP251863<br>SPI → CAN 2.0B"]
+        CSI["Dual CSI<br>Cameras"]
+        SENS["I2C Sensors<br>IMU · Current"]
     end
 
     CSP & HK & CAM & CI & TO & SCH --> BUS
@@ -71,17 +71,17 @@ graph TD
 
 ```mermaid
 graph LR
-    MCU1["STM32\nMCU-1"]
-    MCU2["STM32\nMCU-2"]
-    TCAN["CAN Bus\n500 kbps"]
-    MCP["MCP251863\nSPI CAN"]
-    LIBCSP["libcsp\nSocketCAN"]
+    MCU1["STM32<br>MCU-1"]
+    MCU2["STM32<br>MCU-2"]
+    TCAN["CAN Bus<br>500 kbps"]
+    MCP["MCP251863<br>SPI CAN"]
+    LIBCSP["libcsp<br>SocketCAN"]
     BRIDGE["csp_bridge"]
-    SBUF["cFS\nSoftware Bus"]
+    SBUF["cFS<br>Software Bus"]
     BHKAPP["bac_hk"]
     BCAMAPP["bac_cam"]
     TOAPP["to_lab"]
-    GND["Ground\nStation"]
+    GND["Ground<br>Station"]
 
     MCU1 -->|CSP| TCAN
     MCU2 -->|CSP| TCAN
