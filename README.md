@@ -9,26 +9,84 @@ Subscribe to the [YouTube channel](https://www.youtube.com/@buildacubesat) for r
 
 ## Repository Structure
 
+This is a monorepo containing all spacecraft software — MCU firmware and
+OBC flight software — with shared protocol definitions to keep both sides
+in sync. Each subsystem has its own build system: West/Zephyr for the MCUs,
+CMake/cFS for the OBC, and Yocto for the OBC Linux image.
+
+```
+bac-software/
+├── flight-segment/          MCU firmware — Zephyr RTOS on STM32F405
+│   ├── app/                 Application source (CSP + CAN PoC)
+│   ├── boards/              Custom board definitions (MicroMod, WeAct)
+│   ├── docs/                System-level engineering documents
+│   ├── west.yml             West manifest (Zephyr, libcsp, HALs)
+│   └── zephyr/              Zephyr module glue
+│
+├── obc/                     OBC software — NASA cFS on Yocto Linux (CM5)
+│   ├── cfs/                 cFS workspace
+│   │   ├── apps/            cFS applications (NASA + custom)
+│   │   ├── defs/            Mission startup scripts and tables
+│   │   └── CMakeLists.txt   Top-level cFS build
+│   ├── yocto/               Yocto BSP layer for CM5 carrier board
+│   │   └── meta-bac/        Machine config, kernel config, recipes
+│   └── docs/                OBC-specific documentation
+│
+├── shared/                  Shared definitions (MCU ↔ OBC)
+│   └── include/bac/         CSP port numbers, node IDs, message structs
+│
+├── ground-segment/          Ground station software (future)
+│
+├── scripts/                 Development tools (hooks, linters)
+├── utilities/               Non-flight helpers (KiCad exporters, etc.)
+└── CONTRIBUTING.md          Contribution workflow and branch policy
+```
+
+### Why this layout
+
+The CubeSat has two compute tiers that share a CAN bus via CSP:
+
+| Node | Hardware | OS | Build system | Directory |
+|------|----------|----|--------------|-----------|
+| MCU-1 / MCU-2 | STM32F405 | Zephyr RTOS | West + CMake | `flight-segment/` |
+| OBC | Raspberry Pi CM5 | Yocto Linux + NASA cFS | Yocto + CMake | `obc/` |
+
+They are kept in one repository because:
+
+1. **Shared protocol definitions** — `shared/include/bac/` contains CSP port
+   numbers, node addresses, and message structures used by both sides.
+   A single source of truth prevents ID drift between MCU and OBC firmware.
+2. **Atomic changes** — a protocol change that touches both MCU and OBC lands
+   in one commit / one PR, so the two sides never go out of sync.
+3. **Independent builds** — West/Zephyr only touches `flight-segment/` and its
+   dependencies; cFS/Yocto only touches `obc/`. Neither build system interferes
+   with the other.
+
 ### [flight-segment/](flight-segment/)
-* Primary flight software source code.
-* Architecture and implementation for the CubeSat onboard systems.
-* Includes OBC, MCU, and EPS software components.
+MCU firmware running Zephyr RTOS on STM32F405. Communicates over CAN 2.0B
+using libcsp (CubeSat Space Protocol). Built with West + CMake.
+
+### obc/
+OBC software running NASA cFS (Core Flight System) on a minimal Yocto Linux
+image for the Raspberry Pi CM5 carrier board. Receives CSP messages from the
+MCUs via an MCP251863 SPI-to-CAN controller and bridges them into the cFS
+Software Bus through a custom `csp_bridge` application. *(Not yet implemented.)*
+
+### [shared/](shared/)
+Header files shared between MCU firmware and OBC software — CSP port
+assignments, node ID allocations, and common message structure definitions.
+Both build systems include this directory so changes propagate to all nodes
+automatically. *(Not yet implemented.)*
 
 ### ground-segment/
-* Reserved for future ground software components.
-* This may include ground station tools, telemetry processing,
-* command uplink utilities, and simulation infrastructure.
-* (Directory not yet implemented.)
+Reserved for future ground station software — telemetry processing,
+command uplink, and mission simulation. *(Not yet implemented.)*
 
 ### [utilities/](utilities/)
-* Development tools and helper scripts.
-* These are not flight software. Examples include:
-  * KiCad rendering/export helpers
-  * Build scripts
-  * Test or analysis utilities
+Non-flight development tools (KiCad rendering helpers, etc.).
 
 ### [CONTRIBUTING.md](CONTRIBUTING.md)
-* Current contribution workflow and branch policy.
+Contribution workflow and branch policy.
 
 
 ## Project Status
@@ -36,7 +94,8 @@ Subscribe to the [YouTube channel](https://www.youtube.com/@buildacubesat) for r
 The flight software is currently in PoC validation phase.
 
 - Communication protocol decided: **Hybrid CSP + SpaceCAN services** (see [TN-001](flight-segment/docs/BAC-FSW-TN-001.md)).
-- CSP over CAN PoC in progress on STM32F405 hardware (see [TP-001](flight-segment/docs/BAC-FSW-TP-001.md)).
+- MCU firmware: CSP over CAN PoC in progress on STM32F405 (see [TP-001](flight-segment/docs/BAC-FSW-TP-001.md)).
+- OBC software: NASA cFS on Yocto Linux for CM5 carrier board (planned).
 - No stable flight release yet.
 - Interfaces and internal APIs are subject to change.
 
@@ -59,6 +118,7 @@ All code is checked automatically via pre-commit hooks. The project enforces:
 
 - **MISRA-C:2012** (Zephyr's 147-rule subset) via cppcheck
 - **CERT-C** secure coding via clang-tidy
+- **JPL D-60411 Rule 14** nesting depth ≤ 4 levels via `scripts/check-nesting.py`
 - **JPL Power of 10** design rules via compiler flags and code review
 - **Zephyr coding style** (Linux kernel style) via clang-format
 
