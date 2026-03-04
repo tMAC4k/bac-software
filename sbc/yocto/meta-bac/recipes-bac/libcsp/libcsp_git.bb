@@ -3,7 +3,7 @@
 # BAC CubeSat — libcsp recipe for Yocto
 #
 # Builds libcsp (CubeSat Space Protocol) with SocketCAN support
-# for the CM5 OBC Linux image.
+# for the CM5 SBC Linux image.
 
 SUMMARY = "CubeSat Space Protocol (CSP) library"
 HOMEPAGE = "https://github.com/libcsp/libcsp"

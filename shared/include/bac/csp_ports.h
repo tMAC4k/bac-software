@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * @file csp_ports.h
- * @brief CSP port assignments shared between MCU firmware and OBC software.
+ * @brief CSP port assignments shared between MCU firmware and SBC software.
  *
  * This file is the single source of truth for all CSP service port numbers.
- * Both the Zephyr MCU firmware (flight-segment/) and the NASA cFS OBC
- * software (obc/) include this header to prevent port number drift.
+ * Both the Zephyr MCU firmware (flight-segment/) and the NASA cFS SBC
+ * software (sbc/) include this header to prevent port number drift.
  *
  * Port range allocation:
  *   0-6    : libcsp reserved services (CMP, PING, PS, MEMFREE, REBOOT, etc.)
@@ -29,8 +29,8 @@
 
 /* --- BAC application services (10-19) --- */
 #define BAC_PORT_HK         10  /**< Housekeeping telemetry request/reply   */
-#define BAC_PORT_CMD        11  /**< Telecommand (ground → OBC → MCU)      */
-#define BAC_PORT_TLM        12  /**< Telemetry push (MCU → OBC)            */
+#define BAC_PORT_CMD        11  /**< Telecommand (ground → SBC → MCU)      */
+#define BAC_PORT_TLM        12  /**< Telemetry push (MCU → SBC)            */
 #define BAC_PORT_HEARTBEAT  13  /**< Heartbeat / node-alive broadcast      */
 #define BAC_PORT_FDIR       14  /**< FDIR notifications (anomaly reports)   */
 #define BAC_PORT_FILE       15  /**< File transfer (CFDP-lite or custom)   */

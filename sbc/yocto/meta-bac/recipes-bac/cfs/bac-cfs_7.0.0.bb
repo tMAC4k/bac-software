@@ -4,14 +4,14 @@
 #
 # Builds the BAC mission cFS (cFE + OSAL + PSP + apps) for the CM5.
 
-SUMMARY = "NASA Core Flight System for BAC CubeSat OBC"
+SUMMARY = "NASA Core Flight System for BAC CubeSat SBC"
 HOMEPAGE = "https://github.com/nasa/cFS"
 LICENSE = "Apache-2.0"
 LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/Apache-2.0;md5=89aea4e17d99a7cacdbeed46a0096b10"
 
 DEPENDS = "libcsp"
 
-# Source comes from the bac-software monorepo (obc/cfs/)
+# Source comes from the bac-software monorepo (sbc/cfs/)
 # In a real build this would point to the repo or use externalsrc
 SRC_URI = ""
 

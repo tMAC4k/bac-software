@@ -1,7 +1,7 @@
 # Shared Definitions
 
-Header files shared between MCU firmware (`flight-segment/`) and OBC
-software (`obc/`).
+Header files shared between MCU firmware (`flight-segment/`) and SBC
+software (`sbc/`).
 
 ## Files
 
@@ -23,4 +23,4 @@ application code on either side can use:
 ```
 
 Changing a port number or message layout here automatically propagates to
-both MCU and OBC at the next build.
+both MCU and SBC at the next build.

@@ -12,7 +12,7 @@ SET(SPACECRAFT_ID 0x4241)   # "BA" in ASCII — Build-a-CubeSat
 list(APPEND MISSION_GLOBAL_APPLIST)
 
 # --------------------------------------------------------------------------
-# cpu1: CM5 OBC (primary flight target)
+# cpu1: CM5 SBC (primary flight target)
 # --------------------------------------------------------------------------
 # For native development builds this runs on the host x86_64.
 # For flight, cross-compile with toolchain-aarch64-linux-gnu.cmake.

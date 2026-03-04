@@ -10,9 +10,9 @@ Subscribe to the [YouTube channel](https://www.youtube.com/@buildacubesat) for r
 ## Repository Structure
 
 This is a monorepo containing all spacecraft software — MCU firmware and
-OBC flight software — with shared protocol definitions to keep both sides
+SBC flight software — with shared protocol definitions to keep both sides
 in sync. Each subsystem has its own build system: West/Zephyr for the MCUs,
-CMake/cFS for the OBC, and Yocto for the OBC Linux image.
+CMake/cFS for the SBC, and Yocto for the SBC Linux image.
 
 ```
 bac-software/
@@ -23,16 +23,16 @@ bac-software/
 │   ├── west.yml             West manifest (Zephyr, libcsp, HALs)
 │   └── zephyr/              Zephyr module glue
 │
-├── obc/                     OBC software — NASA cFS on Yocto Linux (CM5)
+├── sbc/                     SBC software — NASA cFS on Yocto Linux (CM5)
 │   ├── cfs/                 cFS workspace
 │   │   ├── apps/            cFS applications (NASA + custom)
 │   │   ├── defs/            Mission startup scripts and tables
 │   │   └── CMakeLists.txt   Top-level cFS build
 │   ├── yocto/               Yocto BSP layer for CM5 carrier board
 │   │   └── meta-bac/        Machine config, kernel config, recipes
-│   └── docs/                OBC-specific documentation
+│   └── docs/                SBC-specific documentation
 │
-├── shared/                  Shared definitions (MCU ↔ OBC)
+├── shared/                  Shared definitions (MCU ↔ SBC)
 │   └── include/bac/         CSP port numbers, node IDs, message structs
 │
 ├── ground-segment/          Ground station software (future)
@@ -49,31 +49,31 @@ The CubeSat has two compute tiers that share a CAN bus via CSP:
 | Node | Hardware | OS | Build system | Directory |
 |------|----------|----|--------------|-----------|
 | MCU-1 / MCU-2 | STM32F405 | Zephyr RTOS | West + CMake | `flight-segment/` |
-| OBC | Raspberry Pi CM5 | Yocto Linux + NASA cFS | Yocto + CMake | `obc/` |
+| SBC | Raspberry Pi CM5 | Yocto Linux + NASA cFS | Yocto + CMake | `sbc/` |
 
 They are kept in one repository because:
 
 1. **Shared protocol definitions** — `shared/include/bac/` contains CSP port
    numbers, node addresses, and message structures used by both sides.
-   A single source of truth prevents ID drift between MCU and OBC firmware.
-2. **Atomic changes** — a protocol change that touches both MCU and OBC lands
+   A single source of truth prevents ID drift between MCU and SBC firmware.
+2. **Atomic changes** — a protocol change that touches both MCU and SBC lands
    in one commit / one PR, so the two sides never go out of sync.
 3. **Independent builds** — West/Zephyr only touches `flight-segment/` and its
-   dependencies; cFS/Yocto only touches `obc/`. Neither build system interferes
+   dependencies; cFS/Yocto only touches `sbc/`. Neither build system interferes
    with the other.
 
 ### [flight-segment/](flight-segment/)
 MCU firmware running Zephyr RTOS on STM32F405. Communicates over CAN 2.0B
 using libcsp (CubeSat Space Protocol). Built with West + CMake.
 
-### obc/
-OBC software running NASA cFS (Core Flight System) on a minimal Yocto Linux
+### sbc/
+SBC software running NASA cFS (Core Flight System) on a minimal Yocto Linux
 image for the Raspberry Pi CM5 carrier board. Receives CSP messages from the
 MCUs via an MCP251863 SPI-to-CAN controller and bridges them into the cFS
 Software Bus through a custom `csp_bridge` application. *(Not yet implemented.)*
 
 ### [shared/](shared/)
-Header files shared between MCU firmware and OBC software — CSP port
+Header files shared between MCU firmware and SBC software — CSP port
 assignments, node ID allocations, and common message structure definitions.
 Both build systems include this directory so changes propagate to all nodes
 automatically. *(Not yet implemented.)*
@@ -95,7 +95,7 @@ The flight software is currently in PoC validation phase.
 
 - Communication protocol decided: **Hybrid CSP + SpaceCAN services** (see [TN-001](flight-segment/docs/BAC-FSW-TN-001.md)).
 - MCU firmware: CSP over CAN PoC in progress on STM32F405 (see [TP-001](flight-segment/docs/BAC-FSW-TP-001.md)).
-- OBC software: NASA cFS on Yocto Linux for CM5 carrier board (planned).
+- SBC software: NASA cFS on Yocto Linux for CM5 carrier board (planned).
 - No stable flight release yet.
 - Interfaces and internal APIs are subject to change.
 

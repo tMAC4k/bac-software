@@ -1,11 +1,11 @@
-# OBC — On-Board Computer Software
+# SBC — Single Board Computer Software
 
 NASA cFS (Core Flight System) v7.0.0 running on a minimal Yocto Linux image
 for the Raspberry Pi CM5 carrier board.
 
 ## Overview
 
-The OBC is the central flight computer. It routes all CSP messages between
+The SBC is the central flight computer. It routes all CSP messages between
 MCU nodes, manages mission scheduling, stores telemetry, captures camera
 images, and handles ground communication.
 
@@ -109,7 +109,7 @@ graph LR
 ## Directory Layout
 
 ```
-obc/
+sbc/
 ├── cfs/                         cFS workspace
 │   ├── cfe/                     NASA cFE v7.0.0 (submodule)
 │   ├── osal/                    NASA OSAL v7.0.0 (submodule)
@@ -146,7 +146,7 @@ obc/
 ## Build (Native Development)
 
 ```bash
-cd obc/cfs
+cd sbc/cfs
 make prep
 make all
 cd build/exe/cpu1
@@ -158,7 +158,7 @@ cd build/exe/cpu1
 ```bash
 # Requires: sudo apt install gcc-aarch64-linux-gnu
 # Edit defs/targets.cmake: set cpu1_SYSTEM to "aarch64-linux-gnu"
-cd obc/cfs
+cd sbc/cfs
 make BUILDTYPE=release prep
 make all
 ```

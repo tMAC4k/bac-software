@@ -31,7 +31,7 @@
 #define BAC_HK_NOOP_CC      0
 #define BAC_HK_RESET_CC     1
 
-/* ── OBC-local sensor data ─────────────────────────────────────────── */
+/* ── SBC-local sensor data ─────────────────────────────────────────── */
 typedef struct {
 	uint16 vbus_mV;    /**< INA260 bus voltage (mV)                  */
 	int16  ibus_mA;    /**< INA260 bus current (mA, signed)          */
@@ -50,7 +50,7 @@ typedef struct {
 typedef struct {
 	CFE_MSG_TelemetryHeader_t tlm_hdr;
 
-	/* OBC status */
+	/* SBC status */
 	uint32 uptime_s;
 	uint32 cmd_count;
 	uint32 error_count;

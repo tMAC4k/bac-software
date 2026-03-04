@@ -4,7 +4,7 @@
  * @brief CSP node address assignments for the BAC CubeSat bus.
  *
  * Every node on the CAN bus has a unique CSP address. This file is the
- * single source of truth — included by both MCU firmware and OBC software.
+ * single source of truth — included by both MCU firmware and SBC software.
  *
  * Address range: 0-31 (5-bit CSP address space over CAN 2.0B).
  */
@@ -12,7 +12,7 @@
 #ifndef BAC_NODE_IDS_H
 #define BAC_NODE_IDS_H
 
-#define BAC_NODE_OBC    1   /**< CM5 On-Board Computer (cFS)               */
+#define BAC_NODE_SBC    1   /**< CM5 Single Board Computer (cFS)               */
 #define BAC_NODE_MCU1   2   /**< STM32F405 MCU-1 carrier board             */
 #define BAC_NODE_MCU2   3   /**< STM32F405 MCU-2 carrier board             */
 #define BAC_NODE_EPS    4   /**< EPS MCU (power management)                */

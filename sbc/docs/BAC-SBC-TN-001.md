@@ -1,6 +1,6 @@
-# OBC Software Platform Trade Study
+# SBC Software Platform Trade Study
 
-**Document ID:** BAC-OBC-TN-001
+**Document ID:** BAC-SBC-TN-001
 **Version:** 0.1.0 (Draft)
 **Date:** 2026-03-04
 **Status:** Draft — Community Review
@@ -40,13 +40,13 @@
 
 ### 1.1 Purpose
 
-This document evaluates candidate software platforms for the BAC CubeSat On-Board Computer (OBC). The OBC runs on a Raspberry Pi CM5 mounted on a custom carrier board and serves as the central flight computer — routing all inter-node communication, managing mission scheduling, collecting telemetry, capturing camera images, and handling ground station links.
+This document evaluates candidate software platforms for the BAC CubeSat Single Board Computer (SBC). The SBC runs on a Raspberry Pi CM5 mounted on a custom carrier board and serves as the central flight computer — routing all inter-node communication, managing mission scheduling, collecting telemetry, capturing camera images, and handling ground station links.
 
 The evaluation considers flight heritage, CSP integration, long-term maintainability, and alignment with the existing MCU firmware architecture (Zephyr RTOS + libcsp on STM32F405).
 
 ### 1.2 Context
 
-The BAC CubeSat uses a hybrid CSP + SpaceCAN-derived service architecture (BAC-FSW-TN-001) for inter-node communication over CAN 2.0B. The MCU nodes run Zephyr RTOS with libcsp. The OBC must bridge this CSP traffic into its own application framework while providing standard flight software services (scheduling, telemetry storage, FDIR, file transfer).
+The BAC CubeSat uses a hybrid CSP + SpaceCAN-derived service architecture (BAC-FSW-TN-001) for inter-node communication over CAN 2.0B. The MCU nodes run Zephyr RTOS with libcsp. The SBC must bridge this CSP traffic into its own application framework while providing standard flight software services (scheduling, telemetry storage, FDIR, file transfer).
 
 The CM5 carrier board (v1r1) provides:
 
@@ -90,19 +90,19 @@ Derived from BAC-FSW-SDD-001 and the CM5 carrier board capabilities.
 
 | ID | Requirement | Priority |
 |----|-------------|----------|
-| OBC-01 | Bridge CSP traffic between CAN bus (MCU nodes) and OBC applications | Mandatory |
-| OBC-02 | Provide mission scheduling (time-based command dispatch) | Mandatory |
-| OBC-03 | Store and forward housekeeping telemetry | Mandatory |
-| OBC-04 | Support ground command ingest and telemetry downlink | Mandatory |
-| OBC-05 | Capture images from dual CSI cameras | Mandatory |
-| OBC-06 | Read local I2C sensors (INA260, BNO086) | Mandatory |
-| OBC-07 | FDIR — detect and respond to MCU node failures | Mandatory |
-| OBC-08 | Run on ARM64 Linux (Raspberry Pi CM5) | Mandatory |
-| OBC-09 | Open-source license compatible with project (Apache-2.0 / MIT) | Mandatory |
-| OBC-10 | Active maintenance with community/institutional support through 2035 | Desired |
-| OBC-11 | Flight heritage on real missions | Desired |
-| OBC-12 | Minimal image footprint (< 200 MB) | Desired |
-| OBC-13 | SocketCAN support for MCP251xFD SPI CAN controller | Mandatory |
+| SBC-01 | Bridge CSP traffic between CAN bus (MCU nodes) and SBC applications | Mandatory |
+| SBC-02 | Provide mission scheduling (time-based command dispatch) | Mandatory |
+| SBC-03 | Store and forward housekeeping telemetry | Mandatory |
+| SBC-04 | Support ground command ingest and telemetry downlink | Mandatory |
+| SBC-05 | Capture images from dual CSI cameras | Mandatory |
+| SBC-06 | Read local I2C sensors (INA260, BNO086) | Mandatory |
+| SBC-07 | FDIR — detect and respond to MCU node failures | Mandatory |
+| SBC-08 | Run on ARM64 Linux (Raspberry Pi CM5) | Mandatory |
+| SBC-09 | Open-source license compatible with project (Apache-2.0 / MIT) | Mandatory |
+| SBC-10 | Active maintenance with community/institutional support through 2035 | Desired |
+| SBC-11 | Flight heritage on real missions | Desired |
+| SBC-12 | Minimal image footprint (< 200 MB) | Desired |
+| SBC-13 | SocketCAN support for MCP251xFD SPI CAN controller | Mandatory |
 
 ---
 
@@ -224,7 +224,7 @@ graph TD
 
 #### 3.2.2 CSP Integration
 
-Native. libcsp runs directly on Linux with SocketCAN. The MCU and OBC speak the same protocol with zero translation.
+Native. libcsp runs directly on Linux with SocketCAN. The MCU and SBC speak the same protocol with zero translation.
 
 ---
 
@@ -287,7 +287,7 @@ Kubos Corporation is no longer active. The KubOS Preservation Group maintains a 
 | ID | Criterion | Weight | Rationale |
 |----|-----------|--------|-----------|
 | C-01 | Flight heritage | High | Real-mission validation reduces risk |
-| C-02 | CSP integration effort | Medium | Must bridge MCU ↔ OBC communication |
+| C-02 | CSP integration effort | Medium | Must bridge MCU ↔ SBC communication |
 | C-03 | Ready-made flight services | High | Scheduling, telemetry, FDIR, file transfer |
 | C-04 | ARM64 / CM5 support | Mandatory | Must run on target hardware |
 | C-05 | Long-term maintenance | High | Project launches NET 2035 |
@@ -328,7 +328,7 @@ Kubos Corporation is no longer active. The KubOS Preservation Group maintains a 
 #### 4.3.2 Yocto + libcsp — Strengths and Weaknesses
 
 **Strengths:**
-- **Native CSP integration.** Zero translation layer — the OBC speaks the same protocol as the MCUs. This is the simplest path for CSP communication.
+- **Native CSP integration.** Zero translation layer — the SBC speaks the same protocol as the MCUs. This is the simplest path for CSP communication.
 - **Minimal footprint.** A Buildroot/Yocto image can be as small as 32 MB. Boot time is fast, attack surface is minimal.
 - **Maximum flexibility.** Complete control over every component. No framework constraints.
 
@@ -363,7 +363,7 @@ graph LR
         BUS["CAN 2.0B<br>500 kbps"]
     end
 
-    subgraph OBC_CFS["OBC — cFS Option"]
+    subgraph OBC_CFS["SBC — cFS Option"]
         MCP1["MCP251863<br>SocketCAN"]
         LCSP1["libcsp"]
         BR["csp_bridge<br>(custom app)"]
@@ -389,7 +389,7 @@ graph LR
         BUS["CAN 2.0B<br>500 kbps"]
     end
 
-    subgraph OBC_CUSTOM["OBC — Custom Option"]
+    subgraph OBC_CUSTOM["SBC — Custom Option"]
         MCP2["MCP251863<br>SocketCAN"]
         LCSP2["libcsp"]
         APP2["Custom Daemons<br>(no framework)"]
@@ -407,7 +407,7 @@ The custom option has one fewer translation step (no SB bridge), but sacrifices 
 
 ### 4.5 Long-Term Sustainability Assessment
 
-With a NET 2035 launch target, the OBC software must remain maintainable for at least 9 years:
+With a NET 2035 launch target, the SBC software must remain maintainable for at least 9 years:
 
 | Platform | Institutional Backing | Active Contributors | Risk Assessment |
 |----------|----------------------|--------------------|--------------------|
@@ -480,7 +480,7 @@ graph TD
 
 ### 6.1 Flight Software Framework: NASA cFS
 
-| Decision | Use NASA cFS v7.0.0 as the OBC flight software framework |
+| Decision | Use NASA cFS v7.0.0 as the SBC flight software framework |
 |----------|----------------------------------------------------------|
 | **Alternatives considered** | Yocto + libcsp (custom daemons), KubOS / Cube-OS |
 | **Key factors** | Flight heritage, ready-made services, NASA-backed maintenance |
@@ -516,8 +516,8 @@ The bridge translates between two message domains:
 
 | Direction | Source | Translation | Destination |
 |-----------|--------|-------------|-------------|
-| MCU → OBC | CSP packet (port-addressed) | Deserialize → wrap in cFS header | cFS SB message (MID-addressed) |
-| OBC → MCU | cFS SB message | Unwrap → serialize as CSP | CSP packet via SocketCAN |
+| MCU → SBC | CSP packet (port-addressed) | Deserialize → wrap in cFS header | cFS SB message (MID-addressed) |
+| SBC → MCU | cFS SB message | Unwrap → serialize as CSP | CSP packet via SocketCAN |
 
 Port-to-MID mapping is configured at compile time using definitions from `shared/include/bac/`.
 
@@ -544,7 +544,7 @@ The `meta-bac` layer provides everything needed to build a bootable CM5 image wi
 | **Phase 1** | Native cFS build — compile and run on x86_64 host | CMake, GCC |
 | **Phase 2** | csp_bridge implementation — libcsp integration | libcsp installed on host |
 | **Phase 3** | Yocto image — boot CM5 with minimal Linux + cFS | CM5 carrier board hardware |
-| **Phase 4** | End-to-end test — STM32 MCU ↔ CAN ↔ CM5 OBC | 2× WeAct STM32F405 + CM5 |
+| **Phase 4** | End-to-end test — STM32 MCU ↔ CAN ↔ CM5 SBC | 2× WeAct STM32F405 + CM5 |
 | **Phase 5** | bac_hk — I2C sensor integration (INA260, BNO086) | CM5 carrier board |
 | **Phase 6** | bac_cam — CSI camera capture via libcamera | CM5 + CSI cameras |
 | **Phase 7** | Ground link — to_lab telemetry downlink integration | Ground station setup |
@@ -553,7 +553,7 @@ The `meta-bac` layer provides everything needed to build a bootable CM5 image wi
 
 ## Appendix A — cFS Application Architecture
 
-The BAC OBC runs 6 cFS applications. Three are NASA-provided lab apps, three are BAC-custom:
+The BAC SBC runs 6 cFS applications. Three are NASA-provided lab apps, three are BAC-custom:
 
 | App | Type | Priority | Stack | Entry Point | Role |
 |-----|------|----------|-------|-------------|------|

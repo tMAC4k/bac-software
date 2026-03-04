@@ -14,7 +14,7 @@
  *      CSP packets as cFS SB messages.
  *
  * This is a scaffold — the full implementation will be done once libcsp
- * is available on the OBC Linux image (Yocto recipe).
+ * is available on the SBC Linux image (Yocto recipe).
  */
 
 #include "csp_bridge_app.h"
@@ -45,8 +45,8 @@ void CSP_BRIDGE_AppMain(void)
 		return;
 	}
 
-	CFE_ES_WriteToSysLog("%s: initialized — OBC node %d, CAN interface ready\n",
-			     CSP_BRIDGE_APP_NAME, BAC_NODE_OBC);
+	CFE_ES_WriteToSysLog("%s: initialized — SBC node %d, CAN interface ready\n",
+			     CSP_BRIDGE_APP_NAME, BAC_NODE_SBC);
 
 	/* ── Main loop ─────────────────────────────────────────────── */
 	while (CFE_ES_RunLoop(NULL)) {

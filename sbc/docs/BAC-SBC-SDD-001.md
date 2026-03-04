@@ -1,15 +1,15 @@
-# BAC-OBC-SDD-001 — OBC Software Design Description
+# BAC-SBC-SDD-001 — SBC Software Design Description
 
 | Field | Value |
 |-------|-------|
-| **Document ID** | BAC-OBC-SDD-001 |
+| **Document ID** | BAC-SBC-SDD-001 |
 | **Version** | 0.1.0 (draft) |
 | **Status** | Scaffold |
 
 ## 1. Purpose
 
-This document describes the software architecture of the On-Board Computer
-(OBC) subsystem of the BAC CubeSat. The OBC runs NASA cFS on a minimal
+This document describes the software architecture of the Single Board Computer
+(SBC) subsystem of the BAC CubeSat. The SBC runs NASA cFS on a minimal
 Yocto Linux image on the Raspberry Pi CM5 carrier board.
 
 ## 2. Hardware Context
@@ -100,7 +100,7 @@ MCU-1 ──CAN──→ MCP251863 ──SPI──→ SocketCAN ──→ libcsp
 
 ## 7. Open Items
 
-- [ ] CSP node address for OBC: currently `BAC_NODE_OBC = 1` (shared/include/bac/node_ids.h)
+- [ ] CSP node address for SBC: currently `BAC_NODE_SBC = 1` (shared/include/bac/node_ids.h)
 - [ ] MID allocation scheme needs review with Manuel
 - [ ] BNO086 Linux driver selection (HID vs custom I2C)
 - [ ] Image format and compression strategy for bac_cam

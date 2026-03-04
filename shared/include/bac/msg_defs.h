@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * @file msg_defs.h
- * @brief Common message structures shared between MCU firmware and OBC.
+ * @brief Common message structures shared between MCU firmware and SBC.
  *
  * All structs in this file are packed and use fixed-width types to ensure
- * identical layout on ARM Cortex-M4 (MCU) and ARM Cortex-A76 (OBC).
+ * identical layout on ARM Cortex-M4 (MCU) and ARM Cortex-A76 (SBC).
  */
 
 #ifndef BAC_MSG_DEFS_H
@@ -28,7 +28,7 @@ struct __attribute__((packed)) bac_heartbeat_msg {
 /**
  * @brief Housekeeping telemetry packet.
  *
- * Collected by MCU nodes and forwarded to OBC on request or push.
+ * Collected by MCU nodes and forwarded to SBC on request or push.
  */
 struct __attribute__((packed)) bac_hk_tlm {
 	uint32_t uptime_s;     /**< Node uptime in seconds                     */
