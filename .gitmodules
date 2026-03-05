@@ -1,24 +1,4 @@
-[submodule "sbc/cfs/cfe"]
-	path = sbc/cfs/cfe
-	url = https://github.com/nasa/cFE.git
-	branch = main
-[submodule "sbc/cfs/osal"]
-	path = sbc/cfs/osal
-	url = https://github.com/nasa/osal.git
-	branch = main
-[submodule "sbc/cfs/psp"]
-	path = sbc/cfs/psp
-	url = https://github.com/nasa/PSP.git
-	branch = main
-[submodule "sbc/cfs/apps/ci_lab"]
-	path = sbc/cfs/apps/ci_lab
-	url = https://github.com/nasa/ci_lab.git
-	branch = main
-[submodule "sbc/cfs/apps/to_lab"]
-	path = sbc/cfs/apps/to_lab
-	url = https://github.com/nasa/to_lab.git
-	branch = main
-[submodule "sbc/cfs/apps/sch_lab"]
-	path = sbc/cfs/apps/sch_lab
-	url = https://github.com/nasa/sch_lab.git
-	branch = main
+[submodule "sbc/fprime/lib/fprime"]
+	path = sbc/fprime/lib/fprime
+	url = https://github.com/nasa/fprime.git
+	branch = devel
