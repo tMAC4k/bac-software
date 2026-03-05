@@ -29,7 +29,7 @@ EXTRA_OEMESON = " \
 
 # Install shared library and headers
 do_install:append() {
-    # Headers are needed by cFS csp_bridge app
+    # Headers are needed by F Prime CspBridge component
     install -d ${D}${includedir}
     cp -r ${S}/include/csp ${D}${includedir}/
 }
