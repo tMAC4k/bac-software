@@ -1,7 +1,7 @@
 # SBC Software Platform Trade Study
 
 **Document ID:** BAC-SBC-TN-001
-**Version:** 0.1.0 (Draft)
+**Version:** 0.2.0 (Draft)
 **Date:** 2026-03-04
 **Status:** Draft — Community Review
 **License:** CC BY-SA 4.0
@@ -16,6 +16,7 @@
    - 3.1 NASA cFS (Core Flight System)
    - 3.2 Yocto/Buildroot + libcsp (Custom)
    - 3.3 KubOS / Cube-OS
+   - 3.4 NASA F Prime (F´)
 4. [Evaluation](#4-evaluation)
    - 4.1 Evaluation Criteria
    - 4.2 Comparison Matrix
@@ -24,12 +25,12 @@
    - 4.5 Long-Term Sustainability Assessment
 5. [Recommendation](#5-recommendation)
 6. [Architecture Decision — Component Selection](#6-architecture-decision--component-selection)
-   - 6.1 Flight Software Framework: NASA cFS
+   - 6.1 Flight Software Framework: NASA F Prime
    - 6.2 Linux Distribution: Yocto
    - 6.3 CSP Bridge Architecture
    - 6.4 Yocto BSP Layer: meta-bac
 7. [Implementation Roadmap](#7-implementation-roadmap)
-- [Appendix A — cFS Application Architecture](#appendix-a--cfs-application-architecture)
+- [Appendix A — F Prime Component Architecture](#appendix-a--f-prime-component-architecture)
 - [Appendix B — Rejected Alternatives](#appendix-b--rejected-alternatives)
 - [Appendix C — References](#appendix-c--references)
 - [Appendix D — Revision History](#appendix-d--revision-history)
@@ -280,6 +281,86 @@ Kubos Corporation is no longer active. The KubOS Preservation Group maintains a 
 
 ---
 
+### 3.4 NASA F Prime (F´)
+
+**Source:** NASA Jet Propulsion Laboratory (JPL)
+**Repository:** https://github.com/nasa/fprime
+**License:** Apache-2.0
+**Heritage:** Mars Ingenuity helicopter, ISS ASTROBEE, CADRE lunar rovers, HPSC SmallSat missions, and multiple CubeSat missions.
+
+#### 3.4.1 Architecture
+
+F Prime is a component-based framework with strongly-typed port connections:
+
+```mermaid
+graph TD
+    subgraph COMP["F PRIME COMPONENTS"]
+        C1["Mission Components<br>(FPP-modeled)"]
+        C2["Framework Components<br>(CmdDisp, TlmChan, Health, ...)"]
+    end
+
+    subgraph FW["F PRIME FRAMEWORK"]
+        FPP["FPP Modeling Language<br>(autocoder → C++)"]
+        PORTS["Typed Port Connections"]
+        OS_LAYER["Os Layer<br>(POSIX / Baremetal)"]
+    end
+
+    subgraph GDS["GROUND DATA SYSTEM"]
+        FPGDS["fprime-gds<br>(integrated)"]
+    end
+
+    subgraph OS["HOST OS"]
+        LINUX["Linux / VxWorks / Baremetal"]
+    end
+
+    C1 & C2 --> PORTS
+    PORTS --> FPP
+    FPP --> OS_LAYER
+    OS_LAYER --> LINUX
+    C2 --> FPGDS
+
+    style COMP fill:#4a90d9,stroke:#2c5f8a,color:#fff
+    style FW fill:#5ba55b,stroke:#3a7a3a,color:#fff
+    style GDS fill:#8e6bb5,stroke:#5e3d85,color:#fff
+    style OS fill:#555,stroke:#333,color:#fff
+```
+
+**Key characteristics:**
+- Components communicate via strongly-typed port connections (compile-time checked)
+- FPP modeling language auto-generates C++ base classes, serialization, dictionaries
+- Integrated ground data system (fprime-gds) — no separate ground tool needed
+- Native Linux/Raspberry Pi support (Tier 1 target)
+- Active component tasks with priority-based scheduling
+- Built-in file transfer, command sequencing, health monitoring, telemetry
+
+#### 3.4.2 Raspberry Pi Support
+
+F Prime has **Tier 1 Raspberry Pi support**. The official tutorials use Raspberry Pi as the reference Linux target. The F Prime cross-compilation toolchain supports aarch64-linux-gnu natively. Multiple JPL missions have validated F Prime on ARM Linux.
+
+#### 3.4.3 CSP Integration
+
+F Prime does **not** include native CSP/libcsp support. Integration requires a custom CspBridge component that:
+
+1. Initializes libcsp with a SocketCAN interface
+2. Runs a child task (`Os::Task`) blocking on `csp_accept()`
+3. Translates incoming CSP packets to F Prime port calls
+4. Translates outgoing port calls to CSP packets
+
+This effort is comparable to the cFS bridge (~500-800 lines of C++), with the additional benefit of compile-time type safety via FPP-modeled ports.
+
+#### 3.4.4 Ground Data System
+
+F Prime includes fprime-gds, an integrated ground station tool that provides:
+- Real-time telemetry display and plotting
+- Command sending with argument validation
+- Event log viewing with filtering
+- File upload/download browser
+- Dictionary-driven (auto-generated from FPP models)
+
+This eliminates the need for separate ground station development or third-party tools like COSMOS.
+
+---
+
 ## 4. Evaluation
 
 ### 4.1 Evaluation Criteria
@@ -298,17 +379,17 @@ Kubos Corporation is no longer active. The KubOS Preservation Group maintains a 
 
 ### 4.2 Comparison Matrix
 
-| Criterion | NASA cFS | Yocto + libcsp | KubOS |
-|-----------|----------|----------------|-------|
-| **C-01 Flight heritage** | Dozens of missions (GOES-R, LRO, GPM, MMS) | libcsp only (AAUSAT3, GomSpace) | 1 mission (~2018) |
-| **C-02 CSP integration** | Bridge app required (~2-4 weeks) | Native (zero effort) | Partial (v1.2.0, untested recently) |
-| **C-03 Flight services** | Complete (SCH, HK, EVS, TBL, CF, LC) | None — build from scratch | Partial (telemetry DB, file svc) |
-| **C-04 ARM64 support** | Yes (Pi-Sat, community builds) | Yes (Yocto meta-raspberrypi) | Untested on CM5 |
-| **C-05 Maintenance** | NASA-backed, active (cFS Gov 2026) | Yocto + libcsp both active | Uncertain (preservation group) |
-| **C-06 Community/docs** | Large (NASA workshops, Pi-Sat tutorials) | Separate communities | Small (Discord) |
-| **C-07 License** | Apache-2.0 | GPL + MIT | Apache-2.0 |
-| **C-08 Footprint** | ~100-150 MB | ~32-64 MB | ~80-120 MB |
-| **C-09 Learning curve** | Steep (cFE concepts, SB, tables) | Medium (custom architecture) | Medium (GraphQL, services) |
+| Criterion | NASA cFS | Yocto + libcsp | KubOS | **NASA F Prime** |
+|-----------|----------|----------------|-------|------------------|
+| **C-01 Flight heritage** | Dozens of missions (GOES-R, LRO, GPM, MMS) | libcsp only (AAUSAT3, GomSpace) | 1 mission (~2018) | **Ingenuity, ASTROBEE, CADRE, CubeSats** |
+| **C-02 CSP integration** | Bridge app required (~2-4 weeks) | Native (zero effort) | Partial (v1.2.0, untested recently) | **Bridge component required (~2-4 weeks)** |
+| **C-03 Flight services** | Complete (SCH, HK, EVS, TBL, CF, LC) | None — build from scratch | Partial (telemetry DB, file svc) | **Complete (CmdSeq, Health, FileDown/Up, TlmChan, RateGroups)** |
+| **C-04 ARM64 support** | Yes (Pi-Sat, community builds) | Yes (Yocto meta-raspberrypi) | Untested on CM5 | **Tier 1 (RPi is reference target)** |
+| **C-05 Maintenance** | NASA-backed, active (cFS Gov 2026) | Yocto + libcsp both active | Uncertain (preservation group) | **NASA JPL-backed, very active** |
+| **C-06 Community/docs** | Large (NASA workshops, Pi-Sat tutorials) | Separate communities | Small (Discord) | **Large (JPL tutorials, university programs, Discord)** |
+| **C-07 License** | Apache-2.0 | GPL + MIT | Apache-2.0 | **Apache-2.0** |
+| **C-08 Footprint** | ~100-150 MB | ~32-64 MB | ~80-120 MB | **~80-120 MB** |
+| **C-09 Learning curve** | Steep (cFE concepts, SB, tables) | Medium (custom architecture) | Medium (GraphQL, services) | **Moderate (FPP is intuitive, good tutorials)** |
 
 ### 4.3 Analysis
 
@@ -348,6 +429,22 @@ Kubos Corporation is no longer active. The KubOS Preservation Group maintains a 
 - **Uncertain CM5 support.** Never tested on Raspberry Pi CM5 or the BCM2712 SoC.
 - **GraphQL overhead.** The GraphQL API layer adds complexity and latency for inter-service communication that is unnecessary in an embedded CubeSat context.
 - **Sustainability risk.** With NET 2035, there is a real probability that KubOS/Cube-OS will be unmaintained before launch. Depending on a defunct company's software for a flight mission is a significant programmatic risk.
+
+#### 4.3.4 NASA F Prime — Strengths and Weaknesses
+
+**Strengths:**
+- **Modern flight heritage.** F Prime powered the Mars Ingenuity helicopter — the first powered flight on another planet. It runs on the ISS ASTROBEE robots and the CADRE lunar rovers. This is recent, high-profile heritage that demonstrates the framework's maturity.
+- **Tier 1 Raspberry Pi support.** F Prime's official tutorials use RPi as the reference Linux target. Cross-compilation to aarch64-linux-gnu is a first-class workflow. No community workarounds needed.
+- **Integrated ground data system.** fprime-gds provides telemetry, commanding, event viewing, and file transfer out of the box — no separate ground tool development or third-party software required.
+- **FPP modeling language.** Components are defined in FPP (F Prime Prime), which auto-generates C++ base classes, serialization code, and ground dictionaries. This eliminates boilerplate and catches interface errors at compile time.
+- **Lower learning curve.** FPP is more intuitive than cFS concepts (message IDs, tables, startup scripts, OSAL). The component/port model is straightforward.
+- **Active community and contributor interest.** A BAC community member with F Prime experience has volunteered to help with integration. The F Prime Discord and GitHub are active with both JPL engineers and university teams.
+- **Complete flight services.** Like cFS, F Prime provides scheduling (RateGroups), health monitoring, file transfer (FileDownlink/FileUplink), command sequencing, telemetry collection, and event logging.
+
+**Weaknesses:**
+- **No native CSP support.** Same as cFS — requires a custom CspBridge component. The effort is comparable (~500-800 lines of C++).
+- **Smaller heritage portfolio than cFS.** cFS has flown on more missions overall, though F Prime's heritage is more recent and includes high-profile JPL missions.
+- **C++ codebase.** F Prime uses C++ (vs. cFS's C). This is a neutral trade-off — C++ provides better type safety and abstraction at the cost of slightly more complexity.
 
 ### 4.4 CSP Integration Comparison
 
@@ -403,7 +500,33 @@ graph LR
     style OBC_CUSTOM fill:#d9534f,stroke:#a33a37,color:#fff
 ```
 
-The custom option has one fewer translation step (no SB bridge), but sacrifices all cFS framework services. The bridge application is a bounded, one-time implementation — approximately 500-800 lines of C code.
+```mermaid
+graph LR
+    subgraph MCU["MCU NODE (Zephyr)"]
+        ZMCU["STM32F405<br>libcsp + bxCAN"]
+    end
+
+    subgraph CAN["CAN BUS"]
+        BUS["CAN 2.0B<br>500 kbps"]
+    end
+
+    subgraph OBC_FPRIME["SBC — F Prime Option"]
+        MCP3["MCP251863<br>SocketCAN"]
+        LCSP3["libcsp"]
+        BR3["CspBridge<br>(custom component)"]
+        PORTS3["F Prime<br>Port Graph"]
+        APP3["F Prime<br>Components"]
+    end
+
+    ZMCU -->|CSP| BUS
+    BUS --> MCP3 --> LCSP3 --> BR3 --> PORTS3 --> APP3
+
+    style MCU fill:#5ba55b,stroke:#3a7a3a,color:#fff
+    style CAN fill:#f0ad4e,stroke:#c77c25,color:#000
+    style OBC_FPRIME fill:#8e6bb5,stroke:#5e3d85,color:#fff
+```
+
+The custom option has one fewer translation step (no framework bridge), but sacrifices all framework services. Both cFS and F Prime require a bridge of comparable complexity (~500-800 lines). F Prime's bridge benefits from compile-time type safety via FPP-modeled ports.
 
 ### 4.5 Long-Term Sustainability Assessment
 
@@ -414,31 +537,39 @@ With a NET 2035 launch target, the SBC software must remain maintainable for at 
 | NASA cFS | NASA Goddard FSSWB | ~20 core + community | **Low risk** — NASA mission dependency guarantees maintenance |
 | Yocto + libcsp | Yocto Project (Linux Foundation) + GomSpace | Thousands (Yocto) + ~5 (libcsp) | **Medium risk** — Yocto is solid, libcsp is small but stable |
 | KubOS | None (company defunct) | ~3-5 volunteers | **High risk** — no institutional backing, may be abandoned |
+| **NASA F Prime** | **NASA JPL (Section 347)** | **~15 core (JPL) + active community** | **Low risk** — active JPL missions depend on it; university adoption growing |
 
 ---
 
 ## 5. Recommendation
 
-**Selected platform: NASA cFS on Yocto Linux.**
+**Selected platform: NASA F Prime on Yocto Linux.**
 
-This is not cFS _or_ Yocto — it is cFS _running on_ Yocto. The combination provides:
+> **Revision note (v0.2.0):** The original v0.1.0 recommendation was NASA cFS. After community feedback and further evaluation, the recommendation has been changed to NASA F Prime. The rationale is detailed below.
 
-1. **cFS** handles all flight software services (scheduling, housekeeping, telemetry, FDIR, file transfer, event logging) with NASA-grade heritage and active institutional maintenance.
+This is not F Prime _or_ Yocto — it is F Prime _running on_ Yocto. The combination provides:
+
+1. **F Prime** handles all flight software services (scheduling, health monitoring, telemetry, FDIR, file transfer, event logging, command sequencing) with NASA JPL heritage and active institutional maintenance.
 
 2. **Yocto** provides a minimal, reproducible Linux image with exactly the kernel modules and userspace packages needed (SocketCAN, libcamera, I2C drivers) — nothing more.
 
-3. **libcsp** runs inside a custom `csp_bridge` cFS application, providing the translation between MCU CSP traffic and the cFS Software Bus.
+3. **libcsp** runs inside a custom `CspBridge` F Prime component, providing the translation between MCU CSP traffic and the F Prime component graph.
+
+4. **fprime-gds** provides an integrated ground data system — no separate ground station tool needed.
 
 ```mermaid
 graph TD
     subgraph DECISION["SELECTED ARCHITECTURE"]
-        subgraph CFS["NASA cFS v7.0.0"]
-            CSP_BR["csp_bridge<br>CSP ↔ SB"]
-            BAC_HK["bac_hk<br>Housekeeping"]
-            BAC_CAM["bac_cam<br>Camera"]
-            NASA_APPS["ci_lab · to_lab<br>sch_lab"]
-            SBUS["Software Bus"]
-            CFCORE["cFE Core<br>ES · EVS · TBL · TIME"]
+        subgraph FPRIME["NASA F Prime v4.1.1"]
+            CSP_BR["CspBridge<br>CSP ↔ F' ports"]
+            BAC_HK["HkCollector<br>Housekeeping"]
+            BAC_CAM["CamCapture<br>Camera"]
+            FW_COMP["CmdDisp · TlmChan<br>Health · FileDown/Up<br>RateGroups · CmdSeq"]
+            FRAMER["Framer /<br>Deframer"]
+        end
+
+        subgraph GDS["GROUND SYSTEM"]
+            FPGDS["fprime-gds<br>(integrated)"]
         end
 
         subgraph YOCTO["Yocto Linux (ARM64)"]
@@ -452,14 +583,15 @@ graph TD
         end
     end
 
-    CSP_BR & BAC_HK & BAC_CAM & NASA_APPS --> SBUS
-    SBUS --> CFCORE
+    CSP_BR & BAC_HK & BAC_CAM --> FW_COMP
+    FW_COMP --> FRAMER --> FPGDS
     CSP_BR --> CSP_LIB
     CSP_LIB --> SOCKETCAN
     BAC_CAM --> LIBCAMERA
     BAC_HK --> I2CDRV
 
-    style CFS fill:#4a90d9,stroke:#2c5f8a,color:#fff
+    style FPRIME fill:#4a90d9,stroke:#2c5f8a,color:#fff
+    style GDS fill:#8e6bb5,stroke:#5e3d85,color:#fff
     style YOCTO fill:#555,stroke:#333,color:#fff
     style LIBCSP_LAYER fill:#5ba55b,stroke:#3a7a3a,color:#fff
 ```
@@ -468,24 +600,38 @@ graph TD
 
 | Factor | Decision Driver |
 |--------|----------------|
-| This CubeSat **will fly** | Flight heritage matters — cFS has dozens of missions |
-| NET 2035 | 9-year timeline requires institutional backing — only cFS has NASA |
-| Community project | Contributors need good documentation — cFS has the largest FSW community |
-| CSP bridge cost | One-time ~500-800 LOC implementation, not a recurring burden |
-| Ready-made services | Building scheduling + telemetry + FDIR + file transfer from scratch is higher risk than writing one bridge app |
+| This CubeSat **will fly** | Flight heritage matters — F Prime flew on Mars (Ingenuity), ISS, and lunar missions |
+| NET 2035 | 9-year timeline requires institutional backing — F Prime has NASA JPL |
+| Community project | Contributors need good documentation — F Prime has intuitive FPP, active Discord, university programs |
+| Raspberry Pi support | F Prime has Tier 1 RPi support; cFS requires community workarounds |
+| Integrated ground system | fprime-gds eliminates separate ground station development |
+| CSP bridge cost | One-time ~500-800 LOC implementation, comparable for both cFS and F Prime |
+| Ready-made services | Both cFS and F Prime provide complete flight services |
+| Lower learning curve | FPP is more approachable than cFS concepts (MIDs, tables, OSAL) |
+| Contributor availability | A community member with F Prime experience has volunteered to help |
+
+**Why F Prime over cFS:**
+
+Both cFS and F Prime are excellent, NASA-backed flight software frameworks with complete services and institutional maintenance. The deciding factors favoring F Prime were:
+
+1. **Tier 1 Raspberry Pi support** — F Prime treats RPi as a first-class target. cFS requires community build scripts and PSP configuration.
+2. **Integrated ground system** — fprime-gds provides commanding, telemetry, events, and file transfer out of the box. cFS requires separate ground tools (COSMOS, OpenC3, or custom).
+3. **Lower barrier to entry** — FPP is more intuitive than cFS's message ID / table / startup script paradigm. For a community project with varying contributor experience levels, this matters.
+4. **Community champion** — having a contributor with F Prime experience de-risks the integration phase.
+5. **Modern heritage** — Ingenuity (Mars, 2021), ASTROBEE (ISS), CADRE (Moon, 2025) demonstrate F Prime on recent, high-profile missions.
 
 ---
 
 ## 6. Architecture Decision — Component Selection
 
-### 6.1 Flight Software Framework: NASA cFS
+### 6.1 Flight Software Framework: NASA F Prime
 
-| Decision | Use NASA cFS v7.0.0 as the SBC flight software framework |
-|----------|----------------------------------------------------------|
-| **Alternatives considered** | Yocto + libcsp (custom daemons), KubOS / Cube-OS |
-| **Key factors** | Flight heritage, ready-made services, NASA-backed maintenance |
-| **Trade-off accepted** | Steeper learning curve + CSP bridge effort, in exchange for validated flight services and long-term institutional support |
-| **Submodules** | cFE, OSAL, PSP, ci_lab, to_lab, sch_lab — all pinned to v7.0.0 |
+| Decision | Use NASA F Prime v4.1.1 as the SBC flight software framework |
+|----------|--------------------------------------------------------------|
+| **Alternatives considered** | NASA cFS, Yocto + libcsp (custom daemons), KubOS / Cube-OS |
+| **Key factors** | Tier 1 RPi support, integrated ground system, lower learning curve, contributor availability |
+| **Trade-off accepted** | Slightly smaller heritage portfolio than cFS + CSP bridge effort, in exchange for better RPi support, integrated ground tools, and more accessible framework |
+| **Submodule** | nasa/fprime v4.1.1 (single submodule) |
 
 ### 6.2 Linux Distribution: Yocto
 
@@ -494,7 +640,7 @@ graph TD
 | **Alternatives considered** | Raspberry Pi OS (Debian), Buildroot, Ubuntu Core |
 | **Key factors** | Reproducible builds, minimal footprint, official CM5 support, flight-appropriate |
 | **Trade-off accepted** | Higher initial setup complexity than Raspberry Pi OS, in exchange for a minimal, deterministic, security-hardened image |
-| **BSP layer** | `meta-bac` — machine definition, kernel configs, cFS and libcsp recipes |
+| **BSP layer** | `meta-bac` — machine definition, kernel configs, F Prime and libcsp recipes |
 
 **Why not Raspberry Pi OS (Debian)?**
 - Includes hundreds of unnecessary packages (desktop, networking services, package managers)
@@ -506,24 +652,24 @@ graph TD
 
 ### 6.3 CSP Bridge Architecture
 
-| Decision | Implement CSP ↔ cFS SB bridge as a cFS application (`csp_bridge`) |
-|----------|---------------------------------------------------------------------|
-| **Alternatives considered** | External daemon with IPC, kernel module, cFE core modification |
-| **Key factors** | Clean separation, standard cFS lifecycle, no framework modifications |
-| **Implementation** | Single cFS app with two tasks: (1) main task on SB command pipe, (2) child task blocking on `csp_accept()` |
+| Decision | Implement CSP ↔ F Prime bridge as a custom component (`CspBridge`) |
+|----------|----------------------------------------------------------------------|
+| **Alternatives considered** | External daemon with IPC, kernel module, framework modification |
+| **Key factors** | Clean separation, standard F Prime component lifecycle, no framework modifications |
+| **Implementation** | Active component with two tasks: (1) main task processes commands from CmdDispatcher, (2) child task (`Os::Task`) blocking on `csp_accept()` |
 
 The bridge translates between two message domains:
 
 | Direction | Source | Translation | Destination |
 |-----------|--------|-------------|-------------|
-| MCU → SBC | CSP packet (port-addressed) | Deserialize → wrap in cFS header | cFS SB message (MID-addressed) |
-| SBC → MCU | cFS SB message | Unwrap → serialize as CSP | CSP packet via SocketCAN |
+| MCU → SBC | CSP packet (port-addressed) | Deserialize → typed F Prime port call | F Prime component (via port connections) |
+| SBC → MCU | F Prime port call | Serialize as CSP packet | CSP packet via SocketCAN |
 
-Port-to-MID mapping is configured at compile time using definitions from `shared/include/bac/`.
+Port-to-component mapping is configured at compile time using FPP-modeled ports and definitions from `shared/include/bac/`.
 
 ### 6.4 Yocto BSP Layer: meta-bac
 
-The `meta-bac` layer provides everything needed to build a bootable CM5 image with cFS:
+The `meta-bac` layer provides everything needed to build a bootable CM5 image with F Prime:
 
 | Component | Recipe / Config | Purpose |
 |-----------|-----------------|---------|
@@ -532,7 +678,7 @@ The `meta-bac` layer provides everything needed to build a bootable CM5 image wi
 | Kernel: sensors | `bac-sensors.cfg` | `CONFIG_SENSORS_INA2XX=m`, I2C bus |
 | Kernel: camera | `bac-camera.cfg` | `CONFIG_VIDEO_BCM2835_UNICAM=m`, V4L2 |
 | libcsp | `libcsp_git.bb` | Pinned to commit `aceef30a`, SocketCAN enabled |
-| cFS | `bac-cfs_7.0.0.bb` | Builds BAC mission cFS with all 6 apps |
+| F Prime | `bac-fprime_0.1.0.bb` | Builds BAC SBC F Prime deployment (BacSbc) |
 
 ---
 
@@ -540,68 +686,70 @@ The `meta-bac` layer provides everything needed to build a bootable CM5 image wi
 
 | Phase | Description | Dependencies |
 |-------|-------------|--------------|
-| **Phase 0** | cFS scaffold — app structure, build system, definitions | ✅ Complete |
-| **Phase 1** | Native cFS build — compile and run on x86_64 host | CMake, GCC |
-| **Phase 2** | csp_bridge implementation — libcsp integration | libcsp installed on host |
-| **Phase 3** | Yocto image — boot CM5 with minimal Linux + cFS | CM5 carrier board hardware |
+| **Phase 0** | F Prime scaffold — component FPP models, C++ scaffolds, project build | ✅ Complete |
+| **Phase 1** | Native F Prime build — compile and run on x86_64 host with fprime-gds | CMake, GCC, Python |
+| **Phase 2** | CspBridge implementation — libcsp integration | libcsp installed on host |
+| **Phase 3** | Yocto image — boot CM5 with minimal Linux + F Prime | CM5 carrier board hardware |
 | **Phase 4** | End-to-end test — STM32 MCU ↔ CAN ↔ CM5 SBC | 2× WeAct STM32F405 + CM5 |
-| **Phase 5** | bac_hk — I2C sensor integration (INA260, BNO086) | CM5 carrier board |
-| **Phase 6** | bac_cam — CSI camera capture via libcamera | CM5 + CSI cameras |
-| **Phase 7** | Ground link — to_lab telemetry downlink integration | Ground station setup |
+| **Phase 5** | HkCollector — I2C sensor integration (INA260, BNO086) | CM5 carrier board |
+| **Phase 6** | CamCapture — CSI camera capture via libcamera | CM5 + CSI cameras |
+| **Phase 7** | fprime-gds integration — ground station telemetry and commanding | Phases 1-2 |
 
 ---
 
-## Appendix A — cFS Application Architecture
+## Appendix A — F Prime Component Architecture
 
-The BAC SBC runs 6 cFS applications. Three are NASA-provided lab apps, three are BAC-custom:
+The BAC SBC runs 3 custom F Prime components plus ~16 framework components:
 
-| App | Type | Priority | Stack | Entry Point | Role |
-|-----|------|----------|-------|-------------|------|
-| `csp_bridge` | BAC custom | 40 | 32 KiB | `CSP_BRIDGE_AppMain` | CSP ↔ cFS SB bridge |
-| `bac_hk` | BAC custom | 50 | 16 KiB | `BAC_HK_AppMain` | Housekeeping collection |
-| `ci_lab` | NASA lab | 60 | 16 KiB | `CI_LAB_AppMain` | Ground command ingest |
-| `to_lab` | NASA lab | 70 | 16 KiB | `TO_LAB_AppMain` | Telemetry output |
-| `sch_lab` | NASA lab | 80 | 16 KiB | `SCH_LAB_AppMain` | Time-based scheduler |
-| `bac_cam` | BAC custom | 90 | 64 KiB | `BAC_CAM_AppMain` | Camera capture |
+**BAC custom components:**
+
+| Component | Type | Priority | Stack | Role |
+|-----------|------|----------|-------|------|
+| `CspBridge` | Active | 40 | 64 KiB | CSP ↔ F Prime bridge (libcsp + SocketCAN) |
+| `HkCollector` | Active | 50 | 32 KiB | Housekeeping collection (I2C + MCU HK) |
+| `CamCapture` | Active | 90 | 64 KiB | Camera capture (libcamera CSI) |
 
 **Priority rationale:**
-- `csp_bridge` (40) — highest BAC priority because all MCU communication depends on it. A delayed bridge means delayed telemetry and missed commands.
-- `bac_hk` (50) — must run frequently to capture sensor data and forward MCU heartbeats.
-- Lab apps (60-80) — standard NASA priorities for ground interface and scheduling.
-- `bac_cam` (90) — lowest priority because image capture is bulk data, not time-critical. Must not interfere with communication or housekeeping.
+- `CspBridge` (40) — highest BAC priority because all MCU communication depends on it. A delayed bridge means delayed telemetry and missed commands.
+- `HkCollector` (50) — must run frequently to capture sensor data and forward MCU heartbeats.
+- `CamCapture` (90) — lowest priority because image capture is bulk data, not time-critical. Must not interfere with communication or housekeeping.
 
-**Message ID allocation:**
+**Component base ID allocation:**
 
-| MID Range | App | Type |
-|-----------|-----|------|
-| `0x1900-0x190F` | csp_bridge | CMD |
-| `0x0900-0x090F` | csp_bridge | TLM |
-| `0x1910-0x191F` | bac_hk | CMD |
-| `0x0910-0x091F` | bac_hk | TLM |
-| `0x1920-0x192F` | bac_cam | CMD |
-| `0x0920-0x092F` | bac_cam | TLM |
+| Base ID | Component | Type |
+|---------|-----------|------|
+| `0x0100` — `0x1000` | Framework components | See SDD-001 §5 |
+| `0x1100` | CspBridge | BAC custom |
+| `0x1200` | HkCollector | BAC custom |
+| `0x1300` | CamCapture | BAC custom |
 
 ---
 
 ## Appendix B — Rejected Alternatives
 
-### B.1 KubOS / Cube-OS
+### B.1 NASA cFS (Core Flight System)
+
+**Previously selected (v0.1.0), replaced by F Prime (v0.2.0).** cFS remains an excellent flight software framework with unmatched heritage breadth. It was replaced because F Prime offers better Raspberry Pi support (Tier 1 vs community), an integrated ground system (fprime-gds vs external tools), a lower learning curve (FPP vs cFE concepts), and an available community contributor with F Prime experience. The CSP bridge effort is comparable for both frameworks.
+
+cFS remains a valid fallback if F Prime proves unsuitable during integration.
+
+### B.2 KubOS / Cube-OS
 
 **Rejected** due to sustainability risk. The original company (Kubos Corporation) is defunct. The Preservation Group has limited resources and no institutional backing. Depending on volunteer-maintained software for a flight mission launching in 2035 is an unacceptable programmatic risk.
 
 Additionally, the GraphQL API layer adds unnecessary complexity for an embedded CubeSat system where simple message passing (cFS SB) is more appropriate.
 
-### B.2 Custom Yocto + libcsp (No Framework)
+### B.3 Custom Yocto + libcsp (No Framework)
 
 **Rejected** as the primary approach due to the scope of required flight services. Building scheduling, telemetry storage, FDIR, file transfer, event logging, and command dispatch from scratch represents a multi-year development effort for a community project — and every custom service is unvalidated.
 
-However, Yocto itself is **adopted** as the Linux distribution layer underneath cFS. libcsp is **adopted** as the CAN communication library inside the `csp_bridge` app. The rejection is of the "no framework" approach, not of the individual components.
+However, Yocto itself is **adopted** as the Linux distribution layer underneath F Prime. libcsp is **adopted** as the CAN communication library inside the `CspBridge` component. The rejection is of the "no framework" approach, not of the individual components.
 
-### B.3 Raspberry Pi OS (Debian)
+### B.4 Raspberry Pi OS (Debian)
 
 **Not formally evaluated** as a flight software platform. Standard desktop Linux distributions include hundreds of unnecessary packages, do not produce reproducible builds, and are not appropriate for a flight system. Yocto provides a deterministic, minimal alternative.
 
-### B.4 FreeRTOS on CM5
+### B.5 FreeRTOS on CM5
 
 **Not evaluated.** The CM5 runs a quad-core Cortex-A76 at 2.4 GHz — a full Linux application processor. Running an RTOS designed for microcontrollers would waste the CM5's capabilities and eliminate access to the Linux driver ecosystem (SocketCAN, libcamera, I2C subsystem).
 
@@ -620,6 +768,10 @@ However, Yocto itself is **adopted** as the Linux distribution layer underneath 
 | R7 | Yocto meta-raspberrypi — https://github.com/agherzan/meta-raspberrypi |
 | R8 | Buildroot for RPi — https://dev.to/pfs/custom-linux-image-for-raspberry-pi-5-a-guide-with-buildroot-bp3 |
 | R9 | Yocto Project for CM5 — https://www.designnews.com/embedded-systems/mastering-custom-linux-for-raspberry-pi-5-a-yocto-project-guide-part-2 |
+| R10 | NASA F Prime GitHub — https://github.com/nasa/fprime |
+| R11 | F Prime Documentation — https://nasa.github.io/fprime/ |
+| R12 | Mars Ingenuity Helicopter — https://mars.nasa.gov/technology/helicopter/ |
+| R13 | fprime-gds Ground Data System — https://github.com/fprime-community/fprime-gds |
 
 ---
 
@@ -628,3 +780,4 @@ However, Yocto itself is **adopted** as the Linux distribution layer underneath 
 | Version | Date | Author | Changes |
 |---------|------|--------|---------|
 | 0.1.0 | 2026-03-04 | Gui (community) | Initial draft — platform evaluation and architecture selection |
+| 0.2.0 | 2026-03-04 | Gui (community) | Added F Prime (§3.4), changed recommendation from cFS to F Prime (§5), updated architecture decisions (§6), moved cFS to rejected alternatives (§B.1) |

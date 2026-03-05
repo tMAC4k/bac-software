@@ -12,7 +12,7 @@ Subscribe to the [YouTube channel](https://www.youtube.com/@buildacubesat) for r
 This is a monorepo containing all spacecraft software — MCU firmware and
 SBC flight software — with shared protocol definitions to keep both sides
 in sync. Each subsystem has its own build system: West/Zephyr for the MCUs,
-CMake/cFS for the SBC, and Yocto for the SBC Linux image.
+CMake/F Prime for the SBC, and Yocto for the SBC Linux image.
 
 ```
 bac-software/
@@ -23,11 +23,10 @@ bac-software/
 │   ├── west.yml             West manifest (Zephyr, libcsp, HALs)
 │   └── zephyr/              Zephyr module glue
 │
-├── sbc/                     SBC software — NASA cFS on Yocto Linux (CM5)
-│   ├── cfs/                 cFS workspace
-│   │   ├── apps/            cFS applications (NASA + custom)
-│   │   ├── defs/            Mission startup scripts and tables
-│   │   └── CMakeLists.txt   Top-level cFS build
+├── sbc/                     SBC software — NASA F Prime on Yocto Linux (CM5)
+│   ├── fprime/              F Prime project root
+│   │   ├── lib/fprime/      NASA F Prime v4.1.1 (submodule)
+│   │   └── BacSbc/          Deployment (CspBridge, HkCollector, CamCapture)
 │   ├── yocto/               Yocto BSP layer for CM5 carrier board
 │   │   └── meta-bac/        Machine config, kernel config, recipes
 │   └── docs/                SBC-specific documentation
@@ -49,7 +48,7 @@ The CubeSat has two compute tiers that share a CAN bus via CSP:
 | Node | Hardware | OS | Build system | Directory |
 |------|----------|----|--------------|-----------|
 | MCU-1 / MCU-2 | STM32F405 | Zephyr RTOS | West + CMake | `flight-segment/` |
-| SBC | Raspberry Pi CM5 | Yocto Linux + NASA cFS | Yocto + CMake | `sbc/` |
+| SBC | Raspberry Pi CM5 | Yocto Linux + NASA F Prime | Yocto + CMake | `sbc/` |
 
 They are kept in one repository because:
 
@@ -59,18 +58,19 @@ They are kept in one repository because:
 2. **Atomic changes** — a protocol change that touches both MCU and SBC lands
    in one commit / one PR, so the two sides never go out of sync.
 3. **Independent builds** — West/Zephyr only touches `flight-segment/` and its
-   dependencies; cFS/Yocto only touches `sbc/`. Neither build system interferes
+   dependencies; F Prime/Yocto only touches `sbc/`. Neither build system interferes
    with the other.
 
 ### [flight-segment/](flight-segment/)
 MCU firmware running Zephyr RTOS on STM32F405. Communicates over CAN 2.0B
 using libcsp (CubeSat Space Protocol). Built with West + CMake.
 
-### sbc/
-SBC software running NASA cFS (Core Flight System) on a minimal Yocto Linux
-image for the Raspberry Pi CM5 carrier board. Receives CSP messages from the
-MCUs via an MCP251863 SPI-to-CAN controller and bridges them into the cFS
-Software Bus through a custom `csp_bridge` application. *(Not yet implemented.)*
+### [sbc/](sbc/)
+SBC software running NASA F Prime (v4.1.1) on a minimal Yocto Linux image for
+the Raspberry Pi CM5 carrier board. Receives CSP messages from the MCUs via an
+MCP251863 SPI-to-CAN controller and bridges them into the F Prime component
+graph through a custom `CspBridge` component. Includes integrated ground
+station support via fprime-gds. *(Scaffold phase — not yet implemented.)*
 
 ### [shared/](shared/)
 Header files shared between MCU firmware and SBC software — CSP port
@@ -95,7 +95,7 @@ The flight software is currently in PoC validation phase.
 
 - Communication protocol decided: **Hybrid CSP + SpaceCAN services** (see [TN-001](flight-segment/docs/BAC-FSW-TN-001.md)).
 - MCU firmware: CSP over CAN PoC in progress on STM32F405 (see [TP-001](flight-segment/docs/BAC-FSW-TP-001.md)).
-- SBC software: NASA cFS on Yocto Linux for CM5 carrier board (planned).
+- SBC software: NASA F Prime on Yocto Linux for CM5 carrier board (scaffold phase).
 - No stable flight release yet.
 - Interfaces and internal APIs are subject to change.
 
@@ -110,6 +110,8 @@ This repository should not be considered flight-ready.
 | [BAC-FSW-TN-001](flight-segment/docs/BAC-FSW-TN-001.md) | Communication Protocol Trade Study |
 | [BAC-FSW-TP-001](flight-segment/docs/BAC-FSW-TP-001.md) | CSP over CAN PoC Test Procedure |
 | [BAC-FSW-QA-001](flight-segment/docs/BAC-FSW-QA-001.md) | Code Quality and Static Analysis Guide |
+| [BAC-SBC-SDD-001](sbc/docs/BAC-SBC-SDD-001.md) | SBC Software Design Description |
+| [BAC-SBC-TN-001](sbc/docs/BAC-SBC-TN-001.md) | SBC Software Platform Trade Study |
 
 
 ## Code Quality
