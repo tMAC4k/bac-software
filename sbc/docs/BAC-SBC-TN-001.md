@@ -1,8 +1,8 @@
 # SBC Software Platform Trade Study
 
 **Document ID:** BAC-SBC-TN-001
-**Version:** 0.2.0 (Draft)
-**Date:** 2026-03-04
+**Version:** 0.2.1 (Draft)
+**Date:** 2026-03-07
 **Status:** Draft — Community Review
 **License:** CC BY-SA 4.0
 
@@ -564,8 +564,8 @@ graph TD
             CSP_BR["CspBridge<br>CSP ↔ F' ports"]
             BAC_HK["HkCollector<br>Housekeeping"]
             BAC_CAM["CamCapture<br>Camera"]
-            FW_COMP["CmdDisp · TlmChan<br>Health · FileDown/Up<br>RateGroups · CmdSeq"]
-            FRAMER["Framer /<br>Deframer"]
+            FW_COMP["CmdDisp · TlmSend<br>Health · FileDown/Up<br>RateGroups · CmdSeq"]
+            FRAMER["FrameAccumulator /<br>FprimeDeframer"]
         end
 
         subgraph GDS["GROUND SYSTEM"]
@@ -687,7 +687,7 @@ The `meta-bac` layer provides everything needed to build a bootable CM5 image wi
 | Phase | Description | Dependencies |
 |-------|-------------|--------------|
 | **Phase 0** | F Prime scaffold — component FPP models, C++ scaffolds, project build | ✅ Complete |
-| **Phase 1** | Native F Prime build — compile and run on x86_64 host with fprime-gds | CMake, GCC, Python |
+| **Phase 1** | Native F Prime build — compile and run on x86_64 host with fprime-gds | ✅ Complete (12/12 tests) |
 | **Phase 2** | CspBridge implementation — libcsp integration | libcsp installed on host |
 | **Phase 3** | Yocto image — boot CM5 with minimal Linux + F Prime | CM5 carrier board hardware |
 | **Phase 4** | End-to-end test — STM32 MCU ↔ CAN ↔ CM5 SBC | 2× WeAct STM32F405 + CM5 |
@@ -781,3 +781,4 @@ However, Yocto itself is **adopted** as the Linux distribution layer underneath 
 |---------|------|--------|---------|
 | 0.1.0 | 2026-03-04 | Gui (community) | Initial draft — platform evaluation and architecture selection |
 | 0.2.0 | 2026-03-04 | Gui (community) | Added F Prime (§3.4), changed recommendation from cFS to F Prime (§5), updated architecture decisions (§6), moved cFS to rejected alternatives (§B.1) |
+| 0.2.1 | 2026-03-07 | Gui (community) | Updated roadmap (Phase 0-1 complete), updated v4 component names in diagrams |

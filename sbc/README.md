@@ -1,13 +1,20 @@
-# SBC — Single Board Computer Software
+# SBC — Single Board Computer
 
-NASA F Prime (v4.1.1) running on a minimal Yocto Linux image for the
-Raspberry Pi CM5 carrier board.
+NASA F Prime (v4.1.1) flight software on Yocto Linux for the Raspberry Pi CM5
+carrier board.
 
-## Overview
+## Status
 
-The SBC is the central flight computer. It routes all CSP messages between
-MCU nodes, manages mission scheduling, stores telemetry, captures camera
-images, and handles ground communication via fprime-gds.
+Phase 1 complete — native x86 build and fprime-gds integration validated
+(12/12 command tests passing). Hardware-dependent code (libcsp, libcamera, I2C)
+compiles in stub mode for native builds.
+
+## Documentation
+
+| Document | ID | Description |
+|----------|----|-------------|
+| [Software Design Description](docs/BAC-SBC-SDD-001.md) | BAC-SBC-SDD-001 | Components, topology, data flow, shared headers, open items |
+| [Platform Trade Study](docs/BAC-SBC-TN-001.md) | BAC-SBC-TN-001 | cFS vs F Prime vs custom evaluation and recommendation |
 
 ## Architecture
 
@@ -17,10 +24,10 @@ graph TD
         CSP["CspBridge<br>CSP ↔ F' ports"]
         HK["HkCollector<br>Housekeeping"]
         CAM["CamCapture<br>Camera"]
-        CMD["CmdDispatcher"]
+        CMD["CommandDispatcher"]
         SEQ["CmdSequencer"]
-        EVT["ActiveLogger"]
-        TLM["TlmChan"]
+        EVT["EventManager"]
+        TLM["TlmSend"]
         FDL["FileDownlink"]
         HLTH["Health"]
         RG1["RateGroup<br>1 Hz"]
@@ -28,7 +35,7 @@ graph TD
     end
 
     subgraph GROUND["GROUND INTERFACE"]
-        FRAMER["Framer /<br>Deframer"]
+        FRAMER["FrameAccumulator /<br>FprimeDeframer"]
         GDS["fprime-gds"]
     end
 
@@ -74,7 +81,7 @@ graph LR
     FPRIME["F Prime<br>Components"]
     HKAPP["HkCollector"]
     CAMAPP["CamCapture"]
-    FRAMER["Framer"]
+    FRAMER["FrameAccumulator"]
     GND["fprime-gds<br>Ground"]
 
     MCU1 -->|CSP| TCAN
@@ -106,18 +113,16 @@ graph LR
 sbc/
 ├── fprime/                      F Prime project root
 │   ├── settings.ini             fprime-util project config
-│   ├── CMakeLists.txt           Root CMake build
-│   ├── project.cmake            Library config (libcsp linkage)
+│   ├── CMakeLists.txt           Root CMake (components + deployment)
+│   ├── Main.cpp                 Deployment entry point
 │   ├── lib/
 │   │   └── fprime/              NASA F Prime v4.1.1 (submodule)
-│   ├── config/                  F Prime config overrides (if needed)
-│   └── BacSbc/                  Deployment
+│   └── BacSbc/
 │       ├── Components/
 │       │   ├── CspBridge/       CSP ↔ F Prime bridge (libcsp + SocketCAN)
 │       │   ├── HkCollector/     Housekeeping (I2C: INA260 x2, BNO086)
 │       │   └── CamCapture/      Camera capture (libcamera CSI)
-│       ├── Top/                 Deployment topology
-│       └── CMakeLists.txt       Deployment build
+│       └── Top/                 Topology (instances, connections, defs)
 ├── yocto/
 │   └── meta-bac/                Yocto BSP layer
 │       ├── conf/
@@ -145,8 +150,11 @@ fprime-util generate
 fprime-util build
 
 # Run with F Prime Ground Data System
-fprime-gds -d BacSbc/
+fprime-gds --framing-selection fprime
 ```
+
+The `--framing-selection fprime` flag is required because the deployment uses
+the ComFprime subtopology for framing/deframing.
 
 ## Build (CM5 Cross-Compile via Yocto)
 
@@ -164,19 +172,20 @@ bitbake bac-fprime
 | `HkCollector` | 50 | Collects HK from MCU nodes + local I2C sensors |
 | `CamCapture` | 90 | Captures images from dual CSI cameras |
 
-### Framework Components (from F Prime)
+### Framework Components (via F Prime v4 Subtopologies)
 
-CmdDispatcher, CmdSequencer, ActiveLogger, PassiveTextLogger, TlmChan,
-FileDownlink, FileUplink, FileManager, Health, RateGroupDriver,
-ActiveRateGroup (1 Hz + 0.1 Hz), PosixTime, LinuxTimer, Framer, Deframer.
+| Subtopology | Components |
+|-------------|------------|
+| CdhCore | CommandDispatcher, CmdSequencer, EventManager, TlmSend, Health, ChronoTime, RateGroupDriver, RateGroups |
+| ComFprime | FrameAccumulator, FprimeDeframer, FprimeRouter |
+| FileHandling | FileDownlink, FileUplink, FileManager |
 
-## Status
+## Development Sequence
 
-Scaffold phase — component FPP models and C++ scaffolds are in place.
-The F Prime framework compiles natively. Full implementation pending:
-
-- [ ] libcsp integration in `CspBridge` (needs Yocto image)
-- [ ] I2C sensor drivers in `HkCollector` (needs CM5 hardware)
-- [ ] libcamera integration in `CamCapture` (needs CM5 + CSI cameras)
-- [ ] Yocto image build and validation on CM5 carrier board
-- [ ] fprime-gds ground station integration
+1. ~~F Prime scaffold~~ — complete (FPP models, C++ implementations, topology)
+2. ~~Native build + fprime-gds~~ — complete (12/12 command tests passing)
+3. **CspBridge implementation** — libcsp integration on Linux host
+4. **Yocto image** — boot CM5 with minimal Linux + F Prime
+5. **End-to-end test** — STM32 MCU ↔ CAN ↔ CM5 SBC
+6. **HkCollector integration** — I2C sensors on CM5 carrier board
+7. **CamCapture integration** — CSI cameras via libcamera
