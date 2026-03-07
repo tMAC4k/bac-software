@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 #
-# BAC CubeSat — BacSbc Deployment Top-Level Build
+# BAC CubeSat — BacSbc Topology Module
+#
+# Registers the topology as a module (library).
+# The deployment executable is registered in the root CMakeLists.txt.
 
 set(SOURCE_FILES
     "${CMAKE_CURRENT_LIST_DIR}/instances.fpp"
@@ -9,9 +12,8 @@ set(SOURCE_FILES
 )
 
 set(MOD_DEPS
-    BacSbc_CspBridge
-    BacSbc_HkCollector
-    BacSbc_CamCapture
+    Fw/Logger
+    Svc/PosixTime
 )
 
 register_fprime_module()

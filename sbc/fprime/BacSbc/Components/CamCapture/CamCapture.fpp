@@ -24,15 +24,15 @@ module BacSbc {
 
         @ Trigger a single image capture.
         @ @param camId  Camera to capture from (0 = primary, 1 = secondary)
-        async command CAPTURE( \
-            camId: U8 @< Camera ID (0 = payload, 1 = star tracker) \
+        async command CAPTURE(
+            camId: U8
         ) \
             opcode 0x00
 
         @ Select the active camera for scheduled captures.
         @ @param camId  Camera to use for rate-group-triggered captures
-        async command SET_CAMERA( \
-            camId: U8 @< Camera ID (0 = payload, 1 = star tracker) \
+        async command SET_CAMERA(
+            camId: U8
         ) \
             opcode 0x01
 
@@ -57,25 +57,25 @@ module BacSbc {
         # ------------------------------------------------------------------
 
         @ Image capture started.
-        event CAPTURE_START( \
-            camId: U8 @< Camera being captured \
+        event CAPTURE_START(
+            camId: U8
         ) \
             severity activity low \
             format "CamCapture: capture started on camera {}"
 
         @ Image capture completed successfully.
-        event CAPTURE_COMPLETE( \
-            camId: U8           @< Camera that was captured \
-            fileSize: U32       @< Image file size in bytes \
-            filename: string size 64 @< Path to the captured image \
+        event CAPTURE_COMPLETE(
+            camId: U8,
+            fileSize: U32,
+            filename: string size 64
         ) \
             severity activity high \
             format "CamCapture: captured cam {} — {} bytes — {}"
 
         @ Image capture failed.
-        event CAPTURE_FAIL( \
-            camId: U8              @< Camera that failed \
-            reason: string size 80 @< Failure reason \
+        event CAPTURE_FAIL(
+            camId: U8,
+            reason: string size 80
         ) \
             severity warning high \
             format "CamCapture: capture failed on camera {} — {}"
@@ -85,7 +85,7 @@ module BacSbc {
         # ------------------------------------------------------------------
 
         @ Scheduler input — driven by a 0.1 Hz rate group for periodic captures.
-        sync input port schedIn: Svc.Sched
+        async input port schedIn: Svc.Sched
 
         @ Command receive port
         command recv port cmdIn
@@ -107,6 +107,12 @@ module BacSbc {
 
         @ Time get port
         time get port timeGetOut
+
+        @ Health ping input
+        async input port pingIn: Svc.Ping
+
+        @ Health ping output
+        output port pingOut: Svc.Ping
 
     }
 

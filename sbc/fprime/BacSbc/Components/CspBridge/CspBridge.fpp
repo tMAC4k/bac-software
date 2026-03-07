@@ -67,33 +67,43 @@ module BacSbc {
             format "CspBridge: disconnected from CAN interface"
 
         @ CSP packet received from an MCU node.
-        event PACKET_RX( \
-            srcNode: U8 @< Source CSP node address \
-            srcPort: U8 @< Source CSP port \
-            size: U32   @< Payload size in bytes \
+        event PACKET_RX(
+            srcNode: U8,
+            srcPort: U8,
+            len: U32
         ) \
             severity diagnostic \
             format "CspBridge: RX from node {} port {} ({} bytes)"
 
         @ CSP packet sent to an MCU node.
-        event PACKET_TX( \
-            dstNode: U8 @< Destination CSP node address \
-            dstPort: U8 @< Destination CSP port \
-            size: U32   @< Payload size in bytes \
+        event PACKET_TX(
+            dstNode: U8,
+            dstPort: U8,
+            len: U32
         ) \
             severity diagnostic \
             format "CspBridge: TX to node {} port {} ({} bytes)"
 
         @ Error during CSP operation.
-        event ERROR( \
-            msg: string size 80 @< Error description \
+        event ERROR(
+            msg: string size 80
         ) \
             severity warning high \
             format "CspBridge: error — {}"
 
+        @ MCU node heartbeat lost — FDIR condition.
+        event NODE_LOST(
+            nodeAddr: U8
+        ) \
+            severity warning high \
+            format "CspBridge: lost contact with node {}"
+
         # ------------------------------------------------------------------
-        # Standard F Prime ports
+        # Ports
         # ------------------------------------------------------------------
+
+        @ Schedule input — driven by 1 Hz rate group for telemetry emission.
+        async input port schedIn: Svc.Sched
 
         @ Command receive port
         command recv port cmdIn
@@ -115,6 +125,12 @@ module BacSbc {
 
         @ Time get port (for timestamps)
         time get port timeGetOut
+
+        @ Health ping input — responds to Health component liveness checks.
+        async input port pingIn: Svc.Ping
+
+        @ Health ping output — returns ping response.
+        output port pingOut: Svc.Ping
 
     }
 

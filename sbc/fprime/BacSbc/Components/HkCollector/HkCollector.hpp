@@ -13,6 +13,7 @@
 extern "C" {
 #include <bac/node_ids.h>
 #include <bac/msg_defs.h>
+#include <bac/i2c_addrs.h>
 }
 
 namespace BacSbc {
@@ -23,7 +24,7 @@ class HkCollector final : public HkCollectorComponentBase {
     /// @param compName  component instance name
     HkCollector(const char* compName);
 
-    /// Destroy HkCollector component.
+    /// Destroy HkCollector component — closes I2C file descriptors.
     ~HkCollector();
 
     /// Open I2C file descriptors for the sensors.
@@ -46,12 +47,37 @@ class HkCollector final : public HkCollectorComponentBase {
     /// Called by the 1 Hz rate group.
     void schedIn_handler(FwIndexType portNum, U32 context) override;
 
+    /// Handle health ping.
+    void pingIn_handler(FwIndexType portNum, U32 key) override;
+
     // ------------------------------------------------------------------
-    // Internal helpers
+    // I2C sensor helpers
     // ------------------------------------------------------------------
 
     /// Read all local I2C sensors and write telemetry.
     void readSensors();
+
+    /// Read a single INA260 and populate voltage/current/power.
+    /// @param fd       I2C file descriptor (with slave address set)
+    /// @param name     Sensor name for error reporting
+    /// @param voltage  [out] voltage in millivolts
+    /// @param current  [out] current in milliamps (signed)
+    /// @param power    [out] power in milliwatts
+    /// @return true on success
+    bool readIna260(int fd, const char* name,
+                    U16& voltage, I16& current, U32& power);
+
+    /// Read BNO086 IMU quaternion and temperature.
+    /// @param fd   I2C file descriptor (with slave address set)
+    /// @return true on success
+    bool readBno086(int fd);
+
+    /// Read a 16-bit register from the I2C device.
+    /// @param fd   file descriptor
+    /// @param reg  register address
+    /// @param val  [out] register value (big-endian converted)
+    /// @return true on success
+    bool i2cReadReg16(int fd, U8 reg, U16& val);
 
     // ------------------------------------------------------------------
     // State
@@ -81,6 +107,9 @@ class HkCollector final : public HkCollectorComponentBase {
     int m_i2cFdMain;
     int m_i2cFdAux;
     int m_i2cFdImu;
+
+    // Sensors initialized flag
+    bool m_sensorsReady;
 };
 
 }  // namespace BacSbc

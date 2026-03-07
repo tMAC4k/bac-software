@@ -110,16 +110,16 @@ module BacSbc {
             format "HkCollector: sensor read complete"
 
         @ A sensor read failed.
-        event SENSOR_READ_FAIL( \
-            sensor: string size 32 @< Name of the sensor that failed \
-            errCode: I32           @< OS error code \
+        event SENSOR_READ_FAIL(
+            sensor: string size 32,
+            errCode: I32
         ) \
             severity warning high \
             format "HkCollector: failed to read {} (err={})"
 
         @ Heartbeat received from an MCU node.
-        event MCU_HEARTBEAT_RX( \
-            nodeId: U8 @< CSP node address of the MCU \
+        event MCU_HEARTBEAT_RX(
+            nodeId: U8
         ) \
             severity diagnostic \
             format "HkCollector: heartbeat from MCU node {}"
@@ -129,7 +129,7 @@ module BacSbc {
         # ------------------------------------------------------------------
 
         @ Scheduler input — driven by a 1 Hz rate group.
-        sync input port schedIn: Svc.Sched
+        async input port schedIn: Svc.Sched
 
         @ Command receive port
         command recv port cmdIn
@@ -151,6 +151,12 @@ module BacSbc {
 
         @ Time get port
         time get port timeGetOut
+
+        @ Health ping input
+        async input port pingIn: Svc.Ping
+
+        @ Health ping output
+        output port pingOut: Svc.Ping
 
     }
 

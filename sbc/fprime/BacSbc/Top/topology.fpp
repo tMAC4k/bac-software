@@ -2,104 +2,130 @@
 #
 # BAC CubeSat — BacSbc Deployment Topology
 #
-# Defines connections between all component instances.
-# This file is the single source of truth for the system wiring.
+# Uses v4 subtopology imports and pattern specifiers.
+# Follows the Ref deployment pattern from the F Prime framework.
 
 module BacSbc {
 
-    topology BacSbc {
+  topology BacSbc {
 
-        # ------------------------------------------------------------------
-        # Import all component instances
-        # ------------------------------------------------------------------
+    # ------------------------------------------------------------------
+    # Subtopology imports
+    # ------------------------------------------------------------------
 
-        import BacSbc.cmdDisp
-        import BacSbc.cmdSeq
-        import BacSbc.eventLogger
-        import BacSbc.textLogger
-        import BacSbc.tlmChan
-        import BacSbc.fileDownlink
-        import BacSbc.fileUplink
-        import BacSbc.fileManager
-        import BacSbc.health
-        import BacSbc.rateGroupDriver
-        import BacSbc.rateGroup1Hz
-        import BacSbc.rateGroup01Hz
-        import BacSbc.posixTime
-        import BacSbc.linuxTimer
-        import BacSbc.fprimeFramer
-        import BacSbc.fprimeDeframer
+    import CdhCore.Subtopology
+    import ComFprime.Subtopology
+    import FileHandling.Subtopology
 
-        import BacSbc.cspBridge
-        import BacSbc.hkCollector
-        import BacSbc.camCapture
+    # ------------------------------------------------------------------
+    # Deployment-level instances
+    # ------------------------------------------------------------------
 
-        # ------------------------------------------------------------------
-        # Command dispatch connections
-        # ------------------------------------------------------------------
+    instance rateGroup1Comp
+    instance rateGroup2Comp
+    instance rateGroupDriverComp
+    instance posixTime
+    instance linuxTimer
+    instance comDriver
+    instance cmdSeq
 
-        connections Commands {
-            # BAC custom components
-            cspBridge.cmdRegOut -> cmdDisp.compCmdReg
-            cspBridge.cmdIn -> cmdDisp.compCmdSend
-            cspBridge.cmdResponseOut -> cmdDisp.compCmdStatus
+    # BAC custom components
+    instance cspBridge
+    instance hkCollector
+    instance camCapture
 
-            hkCollector.cmdRegOut -> cmdDisp.compCmdReg
-            hkCollector.cmdIn -> cmdDisp.compCmdSend
-            hkCollector.cmdResponseOut -> cmdDisp.compCmdStatus
+    # ------------------------------------------------------------------
+    # Pattern graph specifiers (auto-wire standard interfaces)
+    # ------------------------------------------------------------------
 
-            camCapture.cmdRegOut -> cmdDisp.compCmdReg
-            camCapture.cmdIn -> cmdDisp.compCmdSend
-            camCapture.cmdResponseOut -> cmdDisp.compCmdStatus
-        }
+    command connections instance CdhCore.cmdDisp
 
-        # ------------------------------------------------------------------
-        # Event connections
-        # ------------------------------------------------------------------
+    event connections instance CdhCore.events
 
-        connections Events {
-            cspBridge.eventOut -> eventLogger.LogRecv
-            cspBridge.textEventOut -> textLogger.TextLogger
+    telemetry connections instance CdhCore.tlmSend
 
-            hkCollector.eventOut -> eventLogger.LogRecv
-            hkCollector.textEventOut -> textLogger.TextLogger
+    text event connections instance CdhCore.textLogger
 
-            camCapture.eventOut -> eventLogger.LogRecv
-            camCapture.textEventOut -> textLogger.TextLogger
-        }
+    health connections instance CdhCore.$health
 
-        # ------------------------------------------------------------------
-        # Telemetry connections
-        # ------------------------------------------------------------------
+    param connections instance FileHandling.prmDb
 
-        connections Telemetry {
-            cspBridge.tlmOut -> tlmChan.TlmRecv
-            hkCollector.tlmOut -> tlmChan.TlmRecv
-            camCapture.tlmOut -> tlmChan.TlmRecv
-        }
+    time connections instance posixTime
 
-        # ------------------------------------------------------------------
-        # Time connections
-        # ------------------------------------------------------------------
+    # ------------------------------------------------------------------
+    # Rate group connections
+    # ------------------------------------------------------------------
 
-        connections Time {
-            cspBridge.timeGetOut -> posixTime.timeGetPort
-            hkCollector.timeGetOut -> posixTime.timeGetPort
-            camCapture.timeGetOut -> posixTime.timeGetPort
-        }
+    connections RateGroups {
 
-        # ------------------------------------------------------------------
-        # Rate group connections
-        # ------------------------------------------------------------------
+      # Linux timer drives the cycle
+      linuxTimer.CycleOut -> rateGroupDriverComp.CycleIn
 
-        connections RateGroups {
-            # 1 Hz rate group drives HkCollector
-            rateGroup1Hz.RateGroupMemberOut[0] -> hkCollector.schedIn
+      # Rate group 1 (1 Hz) — HK, CSP bridge, health, file downlink, telemetry
+      rateGroupDriverComp.CycleOut[Ports_RateGroups.rateGroup1] -> rateGroup1Comp.CycleIn
+      rateGroup1Comp.RateGroupMemberOut[0] -> hkCollector.schedIn
+      rateGroup1Comp.RateGroupMemberOut[1] -> cspBridge.schedIn
+      rateGroup1Comp.RateGroupMemberOut[2] -> CdhCore.$health.Run
+      rateGroup1Comp.RateGroupMemberOut[3] -> FileHandling.fileDownlink.Run
+      rateGroup1Comp.RateGroupMemberOut[4] -> CdhCore.tlmSend.Run
+      rateGroup1Comp.RateGroupMemberOut[5] -> ComFprime.comQueue.run
+      rateGroup1Comp.RateGroupMemberOut[6] -> CdhCore.cmdDisp.run
 
-            # 0.1 Hz rate group drives CamCapture (periodic captures)
-            rateGroup01Hz.RateGroupMemberOut[0] -> camCapture.schedIn
-        }
-
+      # Rate group 2 (0.1 Hz) — periodic camera captures
+      rateGroupDriverComp.CycleOut[Ports_RateGroups.rateGroup2] -> rateGroup2Comp.CycleIn
+      rateGroup2Comp.RateGroupMemberOut[0] -> camCapture.schedIn
+      rateGroup2Comp.RateGroupMemberOut[1] -> cmdSeq.schedIn
     }
+
+    # ------------------------------------------------------------------
+    # Communication driver connections (comDriver <-> ComFprime)
+    # ------------------------------------------------------------------
+
+    connections Communications {
+      comDriver.allocate      -> ComFprime.commsBufferManager.bufferGetCallee
+      comDriver.deallocate    -> ComFprime.commsBufferManager.bufferSendIn
+
+      # ComDriver <-> ComStub (Uplink)
+      comDriver.$recv                     -> ComFprime.comStub.drvReceiveIn
+      ComFprime.comStub.drvReceiveReturnOut -> comDriver.recvReturnIn
+
+      # ComStub <-> ComDriver (Downlink)
+      ComFprime.comStub.drvSendOut      -> comDriver.$send
+      comDriver.ready         -> ComFprime.comStub.drvConnected
+    }
+
+    # ------------------------------------------------------------------
+    # Cross-subtopology connections (CdhCore <-> ComFprime)
+    # ------------------------------------------------------------------
+
+    connections ComFprime_CdhCore {
+      # Events and telemetry to ComQueue
+      CdhCore.events.PktSend    -> ComFprime.comQueue.comPacketQueueIn[ComFprime.Ports_ComPacketQueue.EVENTS]
+      CdhCore.tlmSend.PktSend   -> ComFprime.comQueue.comPacketQueueIn[ComFprime.Ports_ComPacketQueue.TELEMETRY]
+
+      # Router <-> CmdDispatcher
+      ComFprime.fprimeRouter.commandOut  -> CdhCore.cmdDisp.seqCmdBuff
+      CdhCore.cmdDisp.seqCmdStatus       -> ComFprime.fprimeRouter.cmdResponseIn
+
+      # CmdSequencer <-> CmdDispatcher
+      cmdSeq.comCmdOut -> CdhCore.cmdDisp.seqCmdBuff
+      CdhCore.cmdDisp.seqCmdStatus -> cmdSeq.cmdResponseIn
+    }
+
+    # ------------------------------------------------------------------
+    # Cross-subtopology connections (ComFprime <-> FileHandling)
+    # ------------------------------------------------------------------
+
+    connections ComFprime_FileHandling {
+      # File Downlink <-> ComQueue
+      FileHandling.fileDownlink.bufferSendOut -> ComFprime.comQueue.bufferQueueIn[ComFprime.Ports_ComBufferQueue.FILE]
+      ComFprime.comQueue.bufferReturnOut[ComFprime.Ports_ComBufferQueue.FILE] -> FileHandling.fileDownlink.bufferReturn
+
+      # Router <-> FileUplink
+      ComFprime.fprimeRouter.fileOut     -> FileHandling.fileUplink.bufferSendIn
+      FileHandling.fileUplink.bufferSendOut -> ComFprime.fprimeRouter.fileBufferReturnIn
+    }
+
+  }
 
 }

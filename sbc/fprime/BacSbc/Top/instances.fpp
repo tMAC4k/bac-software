@@ -2,55 +2,76 @@
 #
 # BAC CubeSat — BacSbc Deployment Instance Definitions
 #
-# Declares all component instances and assigns base IDs for commands,
-# telemetry, events, and parameters.
+# Declares deployment-level component instances.
+# Framework instances provided by subtopologies (CdhCore, ComFprime,
+# FileHandling) are NOT declared here — they come from the imports.
 
 module BacSbc {
 
-    # ------------------------------------------------------------------
-    # F Prime framework component instances
-    # ------------------------------------------------------------------
+  # ----------------------------------------------------------------------
+  # Defaults
+  # ----------------------------------------------------------------------
 
-    instance cmdDisp: Svc.CommandDispatcher base id 0x0100
+  module Default {
+    constant QUEUE_SIZE = 10
+    constant STACK_SIZE = 64 * 1024
+  }
 
-    instance cmdSeq: Svc.CmdSequencer base id 0x0200
+  # ----------------------------------------------------------------------
+  # Rate group enum
+  # ----------------------------------------------------------------------
 
-    instance eventLogger: Svc.ActiveLogger base id 0x0300
+  enum Ports_RateGroups {
+    rateGroup1
+    rateGroup2
+  }
 
-    instance textLogger: Svc.PassiveTextLogger base id 0x0400
+  # ----------------------------------------------------------------------
+  # Active component instances
+  # ----------------------------------------------------------------------
 
-    instance tlmChan: Svc.TlmChan base id 0x0500
+  instance rateGroup1Comp: Svc.ActiveRateGroup base id 0x10001000 \
+    queue size Default.QUEUE_SIZE \
+    stack size Default.STACK_SIZE \
+    priority 43
 
-    instance fileDownlink: Svc.FileDownlink base id 0x0600
+  instance rateGroup2Comp: Svc.ActiveRateGroup base id 0x10002000 \
+    queue size Default.QUEUE_SIZE \
+    stack size Default.STACK_SIZE \
+    priority 42
 
-    instance fileUplink: Svc.FileUplink base id 0x0700
+  instance cmdSeq: Svc.CmdSequencer base id 0x10006000 \
+    queue size Default.QUEUE_SIZE \
+    stack size Default.STACK_SIZE \
+    priority 20
 
-    instance fileManager: Svc.FileManager base id 0x0800
+  # BAC custom components
 
-    instance health: Svc.Health base id 0x0900
+  instance cspBridge: BacSbc.CspBridge base id 0x10100000 \
+    queue size 20 \
+    stack size 65536 \
+    priority 40
 
-    instance rateGroupDriver: Svc.RateGroupDriver base id 0x0A00
+  instance hkCollector: BacSbc.HkCollector base id 0x10101000 \
+    queue size Default.QUEUE_SIZE \
+    stack size 32768 \
+    priority 50
 
-    instance rateGroup1Hz: Svc.ActiveRateGroup base id 0x0B00
+  instance camCapture: BacSbc.CamCapture base id 0x10102000 \
+    queue size Default.QUEUE_SIZE \
+    stack size 65536 \
+    priority 90
 
-    instance rateGroup01Hz: Svc.ActiveRateGroup base id 0x0C00
+  # ----------------------------------------------------------------------
+  # Passive component instances
+  # ----------------------------------------------------------------------
 
-    instance posixTime: Svc.PosixTime base id 0x0D00
+  instance posixTime: Svc.PosixTime base id 0x10020000
 
-    instance linuxTimer: Svc.LinuxTimer base id 0x0E00
+  instance rateGroupDriverComp: Svc.RateGroupDriver base id 0x10021000
 
-    instance fprimeFramer: Svc.Framer base id 0x0F00
+  instance linuxTimer: Svc.LinuxTimer base id 0x10024000
 
-    instance fprimeDeframer: Svc.Deframer base id 0x1000
-
-    # ------------------------------------------------------------------
-    # BAC custom component instances
-    # ------------------------------------------------------------------
-
-    instance cspBridge: BacSbc.CspBridge base id 0x1100
-
-    instance hkCollector: BacSbc.HkCollector base id 0x1200
-
-    instance camCapture: BacSbc.CamCapture base id 0x1300
+  instance comDriver: Drv.TcpClient base id 0x10025000
 
 }
