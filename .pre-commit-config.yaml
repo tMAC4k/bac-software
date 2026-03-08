@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: Apache-2.0
+# pre-commit hooks for BAC flight software
+# Install: pre-commit install
+#
+# Standards enforced:
+#   - Zephyr coding style (clang-format, Linux kernel style)
+#   - MISRA-C:2012 subset (cppcheck --addon=misra)
+#   - CERT-C + bugprone (clang-tidy — run via CI or manually, see QA-001 §7)
+#   - JPL Power of 10 / D-60411 Rule 14 (nesting depth ≤ 4)
+
+exclude: "^(build/|third-party/)"
+
+repos:
+  # ── Generic file checks ──────────────────────────────────────────
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: [--maxkb=256]
+
+  # ── Code formatting — Zephyr/Linux kernel style ──────────────────
+  - repo: https://github.com/pre-commit/mirrors-clang-format
+    rev: v18.1.8
+    hooks:
+      - id: clang-format
+        files: ^flight-segment/(app|boards)/.*\.(c|h)$
+
+  # ── Static analysis — cppcheck ───────────────────────────────────
+  # Catches: null deref, out-of-bounds, uninit vars, dead code,
+  #          MISRA-C:2012 (via addon, when rule text is available)
+  - repo: local
+    hooks:
+      - id: cppcheck
+        name: cppcheck (static analysis)
+        entry: cppcheck
+        language: system
+        types: [c]
+        files: ^flight-segment/(app|boards)/.*\.(c|h)$
+        args:
+          - --enable=warning,style,performance,portability
+          - --error-exitcode=1
+          - --inline-suppr
+          - --suppress=missingIncludeSystem
+          - --suppress=unusedFunction
+          - --suppress=variableScope
+          - --suppress=normalCheckLevelMaxBranches
+          - --std=c11
+          - --quiet
+
+  # ── Nesting depth — JPL Power of 10 / D-60411 Rule 14 ────────────
+  # Enforces max 4 levels of control-flow nesting per function.
+  # Uses scripts/check-nesting.py (no external dependencies).
+  - repo: local
+    hooks:
+      - id: check-nesting
+        name: nesting depth (JPL ≤ 4)
+        entry: python3 scripts/check-nesting.py --max-depth 4
+        language: system
+        types: [c]
+        files: ^flight-segment/(app|boards)/.*\.(c|h)$
+
+# Note: west build check and clang-tidy require a full Zephyr build
+# environment with compile_commands.json. These are suited for CI
+# pipelines, not local pre-push hooks. See docs/BAC-FSW-QA-001.md
+# for manual and CI usage instructions.

@@ -41,7 +41,7 @@ A hybrid approach combining CSP transport with SpaceCAN-derived application serv
 
 ### 1.2 Context
 
-The BAC CubeSat requires a CAN-based protocol to interconnect four onboard nodes (OBC, MCU-1, MCU-2, EPS) via the bacBus. The protocol must support command and telemetry exchange, heartbeat monitoring, time synchronization, housekeeping collection, and fault management.
+The BAC CubeSat requires a CAN-based protocol to interconnect four onboard nodes (SBC, MCU-1, MCU-2, EPS) via the bacBus. The protocol must support command and telemetry exchange, heartbeat monitoring, time synchronization, housekeeping collection, and fault management.
 
 The project lead has identified SpaceCAN and CSP as primary candidates, with an initial preference for SpaceCAN due to its built-in spacecraft features:
 
@@ -74,9 +74,9 @@ Derived from BAC-FSW-SDD-001, Section 5.2.
 |----|-------------|----------|
 | COM-01 | Support at least 4 CAN nodes | Mandatory |
 | COM-02 | Heartbeat-based node health monitoring | Mandatory |
-| COM-03 | Time distribution from OBC to all nodes | Mandatory |
+| COM-03 | Time distribution from SBC to all nodes | Mandatory |
 | COM-04 | Periodic housekeeping data collection | Mandatory |
-| COM-05 | Telecommand dispatch from OBC to nodes | Mandatory |
+| COM-05 | Telecommand dispatch from SBC to nodes | Mandatory |
 | COM-06 | Message fragmentation for payloads exceeding 8 bytes | Mandatory |
 | COM-07 | Dual-bus redundancy with automatic failover | Desired |
 | COM-08 | Existing Zephyr RTOS support or documented porting path | Desired |
@@ -98,7 +98,7 @@ Derived from BAC-FSW-SDD-001, Section 5.2.
 
 SpaceCAN implements a controller/responder (master/slave) topology on CAN 2.0A with standard 11-bit identifiers.
 
-- **1 Controller node** (Node ID 0): the OBC. Initiates all communication.
+- **1 Controller node** (Node ID 0): the SBC. Initiates all communication.
 - **Up to 127 Responder nodes** (Node IDs 1-127): subsystems. React to controller requests.
 - **Responders cannot communicate with each other.** All inter-node data routes through the controller.
 - **Lower node IDs receive higher CAN arbitration priority.**
@@ -270,7 +270,7 @@ On CAN, this header is partially encoded in the 29-bit extended CAN ID (CFP v2):
 | Implementation | Language | Platform | Status |
 |----------------|----------|----------|--------|
 | libcsp | C | FreeRTOS, Zephyr, Linux/POSIX | Active (633 stars, v2.1, 64 contributors) |
-| libcsp-zephyr | C | Zephyr (test harness) | Active |
+| libcsp (Zephyr module) | C | Zephyr (integrated in libcsp repo) | Active |
 | pycsp bindings | Python 3 | Linux | Available (CMake option) |
 
 **Zephyr RTOS support: Official module** with Kconfig integration, CAN driver support, and west manifest compatibility.
@@ -365,7 +365,7 @@ A third option uses CSP as the transport layer and implements SpaceCAN-style ser
 **Weaknesses:**
 - No Zephyr RTOS implementation exists; the FreeRTOS prototype is archived since 2020
 - Controller/responder topology prevents direct EPS-to-MCU communication
-- Single point of failure: if OBC (controller) fails, no responder can communicate with any other
+- Single point of failure: if SBC (controller) fails, no responder can communicate with any other
 - Packet protocol and single-frame REQ/REP cannot be used simultaneously per node
 - Porting to Zephyr estimated at 3-6 months of development effort
 
@@ -405,9 +405,9 @@ For a 4-node CubeSat, the controller/responder limitation of SpaceCAN has signif
 
 | Scenario | SpaceCAN | CSP / Hybrid |
 |----------|----------|--------------|
-| EPS detects low battery, must alert all nodes | EPS cannot broadcast; must wait for OBC to poll | EPS broadcasts directly to all nodes |
-| OBC (CM5) crashes or hangs | All inter-node communication ceases | MCU and EPS nodes can still communicate |
-| MCU-1 needs to relay GNSS time to MCU-2 | Must route through OBC | Direct MCU-1 to MCU-2 transfer |
+| EPS detects low battery, must alert all nodes | EPS cannot broadcast; must wait for SBC to poll | EPS broadcasts directly to all nodes |
+| SBC (CM5) crashes or hangs | All inter-node communication ceases | MCU and EPS nodes can still communicate |
+| MCU-1 needs to relay GNSS time to MCU-2 | Must route through SBC | Direct MCU-1 to MCU-2 transfer |
 
 In a CubeSat where the EPS is the most critical subsystem (power authority, system watchdog), the inability to broadcast power alerts directly is a meaningful architectural limitation.
 
@@ -475,13 +475,15 @@ The BAC CubeSat has 4 nodes exchanging the following periodic traffic:
 
 | Traffic Type | Rate | Frames/s | Payload | Source |
 |-------------|------|----------|---------|--------|
-| Heartbeat | 2 Hz | 2 | 0-1 byte | OBC broadcast |
-| Time sync (SCET) | 1 Hz | 1 | 4-8 bytes | OBC broadcast |
-| HK request | 1 Hz per node | 3 | 2-4 bytes | OBC to each node |
-| HK reply | 1 Hz per node | 3 | 8 bytes | Each node to OBC |
+| Heartbeat | 2 Hz | 2 | 0-1 byte (SpaceCAN) / 11 bytes (Hybrid CSP)¹ | SBC broadcast |
+| Time sync (SCET) | 1 Hz | 1 | 4-8 bytes | SBC broadcast |
+| HK request | 1 Hz per node | 3 | 2-4 bytes | SBC to each node |
+| HK reply | 1 Hz per node | 3 | 8 bytes | Each node to SBC |
 | EPS power status | 1 Hz | 1 | 4-6 bytes | EPS broadcast |
-| Telecommand (avg) | 0.1 Hz | ~1 | 2-8 bytes | OBC to node |
+| Telecommand (avg) | 0.1 Hz | ~1 | 2-8 bytes | SBC to node |
 | **Nominal total** | | **~11** | | |
+
+¹ SpaceCAN heartbeat (CAN ID 0x700) carries no data. The hybrid CSP implementation uses an 11-byte payload (node_state + error_count + uptime + seq), requiring 2 CAN frames per heartbeat due to CSP fragmentation (4 frames/s instead of 2). The difference is negligible at <0.01% bus utilization.
 
 **Peak traffic** occurs during bulk telemetry download or firmware upload, estimated at ~100 frames/s.
 
@@ -525,11 +527,11 @@ No Zephyr implementation of SpaceCAN exists. The only C reference is `freertos-s
 
 #### 4.5.2 CSP on Zephyr: Module Integration
 
-libcsp provides an official Zephyr module (`libcsp-zephyr`) with CAN driver support. Integration requires:
+libcsp provides an official Zephyr module (integrated in the main libcsp repository) with CAN driver support. Integration requires:
 
 | Component | Scope | Dependencies |
 |-----------|-------|-------------|
-| West manifest entry | Add libcsp and libcsp-zephyr to `west.yml` | None |
+| West manifest entry | Add libcsp to `west.yml` (single entry, Zephyr support is built-in) | None |
 | Kconfig configuration | Set `CONFIG_CSP_HAVE_CAN=y`, buffer sizes, thread priorities | Zephyr build system |
 | CAN interface setup | Call `csp_can_open_and_add_interface()` with bxCAN device (STM32) or MCP251863 device (CM5) | Zephyr CAN driver (bxCAN or MCP251xFD) |
 | Routing table | Configure static routes for 4-node topology | CSP API |
@@ -537,10 +539,10 @@ libcsp provides an official Zephyr module (`libcsp-zephyr`) with CAN driver supp
 
 **Risk factors:**
 - The CM5 MCP251863 SPI-to-CAN driver in Zephyr (`mcp251xfd`) needs validation for CAN 2.0B extended frame mode (CM5-specific risk; STM32 nodes use native bxCAN which is well-tested in Zephyr)
-- libcsp-zephyr test coverage is limited (test harness exists but not comprehensive)
+- libcsp Zephyr module test coverage is limited (test harness exists but not comprehensive)
 - Application services (heartbeat, time, HK) are not provided by CSP — they must be designed and implemented
 
-**Precedent:** The GomSpace NanoMind A3200 OBC runs CSP on FreeRTOS and has been integrated into 11+ missions [R20]. The libcsp Zephyr module was contributed to support next-generation GomSpace hardware. The AlbertaSat Ex-Alta 2 mission (3U, 2023) uses CSP with FreeRTOS across 5 CAN nodes [R21].
+**Precedent:** The GomSpace NanoMind A3200 SBC runs CSP on FreeRTOS and has been integrated into 11+ missions [R20]. The libcsp Zephyr module was contributed to support next-generation GomSpace hardware. The AlbertaSat Ex-Alta 2 mission (3U, 2023) uses CSP with FreeRTOS across 5 CAN nodes [R21].
 
 #### 4.5.3 Hybrid: CSP Transport + SpaceCAN Services
 
@@ -578,19 +580,19 @@ The hybrid approach uses CSP for transport and implements SpaceCAN-style service
 
 This section analyzes failure scenarios relevant to protocol selection, drawing on real CubeSat mission experience and ECSS fault management guidelines.
 
-#### 4.6.1 Single Point of Failure: OBC Controller Role
+#### 4.6.1 Single Point of Failure: SBC Controller Role
 
-In SpaceCAN, the OBC is the sole controller. If the OBC fails:
+In SpaceCAN, the SBC is the sole controller. If the SBC fails:
 
 | Failure | SpaceCAN Impact | CSP / Hybrid Impact |
 |---------|----------------|---------------------|
-| OBC software crash | All inter-node communication halts. Responders detect heartbeat loss after `max_miss_heartbeat x 500ms` and switch to Bus B — but OBC is still down on Bus B. | Other nodes continue communicating. EPS can command MCU safe mode. |
-| OBC kernel panic | Same as above. No recovery path without hardware watchdog reset. | Same as above. MCU nodes can attempt OBC reset via hardware watchdog. |
-| OBC power-off (CM5 voltage rail failure) | Total communication loss. EPS cannot notify MCUs. | EPS broadcasts power alert. MCUs enter safe mode autonomously. |
+| SBC software crash | All inter-node communication halts. Responders detect heartbeat loss after `max_miss_heartbeat x 500ms` and switch to Bus B — but SBC is still down on Bus B. | Other nodes continue communicating. EPS can command MCU safe mode. |
+| SBC kernel panic | Same as above. No recovery path without hardware watchdog reset. | Same as above. MCU nodes can attempt SBC reset via hardware watchdog. |
+| SBC power-off (CM5 voltage rail failure) | Total communication loss. EPS cannot notify MCUs. | EPS broadcasts power alert. MCUs enter safe mode autonomously. |
 
 The ECSS-E-ST-70-41C standard recommends that fault detection and recovery capabilities should not depend on a single processing unit [R22]. NASA's CubeSat 101 guide emphasizes that EPS should have independent authority to manage power states [R23].
 
-**Real mission example:** The NASA Dellingr CubeSat (6U, 2017) experienced an OBC anomaly in orbit that caused communication loss with subsystems. The mission was recovered because the EPS had independent watchdog capability and could power-cycle the OBC [R24]. In a SpaceCAN architecture without independent EPS communication, such recovery would not be possible without hardware-level intervention.
+**Real mission example:** The NASA Dellingr CubeSat (6U, 2017) experienced an SBC anomaly in orbit that caused communication loss with subsystems. The mission was recovered because the EPS had independent watchdog capability and could power-cycle the SBC [R24]. In a SpaceCAN architecture without independent EPS communication, such recovery would not be possible without hardware-level intervention.
 
 #### 4.6.2 CAN Bus Failure Modes
 
@@ -618,7 +620,7 @@ Regardless of protocol selection, the heartbeat mechanism must address:
 | Heartbeat interval | 500 ms | SpaceCAN default; provides 2 Hz health monitoring without significant bus load (<0.1%) |
 | Miss threshold | 3 consecutive misses | 1.5 s total timeout; balances false-positive avoidance with detection speed |
 | Recovery action | Enter SAFE mode, attempt bus switch | ECSS-E-ST-70-41C recommends graduated response [R22] |
-| Heartbeat payload | Node state + error count (1-2 bytes) | Provides diagnostic information beyond simple liveness |
+| Heartbeat payload | Node state (u8) + error count (u16) + uptime (u32) + seq (u32) = 11 bytes | Provides diagnostic information beyond simple liveness; requires CSP fragmentation (2 CAN frames) |
 
 **ECSS-E-ST-10-04C (Space engineering — Space environment)** recommends that watchdog and heartbeat mechanisms account for radiation-induced single-event upsets (SEU) that can cause transient software faults [R25]. A miss threshold of 1 (immediate failover) is too aggressive for LEO environments where transient bus errors are expected during South Atlantic Anomaly (SAA) passes.
 
@@ -682,7 +684,7 @@ The hybrid approach (CSP transport + SpaceCAN-derived services) is recommended a
 
 1. **Zephyr readiness.** libcsp provides an official Zephyr module that integrates via west and Kconfig. SpaceCAN has no Zephyr implementation and would require months of development effort to create one.
 
-2. **Peer-to-peer communication.** The EPS must be able to alert all nodes directly in power emergencies (COM-09). SpaceCAN's controller/responder model routes all traffic through the OBC, creating a bottleneck and single point of failure.
+2. **Peer-to-peer communication.** The EPS must be able to alert all nodes directly in power emergencies (COM-09). SpaceCAN's controller/responder model routes all traffic through the SBC, creating a bottleneck and single point of failure.
 
 3. **SpaceCAN services are valuable.** The heartbeat, time distribution, housekeeping, and parameter management service definitions from SpaceCAN are well-designed and ECSS-derived. Implementing them as application-layer protocols on CSP ports preserves these semantics.
 
@@ -704,7 +706,7 @@ If the project prioritizes ECSS protocol compliance and a simpler CAN ID scheme 
 This alternative becomes more attractive if:
 - The community has developers willing to write and maintain a SpaceCAN Zephyr module
 - ECSS compliance is a firm requirement for the mission
-- The OBC is confirmed to be highly reliable (mitigating the single-point-of-failure concern)
+- The SBC is confirmed to be highly reliable (mitigating the single-point-of-failure concern)
 
 ### 5.3 Recommended Next Step: Proof-of-Concept First
 
@@ -776,20 +778,20 @@ Regardless of the protocol selection, the implementation follows the sequence pr
 
 ## Appendix A — SpaceCAN CAN ID Allocation
 
-For the BAC 4-node configuration (OBC=0, EPS=1, MCU-1=2, MCU-2=3):
+For the BAC 4-node configuration (SBC=0, EPS=1, MCU-1=2, MCU-2=3):
 
 | CAN ID (hex) | Object | Direction | Data |
 |--------------|--------|-----------|------|
-| 0x080 | SYNC | Controller (OBC) -> All | None |
-| 0x180 | SCET Time | Controller (OBC) -> All | 4-8 bytes |
-| 0x200 | UTC Time | Controller (OBC) -> All | 6-8 bytes |
-| 0x281 | REQ to EPS | OBC -> EPS | Up to 8 bytes |
-| 0x282 | REQ to MCU-1 | OBC -> MCU-1 | Up to 8 bytes |
-| 0x283 | REQ to MCU-2 | OBC -> MCU-2 | Up to 8 bytes |
-| 0x301 | REP from EPS | EPS -> OBC | Up to 8 bytes |
-| 0x302 | REP from MCU-1 | MCU-1 -> OBC | Up to 8 bytes |
-| 0x303 | REP from MCU-2 | MCU-2 -> OBC | Up to 8 bytes |
-| 0x700 | Heartbeat | Controller (OBC) -> All | None |
+| 0x080 | SYNC | Controller (SBC) -> All | None |
+| 0x180 | SCET Time | Controller (SBC) -> All | 4-8 bytes |
+| 0x200 | UTC Time | Controller (SBC) -> All | 6-8 bytes |
+| 0x281 | REQ to EPS | SBC -> EPS | Up to 8 bytes |
+| 0x282 | REQ to MCU-1 | SBC -> MCU-1 | Up to 8 bytes |
+| 0x283 | REQ to MCU-2 | SBC -> MCU-2 | Up to 8 bytes |
+| 0x301 | REP from EPS | EPS -> SBC | Up to 8 bytes |
+| 0x302 | REP from MCU-1 | MCU-1 -> SBC | Up to 8 bytes |
+| 0x303 | REP from MCU-2 | MCU-2 -> SBC | Up to 8 bytes |
+| 0x700 | Heartbeat | Controller (SBC) -> All | None |
 
 ---
 
@@ -804,14 +806,14 @@ For the BAC 4-node configuration (OBC=0, EPS=1, MCU-1=2, MCU-2=3):
 | 4 | Reboot | Any -> Node | CSP built-in |
 | 5 | Buffer free | Any -> Node | CSP built-in |
 | 6 | Uptime | Any -> Node | CSP built-in |
-| 8 | Heartbeat | OBC -> Broadcast | Empty (liveness indicator) |
-| 9 | SYNC | OBC -> Broadcast | Empty (measurement trigger) |
-| 10 | Time distribution | OBC -> Broadcast | CCSDS CUC (SCET) or CDS (UTC) |
-| 11 | Housekeeping mgmt | OBC <-> Node | [service_id, subtype, HK_ID, data...] |
-| 12 | Telecommand | OBC -> Node | [TC_ID (2 bytes), arguments...] |
-| 13 | Parameter read | OBC <-> Node | [param_count, param_ID...] / [param_ID, value...] |
-| 14 | Function call | OBC -> Node | [function_ID, argument_value...] |
-| 15 | Verification | Node -> OBC | [service_id, subtype, error_code] |
+| 8 | Heartbeat | SBC -> Broadcast | Empty (liveness indicator) |
+| 9 | SYNC | SBC -> Broadcast | Empty (measurement trigger) |
+| 10 | Time distribution | SBC -> Broadcast | CCSDS CUC (SCET) or CDS (UTC) |
+| 11 | Housekeeping mgmt | SBC <-> Node | [service_id, subtype, HK_ID, data...] |
+| 12 | Telecommand | SBC -> Node | [TC_ID (2 bytes), arguments...] |
+| 13 | Parameter read | SBC <-> Node | [param_count, param_ID...] / [param_ID, value...] |
+| 14 | Function call | SBC -> Node | [function_ID, argument_value...] |
+| 15 | Verification | Node -> SBC | [service_id, subtype, error_code] |
 | 16 | Power alert | EPS -> Broadcast | [alert_type, voltage, status] |
 | 17-47 | Application-specific | TBD | TBD |
 
@@ -819,7 +821,7 @@ For the BAC 4-node configuration (OBC=0, EPS=1, MCU-1=2, MCU-2=3):
 
 | CSP Address | Node |
 |-------------|------|
-| 1 | OBC (CM5) |
+| 1 | SBC (CM5) |
 | 2 | EPS |
 | 3 | MCU-1 |
 | 4 | MCU-2 |
@@ -886,7 +888,7 @@ For the BAC 4-node configuration (OBC=0, EPS=1, MCU-1=2, MCU-2=3):
 
 1. LibreCube, "SpaceCAN Standard" — https://librecube.gitlab.io/standards/spacecan/
 2. libcsp, "CubeSat Space Protocol v2.1" — https://github.com/libcsp/libcsp
-3. libcsp, "libcsp-zephyr" — https://github.com/libcsp/libcsp-zephyr
+3. libcsp, "libcsp Zephyr module" — https://github.com/libcsp/libcsp (integrated in main repo, commit `aceef30a`)
 4. LibreCube, "python-spacecan" — https://gitlab.com/librecube/lib/python-spacecan
 5. LibreCube, "freertos-spacecan" — https://gitlab.com/librecube/prototypes/freertos-spacecan
 
@@ -909,7 +911,7 @@ For the BAC 4-node configuration (OBC=0, EPS=1, MCU-1=2, MCU-2=3):
 ### Reference CubeSat Projects
 
 13. SatNOGS-COMMS — https://gitlab.com/librespacefoundation/satnogs-comms
-14. Space Cubics OBC — https://github.com/spacecubics
+14. Space Cubics SBC — https://github.com/spacecubics
 
 ### Bandwidth and CAN Bus Analysis (Section 4.4)
 
@@ -921,7 +923,7 @@ For the BAC 4-node configuration (OBC=0, EPS=1, MCU-1=2, MCU-2=3):
 ### Implementation Effort and Heritage (Section 4.5)
 
 19. Karapidis, G. et al., "UPSat: An Open-Source CubeSat" — University of Patras / Libre Space Foundation, 2017
-20. GomSpace, "NanoMind A3200 OBC — Product Datasheet" — https://gomspace.com
+20. GomSpace, "NanoMind A3200 SBC — Product Datasheet" — https://gomspace.com
 21. AlbertaSat, "Ex-Alta 2 Flight Software Architecture" — University of Alberta, 2022
 
 ### Failure Modes and FDIR (Section 4.6)

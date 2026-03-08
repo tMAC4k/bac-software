@@ -37,13 +37,13 @@ This document defines the flight software architecture for the Build a CubeSat (
 
 This document serves as the baseline for community-driven development. All design decisions are subject to review and refinement as hardware matures and the community contributes.
 
-> **Dev Kit Configuration:** This document describes the architecture for the BAC Dev Kit v1 — a 2U form factor with 2× STM32F405 MCU nodes, 1× Raspberry Pi CM5 (serving as OBC), and 1× EPS controller. The Dev Kit configuration is intended for development and validation. Flight hardware configuration (node count, OBC selection, form factor) is TBD and may differ. Where the CM5 is described as the OBC, this reflects the Dev Kit v1 decision; flight OBC selection is an open architectural decision.
+> **Dev Kit Configuration:** This document describes the architecture for the BAC Dev Kit v1 — a 2U form factor with 2× STM32F405 MCU nodes, 1× Raspberry Pi CM5 (serving as SBC), and 1× EPS controller. The Dev Kit configuration is intended for development and validation. Flight hardware configuration (node count, SBC selection, form factor) is TBD and may differ. Where the CM5 is described as the SBC, this reflects the Dev Kit v1 decision; flight SBC selection is an open architectural decision.
 
 ### 1.2 Scope
 
 This architecture covers the onboard flight software for all nodes within the BAC CubeSat flight segment:
 
-- On-Board Computer (OBC) on Raspberry Pi Compute Module 5 (Dev Kit v1; flight OBC TBD)
+- Single Board Computer (SBC) on Raspberry Pi Compute Module 5 (Dev Kit v1; flight SBC TBD)
 - Two Microcontroller Unit (MCU) nodes on STM32F405 (SparkFun MicroMod)
 - Electrical Power System (EPS) controller on STM32
 
@@ -83,7 +83,7 @@ Items outside this scope are listed in Section 1.6.
 | LEO | Low Earth Orbit |
 | MCU | Microcontroller Unit |
 | MPPT | Maximum Power Point Tracking |
-| OBC | On-Board Computer |
+| SBC | Single Board Computer |
 | RTOS | Real-Time Operating System |
 | SBC | Single Board Computer |
 | SCET | Spacecraft Elapsed Time |
@@ -100,7 +100,7 @@ This architecture relies on the following assumptions. Each must be validated be
 |---|-----------|--------|-----------------|
 | A1 | CAN bus is the sole inter-node communication path (I2C is sensor-only) | Design decision | Bus topology review |
 | A2 | EPS is the first node to power on and the last to power off | Requires active EPS [PLANNED] | EPS hardware design review |
-| A3 | OBC (CM5) boots significantly slower than MCU nodes (~15-30 s vs ~1-2 s) | Expected from Linux vs Zephyr | Boot timing measurement (S3) |
+| A3 | SBC (CM5) boots significantly slower than MCU nodes (~15-30 s vs ~1-2 s) | Expected from Linux vs Zephyr | Boot timing measurement (S3) |
 | A4 | STM32F405 provides sufficient resources (1 MB flash, 192 KB RAM) for protocol stack + application | Likely sufficient for CSP/SpaceCAN | Memory budget analysis after protocol selection |
 | A5 | MCP251863 SPI CAN controller is functional on CM5 Carrier Board (CM5 has no native CAN) | Untested on CM5 board | CAN loopback test (IT-01) on CM5 |
 | A6 | MCU-1 and MCU-2 are separate carrier boards, each with one SparkFun MicroMod processor slot | Confirmed by hardware lead | Hardware schematic review |
@@ -108,7 +108,7 @@ This architecture relies on the following assumptions. Each must be validated be
 | A8 | LoRa 868 MHz is viable for LEO uplink/downlink at the selected link budget | Requires link budget analysis | Link margin calculation + ground test |
 | A9 | Total power budget supports all four nodes operating simultaneously in NOMINAL mode | Requires power budget analysis | EPS power budget document |
 | A10 | Single bacBus (Bus A) with CAN_1/CAN_2 failover is acceptable for Dev Kit; dual bacBus (A+B) deferred to flight | Design decision | Risk acceptance |
-| A11 | CM5 serves as the OBC for the Dev Kit v1 configuration; flight OBC selection is TBD | Dev Kit v1 decision | Flight OBC trade study |
+| A11 | CM5 serves as the SBC for the Dev Kit v1 configuration; flight SBC selection is TBD | Dev Kit v1 decision | Flight SBC trade study |
 
 ### 1.6 Out of Scope
 
@@ -135,7 +135,7 @@ The Build a CubeSat project develops a 2U CubeSat for Low Earth Orbit (LEO) depl
 | Parameter | Value |
 |-----------|-------|
 | Form Factor | 2U (227 x 100 x 100 mm) |
-| Mass Budget | ≤ 4 kg |
+| Mass Budget | ≤ 2.66 kg (per CDS Rev. 14.1 for 2U) |
 | Target Orbit | LEO |
 | Launch Target | NET 2035 |
 | Primary Payload | Dual camera imaging (Raspberry Pi cameras) |
@@ -151,24 +151,24 @@ The flight segment comprises four processing nodes interconnected via CAN bus th
 ```mermaid
 graph TD
     subgraph CubeSat["2U CubeSat"]
-        OBC["OBC / CM5 / Linux / MCP251863 SPI"]
+        SBC["SBC / CM5 / Linux / MCP251863 SPI"]
         MCU1["MCU-1 / STM32F405 / Zephyr / bxCAN + ATA6571"]
         MCU2["MCU-2 / STM32F405 / Zephyr / bxCAN + ATA6571"]
         EPS["EPS / STM32 / Zephyr / bxCAN + ATA6571"]
         CAN["CAN Bus - bacBus M.2 Key-M - Pinout v3r4"]
         I2C["I2C Bus - bacBus M.2 Key-M"]
 
-        OBC --- CAN
+        SBC --- CAN
         MCU1 --- CAN
         MCU2 --- CAN
         EPS --- CAN
-        OBC -.- I2C
+        SBC -.- I2C
         MCU1 -.- I2C
         MCU2 -.- I2C
         EPS -.- I2C
     end
 
-    style OBC fill:#4a90d9,stroke:#2c5f8a,color:#fff
+    style SBC fill:#4a90d9,stroke:#2c5f8a,color:#fff
     style MCU1 fill:#5ba55b,stroke:#3a7a3a,color:#fff
     style MCU2 fill:#5ba55b,stroke:#3a7a3a,color:#fff
     style EPS fill:#d9534f,stroke:#a33a37,color:#fff
@@ -180,7 +180,7 @@ graph TD
 
 | Node | Processor | Carrier Board | CAN Interface | OS | Status |
 |------|-----------|---------------|---------------|----|--------|
-| OBC (Dev Kit v1) | Raspberry Pi CM5 | CM5 Carrier v1r1 | MCP251863T-H/SS (SPI CAN FD) | Linux | Released (known issues) |
+| SBC (Dev Kit v1) | Raspberry Pi CM5 | CM5 Carrier v1r1 | MCP251863T-H/SS (SPI CAN FD) | Linux | Released (known issues) |
 | MCU-1 | STM32F405RGT6 (MicroMod) | MCU-1 Carrier (redesign pending) | bxCAN (native) + ATA6571 transceiver | Zephyr RTOS | Archived — redesign in progress |
 | MCU-2 | STM32F405RGT6 (MicroMod) | MCU-2 Carrier (redesign pending) | bxCAN (native) + ATA6571 transceiver | Zephyr RTOS | Archived — redesign in progress |
 | EPS | STM32 (TBD) | EPS Main Board + controller | bxCAN (native) + ATA6571 transceiver | Zephyr RTOS | Planned — no MCU on current board |
@@ -275,7 +275,7 @@ graph TD
     end
 
     subgraph OS["OPERATING SYSTEM"]
-        LINUX["Linux - CM5 OBC"]
+        LINUX["Linux - CM5 SBC"]
         ZEPHYR["Zephyr RTOS - MCU-1 / MCU-2 / EPS"]
     end
 
@@ -304,7 +304,7 @@ The habSat-25.1 test flight (July 2025) used a MicroPython/Python architecture w
 | LoRa payload limited to 3 bytes due to driver bug | Proper CAN-to-radio gateway with validated framing required |
 | FRAM logging failed due to SPI/UART pin conflicts | Hardware abstraction must account for peripheral conflicts |
 | RTC timestamps unreliable when GPS had no fix | Time distribution via CAN ensures consistent timestamps |
-| Only OBC had flight phase awareness | System-level mode management distributed via CAN |
+| Only SBC had flight phase awareness | System-level mode management distributed via CAN |
 | IMU and current sensors did not record data | Hardware validation required before flight software integration |
 
 ---
@@ -317,18 +317,18 @@ Each node on the CAN bus is assigned a unique identifier. Node IDs determine CAN
 
 | Node ID | Node | Priority Rationale |
 |---------|------|--------------------|
-| 0 | OBC (CM5) | Bus controller (SpaceCAN) or highest-priority peer (CSP) |
+| 0 | SBC (CM5) | Bus controller (SpaceCAN) or highest-priority peer (CSP) |
 | 1 | EPS | Power authority — highest subsystem priority |
 | 2 | MCU-1 | Primary MCU subsystem |
 | 3 | MCU-2 | Secondary MCU subsystem |
 
 > **Note:** Node ID assignment depends on the selected communication protocol (see AD-9). In SpaceCAN, Node ID 0 is reserved for the Controller. In CSP, address assignment is flexible. The above allocation serves both models.
 
-### 3.2 OBC — On-Board Computer (CM5) [Dev Kit v1]
+### 3.2 SBC — Single Board Computer (CM5) [Dev Kit v1]
 
 **Role:** Central command authority, mission scheduler, payload operator, ground link manager, time authority.
 
-> **Dev Kit v1 Decision:** The Raspberry Pi CM5 serves as the OBC in the Dev Kit configuration. The CM5 was originally intended as a payload computer; its role as the central OBC is a Dev Kit v1 decision to enable early software development. Flight OBC selection is an open architectural decision — the CM5 may not be suitable as the permanent OBC due to power constraints (CM5 cannot run from the 3V3_AUX LDO rail and requires MAIN power rails to be active). See Assumption A11.
+> **Dev Kit v1 Decision:** The Raspberry Pi CM5 serves as the SBC in the Dev Kit configuration. The CM5 was originally intended as a payload computer; its role as the central SBC is a Dev Kit v1 decision to enable early software development. Flight SBC selection is an open architectural decision — the CM5 may not be suitable as the permanent SBC due to power constraints (CM5 cannot run from the 3V3_AUX LDO rail and requires MAIN power rails to be active). See Assumption A11.
 
 **Responsibilities:**
 
@@ -415,7 +415,7 @@ Each node on the CAN bus is assigned a unique identifier. Node IDs determine CAN
 | Solar Charging | Manage MPPT for solar panel strings | [PLANNED] |
 | System Watchdog | Monitor CAN bus heartbeat; power-cycle unresponsive nodes | [PLANNED] |
 | Deployment Control | Manage deployment switch state and RBF inhibit | [PLANNED] |
-| Power Telemetry | Report all power parameters to OBC | [PLANNED] |
+| Power Telemetry | Report all power parameters to SBC | [PLANNED] |
 
 **Power Distribution Architecture:**
 
@@ -466,39 +466,39 @@ graph TD
 
 This matrix defines data flows between nodes. Entries indicate the type of data exchanged.
 
-| Source / Destination | OBC | MCU-1 | MCU-2 | EPS |
+| Source / Destination | SBC | MCU-1 | MCU-2 | EPS |
 |----------------------|-----|-------|-------|-----|
-| **OBC** | — | TC, Time, SYNC | TC, Time, SYNC | TC, Time, SYNC |
-| **MCU-1** | TM, HK, GNSS, RF status | — | (via OBC or direct*) | (via OBC or direct*) |
-| **MCU-2** | TM, HK, Cell status | (via OBC or direct*) | — | (via OBC or direct*) |
-| **EPS** | HK, Power alerts | (via OBC or direct*) | (via OBC or direct*) | — |
+| **SBC** | — | TC, Time, SYNC | TC, Time, SYNC | TC, Time, SYNC |
+| **MCU-1** | TM, HK, GNSS, RF status | — | (via SBC or direct*) | (via SBC or direct*) |
+| **MCU-2** | TM, HK, Cell status | (via SBC or direct*) | — | (via SBC or direct*) |
+| **EPS** | HK, Power alerts | (via SBC or direct*) | (via SBC or direct*) | — |
 
-> *Direct node-to-node communication is available only with CSP (peer-to-peer). With SpaceCAN (controller/responder), all data routes through the OBC. See AD-9 for protocol selection details.
+> *Direct node-to-node communication is available only with CSP (peer-to-peer). With SpaceCAN (controller/responder), all data routes through the SBC. See AD-9 for protocol selection details.
 
 ### 3.7 Node Responsibility Matrix
 
-This matrix clarifies which node is responsible for each key function. Where boundaries between OBC and MCU nodes could be ambiguous, the "Notes" column explains the division.
+This matrix clarifies which node is responsible for each key function. Where boundaries between SBC and MCU nodes could be ambiguous, the "Notes" column explains the division.
 
-> **Note:** In this table, "OBC" refers to the CM5 in the Dev Kit v1 configuration. For flight, the OBC selection is TBD (see Assumption A11). Functions assigned to the OBC may be redistributed depending on the flight OBC choice.
+> **Note:** In this table, "SBC" refers to the CM5 in the Dev Kit v1 configuration. For flight, the SBC selection is TBD (see Assumption A11). Functions assigned to the SBC may be redistributed depending on the flight SBC choice.
 
 | Function | Responsible Node | Notes |
 |----------|-----------------|-------|
-| Time authority (reference clock) | OBC | OBC maintains and distributes spacecraft time |
-| GNSS time acquisition | MCU-1 (primary), MCU-2 (backup) | MCU acquires GNSS PVT and sends to OBC via CAN |
-| RTC holdover | MCU-1, MCU-2 | DS3231 RTC is on MCU carrier boards, not on OBC |
-| Time distribution (broadcast) | OBC | OBC broadcasts time sync frames to all nodes |
-| Telemetry encoding for RF | OBC | OBC aggregates HK and encodes CBOR for downlink |
-| RF transmission (LoRa) | MCU-1 | MCU-1 operates SX1276 transceiver on OBC command |
-| RF transmission (LTE) | MCU-2 | MCU-2 operates Notecard on OBC command |
-| Telecommand validation | OBC | OBC validates and dispatches all ground commands |
-| System mode management | OBC | OBC decides mode transitions based on state and commands |
+| Time authority (reference clock) | SBC | SBC maintains and distributes spacecraft time |
+| GNSS time acquisition | MCU-1 (primary), MCU-2 (backup) | MCU acquires GNSS PVT and sends to SBC via CAN |
+| RTC holdover | MCU-1, MCU-2 | DS3231 RTC is on MCU carrier boards, not on SBC |
+| Time distribution (broadcast) | SBC | SBC broadcasts time sync frames to all nodes |
+| Telemetry encoding for RF | SBC | SBC aggregates HK and encodes CBOR for downlink |
+| RF transmission (LoRa) | MCU-1 | MCU-1 operates SX1276 transceiver on SBC command |
+| RF transmission (LTE) | MCU-2 | MCU-2 operates Notecard on SBC command |
+| Telecommand validation | SBC | SBC validates and dispatches all ground commands |
+| System mode management | SBC | SBC decides mode transitions based on state and commands |
 | Autonomous power protection | EPS [PLANNED] | EPS forces SAFE/LOW_POWER on critical power conditions |
-| Node power cycling (FDIR L2) | EPS [PLANNED] on OBC request | OBC decides which node to cycle; EPS executes |
-| Heartbeat (boot phase) | EPS [PLANNED] | EPS broadcasts bootstrap heartbeat until OBC is ready |
-| Heartbeat (nominal phase) | OBC | OBC takes over heartbeat after assuming controller role |
+| Node power cycling (FDIR L2) | EPS [PLANNED] on SBC request | SBC decides which node to cycle; EPS executes |
+| Heartbeat (boot phase) | EPS [PLANNED] | EPS broadcasts bootstrap heartbeat until SBC is ready |
+| Heartbeat (nominal phase) | SBC | SBC takes over heartbeat after assuming controller role |
 | Sensor data acquisition | Each node locally | Each node reads its own I2C/SPI sensors |
 | Housekeeping assembly | Each node locally | Each node formats its own HK report |
-| Housekeeping collection | OBC | OBC polls or receives HK from all nodes via CAN |
+| Housekeeping collection | SBC | SBC polls or receives HK from all nodes via CAN |
 
 ---
 
@@ -506,17 +506,17 @@ This matrix clarifies which node is responsible for each key function. Where bou
 
 ### 4.1 System-Level Modes
 
-The CubeSat operates in one of the following system-level modes. The OBC is responsible for managing mode transitions. The EPS can autonomously force transitions to SAFE or LOW_POWER when power conditions require it **[PLANNED — requires active EPS controller]**.
+The CubeSat operates in one of the following system-level modes. The SBC is responsible for managing mode transitions. The EPS can autonomously force transitions to SAFE or LOW_POWER when power conditions require it **[PLANNED — requires active EPS controller]**.
 
 | Mode | Description | Active Subsystems | Power Profile |
 |------|-------------|-------------------|---------------|
 | **BOOT** | System initialization after power-on or reset | EPS, then sequential node startup | Minimal |
 | **SAFE** | Minimum operations; default after deployment or critical fault | EPS (3V3_AUX always on; MAIN rails TBD [PLANNED]) | Low |
-| **DETUMBLE** | Post-deployment attitude stabilization (ADCS actuators TBD) | EPS, OBC, ADCS | Low-Medium |
+| **DETUMBLE** | Post-deployment attitude stabilization (ADCS actuators TBD) | EPS, SBC, ADCS | Low-Medium |
 | **COMMISSIONING** | Post-deployment checkout and subsystem calibration | All subsystems, reduced duty cycle | Medium |
 | **NOMINAL** | Standard orbital operations | All subsystems, normal duty cycle | Medium |
 | **PAYLOAD** | Active payload operations (imaging, data collection) | All subsystems, cameras active | High |
-| **LOW_POWER** | Battery conservation during eclipse or degraded power | EPS, OBC (reduced), Comms (beacon) | Minimal |
+| **LOW_POWER** | Battery conservation during eclipse or degraded power | EPS, SBC (reduced), Comms (beacon) | Minimal |
 | **GROUND_CONTACT** | Active uplink/downlink session with ground station | All subsystems, radio TX active | High |
 
 ### 4.2 System Mode State Machine
@@ -566,7 +566,7 @@ stateDiagram-v2
 | T10 | PAYLOAD | NOMINAL | Automatic | Payload sequence complete or timeout |
 | T11 | GROUND_CONTACT | NOMINAL | Automatic | Pass complete, link lost, or timeout |
 | T12 | LOW_POWER | NOMINAL | EPS report | Battery voltage above V_recovery threshold |
-| T13 | Any | SAFE | Critical fault or ground command | Watchdog timeout, OBC command, or ground override |
+| T13 | Any | SAFE | Critical fault or ground command | Watchdog timeout, SBC command, or ground override |
 
 ### 4.4 Node-Level State Machine
 
@@ -581,7 +581,7 @@ stateDiagram-v2
     BOOT --> IDLE : Init complete
     BOOT --> ERROR : Init failed
 
-    IDLE --> ACTIVE : Activated by OBC
+    IDLE --> ACTIVE : Activated by SBC
     ACTIVE --> IDLE : Deactivated
 
     ACTIVE --> ERROR : Fault detected
@@ -590,7 +590,7 @@ stateDiagram-v2
     ERROR --> IDLE : Recovery successful
     ERROR --> BOOT : Software reset (L1)
 
-    note right of ERROR : Report fault to OBC
+    note right of ERROR : Report fault to SBC
     note right of IDLE : Respond to heartbeat, report HK on request
     note right of ACTIVE : Execute tasks, report telemetry
 ```
@@ -600,10 +600,10 @@ stateDiagram-v2
 | State | Description | Behavior |
 |-------|-------------|----------|
 | **OFF** | No power applied | No activity |
-| **BOOT** | Hardware initialization, self-test | Configure peripherals, join CAN bus, run POST, report to OBC |
+| **BOOT** | Hardware initialization, self-test | Configure peripherals, join CAN bus, run POST, report to SBC |
 | **IDLE** | Initialized, awaiting activation | Respond to heartbeat, report HK on request, minimal power |
 | **ACTIVE** | Performing assigned functions | Execute application tasks, report telemetry, process commands |
-| **ERROR** | Fault detected, attempting recovery | Log fault, attempt local recovery, report fault to OBC |
+| **ERROR** | Fault detected, attempting recovery | Log fault, attempt local recovery, report fault to SBC |
 
 ---
 
@@ -613,7 +613,7 @@ stateDiagram-v2
 
 | Parameter | Value |
 |-----------|-------|
-| Bus Standard | CAN 2.0A (11-bit ID) or CAN FD (depends on protocol selection) |
+| Bus Standard | CAN 2.0B (29-bit extended ID) — CSP CFP v2 |
 | CAN Interface (CM5) | MCP251863T-H/SS (SPI CAN FD controller with integrated transceiver) |
 | CAN Interface (MCU-1, MCU-2) | bxCAN (STM32F405 native) + ATA6571 transceiver |
 | CAN Interface (EPS) | bxCAN (STM32 native) + ATA6571 transceiver |
@@ -623,7 +623,7 @@ stateDiagram-v2
 | Redundancy | CAN_1 + CAN_2 per bacBus (failover within same bacBus); bacBus B pass-through on EPS (Dev Kit: bacBus A only) |
 | Max Bus Length | ~450 mm (4U stack maximum) |
 
-> **Note:** The MCP251863 (SPI CAN FD controller with integrated transceiver) is used only on the CM5, which has no native CAN peripheral. MCU-1, MCU-2, and EPS use the STM32 native bxCAN controller with an ATA6571 CAN transceiver. SpaceCAN uses CAN 2.0A with 11-bit IDs. CSP uses CAN 2.0B with 29-bit extended IDs. See AD-9.
+> **Note:** The MCP251863 (SPI CAN FD controller with integrated transceiver) is used only on the CM5, which has no native CAN peripheral. MCU-1, MCU-2, and EPS use the STM32 native bxCAN controller with an ATA6571 CAN transceiver. The hybrid protocol (AD-9) uses CSP over CAN 2.0B with 29-bit extended IDs (CFP v2).
 
 ### 5.2 Protocol Requirements
 
@@ -633,9 +633,9 @@ The following requirements derive from the mission architecture and inform the p
 |----|-------------|----------|
 | COM-01 | The protocol shall support at least 4 nodes on a single CAN bus | Mandatory |
 | COM-02 | The protocol shall provide heartbeat-based node health monitoring | Mandatory |
-| COM-03 | The protocol shall support time distribution from OBC to all nodes | Mandatory |
+| COM-03 | The protocol shall support time distribution from SBC to all nodes | Mandatory |
 | COM-04 | The protocol shall support periodic housekeeping data collection | Mandatory |
-| COM-05 | The protocol shall support telecommand dispatch from OBC to nodes | Mandatory |
+| COM-05 | The protocol shall support telecommand dispatch from SBC to nodes | Mandatory |
 | COM-06 | The protocol shall support message fragmentation for payloads exceeding 8 bytes | Mandatory |
 | COM-07 | The protocol shall support dual-bus redundancy with automatic failover | Desired |
 | COM-08 | The protocol shall have existing Zephyr RTOS support or a documented porting path | Desired |
@@ -646,14 +646,14 @@ The following requirements derive from the mission architecture and inform the p
 
 | Category | Direction | Frequency | CAN Priority | Description |
 |----------|-----------|-----------|--------------|-------------|
-| **Heartbeat** | EPS -> All (boot), OBC -> All (nominal) | 2 Hz (500 ms) | Highest | Bus health and redundancy management |
-| **SYNC** | OBC -> All (broadcast) | 0.2-1 Hz | High | Trigger synchronized measurements |
-| **Time** | OBC -> All (broadcast) | 1 Hz | High | SCET / UTC time distribution |
-| **Telecommand** | OBC -> Node | On demand | Medium | Command execution requests |
-| **Telemetry** | Node -> OBC | Periodic or on request | Medium | Housekeeping parameter reports |
-| **Alert** | Node -> OBC (or broadcast) | On event | High | Fault notification, power warning |
-| **Acknowledgment** | Node -> OBC | Per telecommand | Medium | Command acceptance / execution status |
-| **Data Transfer** | Node <-> OBC | On demand | Low | Large data blocks (fragmented) |
+| **Heartbeat** | EPS -> All (boot), SBC -> All (nominal) | 2 Hz (500 ms) | Highest | Bus health and redundancy management |
+| **SYNC** | SBC -> All (broadcast) | 0.2-1 Hz | High | Trigger synchronized measurements |
+| **Time** | SBC -> All (broadcast) | 1 Hz | High | SCET / UTC time distribution |
+| **Telecommand** | SBC -> Node | On demand | Medium | Command execution requests |
+| **Telemetry** | Node -> SBC | Periodic or on request | Medium | Housekeeping parameter reports |
+| **Alert** | Node -> SBC (or broadcast) | On event | High | Fault notification, power warning |
+| **Acknowledgment** | Node -> SBC | Per telecommand | Medium | Command acceptance / execution status |
+| **Data Transfer** | Node <-> SBC | On demand | Low | Large data blocks (fragmented) |
 
 ### 5.4 Data Flow Diagram
 
@@ -664,14 +664,14 @@ graph LR
     end
 
     subgraph SAT["CubeSat"]
-        OBC["OBC CM5"]
+        SBC["SBC CM5"]
         MCU1["MCU-1"]
         MCU2["MCU-2"]
         EPS["EPS"]
 
-        OBC ---|CAN bacBus| MCU1
-        OBC ---|CAN bacBus| MCU2
-        OBC ---|CAN bacBus| EPS
+        SBC ---|CAN bacBus| MCU1
+        SBC ---|CAN bacBus| MCU2
+        SBC ---|CAN bacBus| EPS
     end
 
     GS ---|LoRa| MCU1
@@ -679,7 +679,7 @@ graph LR
 
     style GND fill:#4a90d9,stroke:#2c5f8a,color:#fff
     style SAT fill:#2c3e50,stroke:#1a252f,color:#fff
-    style OBC fill:#4a90d9,stroke:#2c5f8a,color:#fff
+    style SBC fill:#4a90d9,stroke:#2c5f8a,color:#fff
     style MCU1 fill:#5ba55b,stroke:#3a7a3a,color:#fff
     style MCU2 fill:#5ba55b,stroke:#3a7a3a,color:#fff
     style EPS fill:#d9534f,stroke:#a33a37,color:#fff
@@ -688,15 +688,15 @@ graph LR
 
 **Telemetry Flow (spacecraft to ground):**
 1. Each node collects local sensor data at configured rates
-2. OBC polls nodes for housekeeping reports (or receives periodic reports via SYNC)
-3. OBC aggregates telemetry into downlink frames
-4. OBC dispatches frames to MCU-1 (LoRa) or MCU-2 (LTE) for RF transmission
+2. SBC polls nodes for housekeeping reports (or receives periodic reports via SYNC)
+3. SBC aggregates telemetry into downlink frames
+4. SBC dispatches frames to MCU-1 (LoRa) or MCU-2 (LTE) for RF transmission
 
 **Telecommand Flow (ground to spacecraft):**
 1. MCU-1 (LoRa) or MCU-2 (LTE) receives ground command via RF
-2. MCU forwards raw command to OBC via CAN bus
-3. OBC validates command, checks authorization, schedules execution
-4. OBC dispatches validated command to target node via CAN bus
+2. MCU forwards raw command to SBC via CAN bus
+3. SBC validates command, checks authorization, schedules execution
+4. SBC dispatches validated command to target node via CAN bus
 5. Target node executes command and reports acceptance/completion status
 
 ### 5.5 Bus Redundancy
@@ -712,34 +712,34 @@ graph TD
         CAN2["CAN_2 - Redundant"]
     end
 
-    OBC["OBC"]
+    SBC["SBC"]
     MCU1["MCU-1"]
     MCU2["MCU-2"]
     EPS["EPS"]
 
-    CAN1 --- OBC
+    CAN1 --- SBC
     CAN1 --- MCU1
     CAN1 --- MCU2
     CAN1 --- EPS
 
-    CAN2 --- OBC
+    CAN2 --- SBC
     CAN2 --- MCU1
     CAN2 --- MCU2
     CAN2 --- EPS
 
     style CAN1 fill:#4a90d9,stroke:#2c5f8a,color:#fff
     style CAN2 fill:#f0ad4e,stroke:#c77c25,color:#000
-    style OBC fill:#4a90d9,stroke:#2c5f8a,color:#fff
+    style SBC fill:#4a90d9,stroke:#2c5f8a,color:#fff
     style MCU1 fill:#5ba55b,stroke:#3a7a3a,color:#fff
     style MCU2 fill:#5ba55b,stroke:#3a7a3a,color:#fff
     style EPS fill:#d9534f,stroke:#a33a37,color:#fff
 ```
 
 **Failover Procedure:**
-1. OBC transmits heartbeat frames on the active CAN pair (CAN_1 by default)
+1. SBC transmits heartbeat frames on the active CAN pair (CAN_1 by default)
 2. All nodes listen for heartbeat on the active CAN pair
 3. If a node misses N consecutive heartbeats, it switches to CAN_2 on the same bacBus
-4. OBC initiates pair switchover by stopping heartbeat on CAN_1 and starting on CAN_2
+4. SBC initiates pair switchover by stopping heartbeat on CAN_1 and starting on CAN_2
 5. Nodes detect heartbeat on CAN_2 and adopt it as the new active pair
 
 **Bus Access Architecture:**
@@ -752,7 +752,7 @@ graph TD
 
 ### 6.1 Telecommand Model
 
-Telecommands originate from the ground segment and are routed through the OBC to target nodes. Each telecommand follows a verification lifecycle derived from ECSS PUS Service 01.
+Telecommands originate from the ground segment and are routed through the SBC to target nodes. Each telecommand follows a verification lifecycle derived from ECSS PUS Service 01.
 
 **Telecommand Lifecycle:**
 
@@ -760,27 +760,27 @@ Telecommands originate from the ground segment and are routed through the OBC to
 sequenceDiagram
     participant GND as Ground
     participant MCU as MCU (Radio)
-    participant OBC as OBC
+    participant SBC as SBC
     participant TGT as Target Node
 
     GND->>MCU: TC (RF uplink)
-    MCU->>OBC: TC (CAN)
-    OBC->>TGT: TC (CAN)
+    MCU->>SBC: TC (CAN)
+    SBC->>TGT: TC (CAN)
 
     alt Accepted
-        TGT-->>OBC: (1,1) Accept OK
+        TGT-->>SBC: (1,1) Accept OK
         TGT->>TGT: Execute command
         alt Success
-            TGT-->>OBC: (1,7) Exec OK
+            TGT-->>SBC: (1,7) Exec OK
         else Failure
-            TGT-->>OBC: (1,8) Exec Fail
+            TGT-->>SBC: (1,8) Exec Fail
         end
     else Rejected
-        TGT-->>OBC: (1,2) Accept Fail
+        TGT-->>SBC: (1,2) Accept Fail
     end
 
-    OBC->>OBC: Aggregate verification reports
-    OBC->>MCU: Downlink status (CAN)
+    SBC->>SBC: Aggregate verification reports
+    SBC->>MCU: Downlink status (CAN)
     MCU->>GND: Status (RF downlink)
 ```
 
@@ -795,9 +795,9 @@ sequenceDiagram
 
 ### 6.2 Housekeeping Telemetry
 
-Each node maintains a set of housekeeping parameters reported periodically or on request from the OBC.
+Each node maintains a set of housekeeping parameters reported periodically or on request from the SBC.
 
-**OBC Housekeeping Parameters:**
+**SBC Housekeeping Parameters:**
 
 | Parameter | Type | Unit | Nominal Rate |
 |-----------|------|------|-------------|
@@ -909,10 +909,10 @@ Telemetry frames destined for RF downlink (LoRa or Notecard) are encoded using *
 - SatNOGS ground station network is format-agnostic; CBOR frames can be decoded with a Kaitai Struct definition
 
 **Encoding Pipeline:**
-1. OBC collects housekeeping from all nodes via CAN bus (fixed binary)
-2. OBC assembles a telemetry frame aggregating selected parameters
-3. OBC encodes the frame as CBOR using a CDDL-generated encoder (zcbor)
-4. OBC passes the CBOR frame to MCU-1 (LoRa) or MCU-2 (Notecard) for RF transmission
+1. SBC collects housekeeping from all nodes via CAN bus (fixed binary)
+2. SBC assembles a telemetry frame aggregating selected parameters
+3. SBC encodes the frame as CBOR using a CDDL-generated encoder (zcbor)
+4. SBC passes the CBOR frame to MCU-1 (LoRa) or MCU-2 (Notecard) for RF transmission
 
 > **Note:** The CDDL schema defining the telemetry frame structure will be developed during the protocol implementation phase and maintained under version control alongside the flight software. Ground segment decoders will be generated from the same schema.
 
@@ -922,7 +922,7 @@ The current architecture uses LoRa (SX1276, 868 MHz) on MCU-1 and LTE (Notecard)
 
 **Architectural provisions for UHF upgrade:**
 
-- **Encoding is radio-agnostic:** The CBOR encoding pipeline (Section 6.3.2) operates entirely on the OBC. The OBC produces encoded telemetry frames and passes them to a radio node via CAN. Replacing the LoRa transceiver on MCU-1 with a UHF radio requires no changes to the encoding layer — only the MCU-1 radio driver changes.
+- **Encoding is radio-agnostic:** The CBOR encoding pipeline (Section 6.3.2) operates entirely on the SBC. The SBC produces encoded telemetry frames and passes them to a radio node via CAN. Replacing the LoRa transceiver on MCU-1 with a UHF radio requires no changes to the encoding layer — only the MCU-1 radio driver changes.
 - **CDDL schema supports SatNOGS decoding:** The same CDDL schema used to generate the zcbor encoder can generate a Kaitai Struct decoder for the SatNOGS DB, enabling any SatNOGS ground station to decode BAC telemetry regardless of the RF link used.
 - **SatNOGS COMMS integration path:** The SatNOGS COMMS board runs Zephyr RTOS with CAN-FD and could connect directly to the bacBus as a fifth CAN node, or replace MCU-1's radio subsystem. In either case, the CAN-side interface (fixed binary HK + CBOR telemetry frames) remains unchanged.
 - **No architectural changes required:** The separation between CAN-side encoding (fixed binary) and RF-side encoding (CBOR) ensures that adding or replacing a radio subsystem is a hardware and driver change, not an architectural change.
@@ -942,7 +942,7 @@ sequenceDiagram
     participant EPS
     participant MCU1 as MCU-1
     participant MCU2 as MCU-2
-    participant OBC
+    participant SBC
 
     Note over EPS: Battery connected - 3V3_AUX LDO powers EPS MCU
     EPS->>EPS: Init from 3V3_AUX (always-on LDO rail)
@@ -950,7 +950,7 @@ sequenceDiagram
     EPS->>EPS: Initialize bxCAN + ATA6571
     EPS->>EPS: Begin bootstrap heartbeat transmission
     EPS->>EPS: Enable 5V_MAIN + 3V3_MAIN rails (TPSM5D1806)
-    Note over MCU1,OBC: MAIN rails now active - other nodes can boot
+    Note over MCU1,SBC: MAIN rails now active - other nodes can boot
 
     par MCU-1 Boot
         MCU1->>MCU1: Boot Zephyr RTOS
@@ -960,39 +960,39 @@ sequenceDiagram
         MCU2->>MCU2: Boot Zephyr RTOS
         MCU2->>MCU2: Init bxCAN + ATA6571
         MCU2->>MCU2: Listen for heartbeat
-    and OBC Boot
-        OBC->>OBC: Boot Linux kernel - CM5 slower
-        OBC->>OBC: Start flight software services
-        OBC->>OBC: Init CAN SocketCAN + MCP251863 SPI
+    and SBC Boot
+        SBC->>SBC: Boot Linux kernel - CM5 slower
+        SBC->>SBC: Start flight software services
+        SBC->>SBC: Init CAN SocketCAN + MCP251863 SPI
     end
 
-    MCU1-->>OBC: Report IDLE
-    MCU2-->>OBC: Report IDLE
-    OBC->>OBC: Discover nodes - poll for responses
-    OBC->>OBC: Assume controller role
-    OBC->>OBC: Take over heartbeat transmission from EPS
+    MCU1-->>SBC: Report IDLE
+    MCU2-->>SBC: Report IDLE
+    SBC->>SBC: Discover nodes - poll for responses
+    SBC->>SBC: Assume controller role
+    SBC->>SBC: Take over heartbeat transmission from EPS
     EPS->>EPS: Stop bootstrap heartbeat
-    Note over OBC: Transition system to SAFE mode
+    Note over SBC: Transition system to SAFE mode
 ```
 
-> **Heartbeat Handover:** During boot, the EPS transmits a bootstrap heartbeat so that MCU nodes can confirm bus activity before the OBC is online. Once the OBC completes initialization and assumes the controller role, it takes over heartbeat transmission and the EPS stops its bootstrap heartbeat. During nominal operation, only the OBC broadcasts heartbeat frames.
+> **Heartbeat Handover:** During boot, the EPS transmits a bootstrap heartbeat so that MCU nodes can confirm bus activity before the SBC is online. Once the SBC completes initialization and assumes the controller role, it takes over heartbeat transmission and the EPS stops its bootstrap heartbeat. During nominal operation, only the SBC broadcasts heartbeat frames.
 
 ### 7.2 Bus Initialization
 
 1. EPS initializes its CAN controller and begins transmitting bootstrap heartbeat frames
 2. MCU nodes boot, initialize CAN controllers, and listen for heartbeat to confirm bus activity
 3. Each MCU node sends a registration message containing node ID, firmware version, and initial status
-4. OBC boots, initializes CAN interface, and discovers registered nodes by polling
-5. OBC requests initial housekeeping from each node to confirm functionality
-6. OBC assumes controller role and takes over heartbeat transmission; EPS stops bootstrap heartbeat
-7. OBC declares system initialized and transitions to SAFE mode
+4. SBC boots, initializes CAN interface, and discovers registered nodes by polling
+5. SBC requests initial housekeeping from each node to confirm functionality
+6. SBC assumes controller role and takes over heartbeat transmission; EPS stops bootstrap heartbeat
+7. SBC declares system initialized and transitions to SAFE mode
 
 ### 7.3 Safe Mode Entry on Boot
 
 After successful initialization, the system enters SAFE mode by default. In SAFE mode:
 
 - EPS keeps 3V3_AUX active (always on); MAIN rails (5V_MAIN, 3V3_MAIN) status is TBD — may be disabled to conserve power [PLANNED]
-- OBC runs minimal processes (no payload, no scheduled tasks) — requires MAIN rails active
+- SBC runs minimal processes (no payload, no scheduled tasks) — requires MAIN rails active
 - MCU-1 transmits beacon-only telemetry (minimal LoRa packets at low duty cycle) — requires MAIN rails active
 - MCU-2 enters idle (Notecard in low-power sleep mode)
 - All non-essential peripherals powered down
@@ -1008,14 +1008,14 @@ After successful initialization, the system enters SAFE mode by default. In SAFE
 |--------|----------|-------------|------|
 | GNSS (via MCU-1) | ~100 ns | When locked (most LEO orbits) | Primary time source |
 | DS3231 RTC (MCU-1, MCU-2) | +/- 2 ppm (+/- 63 s/year) | Always | Holdover time source |
-| OBC system clock (CM5) | Varies (free-running or GNSS-disciplined) | Always | Time authority after GNSS sync |
+| SBC system clock (CM5) | Varies (free-running or GNSS-disciplined) | Always | Time authority after GNSS sync |
 | Ground uplink | Session-dependent | During ground contact | Time correction capability |
 
 ### 8.2 Time Distribution
 
-The OBC maintains the spacecraft reference clock and distributes time to all nodes via CAN bus broadcast.
+The SBC maintains the spacecraft reference clock and distributes time to all nodes via CAN bus broadcast.
 
-> **Note:** The OBC (Raspberry Pi CM5) does not have a battery-backed RTC. Its system clock resets on every power cycle. The OBC depends on GNSS time acquisition via CAN to establish an absolute time reference after boot.
+> **Note:** The SBC (Raspberry Pi CM5) does not have a battery-backed RTC. Its system clock resets on every power cycle. The SBC depends on GNSS time acquisition via CAN to establish an absolute time reference after boot.
 
 **Time Formats:**
 
@@ -1033,12 +1033,12 @@ The system acquires absolute time from the highest-accuracy available source, fa
 | 1 | GNSS PVT | MCU-1 (standalone GNSS receiver) | ~100 ns | GNSS fix acquired |
 | 2 | Notecard GNSS | MCU-2 (Blues Wireless Notecard built-in GNSS) | ~1 µs | GNSS fix acquired |
 | 3 | DS3231 RTC | MCU-1 or MCU-2 via CAN | ±2 ppm (~63 s/year drift) | Always available if battery-backed |
-| 4 | OBC free-running clock | OBC (CM5 crystal oscillator) | Unbounded drift after power cycle | Always available (no absolute reference) |
+| 4 | SBC free-running clock | SBC (CM5 crystal oscillator) | Unbounded drift after power cycle | Always available (no absolute reference) |
 | 5 | Ground uplink | Ground segment via telecommand | Session-dependent | During ground contact |
 
 **GNSS Time CAN Message:**
 
-MCU-1 reports GNSS time to the OBC via a dedicated CAN message:
+MCU-1 reports GNSS time to the SBC via a dedicated CAN message:
 
 | Field | Type | Size | Description |
 |-------|------|------|-------------|
@@ -1048,20 +1048,20 @@ MCU-1 reports GNSS time to the OBC via a dedicated CAN message:
 This message fits in a single CAN 2.0 frame (8 bytes). MCU-1 transmits this at 1 Hz when GNSS fix is available. MCU-2 can provide backup GNSS time using the same message format on its own CAN ID.
 
 **Distribution Procedure:**
-1. MCU-1 acquires GNSS time and reports it to OBC via CAN (1 Hz when fix is valid)
+1. MCU-1 acquires GNSS time and reports it to SBC via CAN (1 Hz when fix is valid)
 2. If MCU-1 has no fix, MCU-2 provides Notecard GNSS time as backup
-3. OBC validates GNSS time against its own clock and DS3231 RTC (via CAN)
-4. OBC broadcasts time synchronization frame at 1 Hz to all nodes
+3. SBC validates GNSS time against its own clock and DS3231 RTC (via CAN)
+4. SBC broadcasts time synchronization frame at 1 Hz to all nodes
 5. All nodes update their local clocks upon reception
 6. Between synchronization frames, nodes use local timers for sub-second accuracy
 
 **Boot-Time Time Acquisition:**
-1. OBC boots with no absolute time reference (no RTC)
-2. OBC sets clock to a default epoch and begins counting (SCET mode)
+1. SBC boots with no absolute time reference (no RTC)
+2. SBC sets clock to a default epoch and begins counting (SCET mode)
 3. MCU-1 acquires GNSS fix (typically 30-90 s cold start in LEO)
-4. MCU-1 sends GNSS time CAN message to OBC
-5. OBC validates and sets its system clock; begins distributing UTC
-6. If GNSS is unavailable after timeout, OBC requests DS3231 RTC time from MCU-1 or MCU-2 via CAN
+4. MCU-1 sends GNSS time CAN message to SBC
+5. SBC validates and sets its system clock; begins distributing UTC
+6. If GNSS is unavailable after timeout, SBC requests DS3231 RTC time from MCU-1 or MCU-2 via CAN
 7. Time accuracy is logged in housekeeping as a quality indicator (GNSS / RTC / free-running)
 
 ### 8.3 Task Scheduling
@@ -1073,18 +1073,18 @@ Tasks are organized by priority. Lower numeric priority indicates higher executi
 | Priority | Task | Period | Description |
 |----------|------|--------|-------------|
 | -1 (cooperative) | CAN RX handler | Interrupt-driven | Receive and buffer CAN frames |
-| 0 | Heartbeat monitor | 500 ms | Monitor OBC heartbeat, trigger bus failover |
-| 1 | Time synchronization | On time frame | Update local clock from OBC broadcast |
+| 0 | Heartbeat monitor | 500 ms | Monitor SBC heartbeat, trigger bus failover |
+| 1 | Time synchronization | On time frame | Update local clock from SBC broadcast |
 | 2 | SYNC handler | On SYNC frame | Trigger synchronized sensor measurements |
 | 3 | Sensor acquisition | 100 ms (10 Hz) | Read IMU, GNSS, current sensors |
 | 4 | Application task | Variable | Node-specific logic (radio TX, ADCS, etc.) |
 | 5 | Housekeeping assembly | 1 s | Collect and format HK parameter report |
-| 6 | Telemetry report | On request or periodic | Transmit HK data to OBC via CAN |
+| 6 | Telemetry report | On request or periodic | Transmit HK data to SBC via CAN |
 | 7 | Command handler | On CAN TC frame | Parse and execute incoming telecommands |
 
-**OBC (Linux):**
+**SBC (Linux):**
 
-OBC tasks run as separate processes managed by systemd.
+SBC tasks run as separate processes managed by systemd.
 
 | Process | Description |
 |---------|-------------|
@@ -1106,8 +1106,8 @@ OBC tasks run as separate processes managed by systemd.
 
 | Mechanism | Monitored By | Fault Indicator |
 |-----------|-------------|-----------------|
-| CAN heartbeat timeout | All nodes monitor OBC | Missed heartbeat count exceeds threshold |
-| HK response timeout | OBC monitors all nodes | Missing or late HK response after poll |
+| CAN heartbeat timeout | All nodes monitor SBC | Missed heartbeat count exceeds threshold |
+| HK response timeout | SBC monitors all nodes | Missing or late HK response after poll |
 | Current draw anomaly | EPS monitors all rails | Current outside expected range |
 | Hardware watchdog (WDT) | Each node self-monitors | Task scheduling failure, infinite loop |
 | CAN bus error counter | CAN controller on each node | Error count exceeds threshold |
@@ -1123,11 +1123,15 @@ graph TD
     LOCAL{"Local fault?"}
     L0["Attempt local recovery L0"]
     L0FAIL{"Recovery successful?"}
-    REPORT["Report to OBC"]
-    FDIR["OBC FDIR Logic: Log, Assess, Classify, Select action"]
+    REPORT["Report to SBC"]
+    FDIR["SBC FDIR Logic: Log, Assess, Classify, Select action"]
     L1["Node Reset L1"]
+    L1FAIL{"Node recovered?"}
     L2["Subsystem Power Cycle L2"]
+    L2FAIL{"Node recovered?"}
+    L3["Subsystem Isolation L3"]
     L4["System SAFE L4"]
+    L5["Ground Intervention L5"]
     DONE["Resolved"]
 
     FAULT --> LOCAL
@@ -1138,17 +1142,27 @@ graph TD
     L0FAIL -- No --> REPORT
     REPORT --> FDIR
     FDIR --> L1
-    FDIR --> L2
-    FDIR --> L4
+    L1 --> L1FAIL
+    L1FAIL -- Yes --> DONE
+    L1FAIL -- No --> L2
+    L2 --> L2FAIL
+    L2FAIL -- Yes --> DONE
+    L2FAIL -- "No (N cycles)" --> L3
+    L3 --> L4
+    L4 --> L5
 
     style FAULT fill:#d9534f,stroke:#a33a37,color:#fff
     style LOCAL fill:#f0ad4e,stroke:#c77c25,color:#000
     style L0 fill:#5bc0de,stroke:#31b0d5,color:#000
     style L0FAIL fill:#f0ad4e,stroke:#c77c25,color:#000
     style FDIR fill:#4a90d9,stroke:#2c5f8a,color:#fff
-    style L1 fill:#d9534f,stroke:#a33a37,color:#fff
+    style L1 fill:#5bc0de,stroke:#31b0d5,color:#000
+    style L1FAIL fill:#f0ad4e,stroke:#c77c25,color:#000
     style L2 fill:#d9534f,stroke:#a33a37,color:#fff
+    style L2FAIL fill:#f0ad4e,stroke:#c77c25,color:#000
+    style L3 fill:#d9534f,stroke:#a33a37,color:#fff
     style L4 fill:#d9534f,stroke:#a33a37,color:#fff
+    style L5 fill:#8B0000,stroke:#5c0000,color:#fff
     style DONE fill:#5ba55b,stroke:#3a7a3a,color:#fff
 ```
 
@@ -1157,10 +1171,10 @@ graph TD
 | Level | Action | Trigger | Initiator | Scope |
 |-------|--------|---------|-----------|-------|
 | **L0** | Local retry | Transient fault (sensor read fail, CAN TX timeout) | Node (self) | Single operation |
-| **L1** | Software reset | Persistent local fault, task timeout, WDT expiry | Node (self) or OBC (command) | Single node |
-| **L2** | Hardware reset (power cycle) | Node unresponsive after L1 | OBC requests EPS to cycle power [PLANNED] | Single node |
-| **L3** | Subsystem isolation | Node unresponsive after N power cycles | OBC commands EPS to disable rail [PLANNED] | Single subsystem |
-| **L4** | System SAFE mode | Multiple subsystem failures or OBC failure | EPS (autonomous) [PLANNED] or ground | Entire spacecraft |
+| **L1** | Software reset | Persistent local fault, task timeout, WDT expiry | Node (self) or SBC (command) | Single node |
+| **L2** | Hardware reset (power cycle) | Node unresponsive after L1 | SBC requests EPS to cycle power [PLANNED] | Single node |
+| **L3** | Subsystem isolation | Node unresponsive after N power cycles | SBC commands EPS to disable rail [PLANNED] | Single subsystem |
+| **L4** | System SAFE mode | Multiple subsystem failures or SBC failure | EPS (autonomous) [PLANNED] or ground | Entire spacecraft |
 | **L5** | Ground intervention | SAFE mode with no autonomous recovery path | Ground segment | Mission-level |
 
 ### 9.4 Watchdog Architecture
@@ -1170,12 +1184,12 @@ Three levels of watchdog provide defense-in-depth against software and hardware 
 ```mermaid
 graph TD
     subgraph TIER1["Tier 1: EPS - Ultimate Watchdog PLANNED"]
-        E1["Monitors CAN heartbeat from OBC"]
-        E2["Timeout: T_eps sec - Action: Power-cycle OBC"]
+        E1["Monitors CAN heartbeat from SBC"]
+        E2["Timeout: T_eps sec - Action: Power-cycle SBC"]
         E3["Also monitors current draw on power rails"]
     end
 
-    subgraph TIER2["Tier 2: OBC - System Watchdog"]
+    subgraph TIER2["Tier 2: SBC - System Watchdog"]
         O1["Monitors HK responses from MCU-1, MCU-2, EPS"]
         O2["Timeout: T_obc sec - Action: Power-cycle node"]
         O3["Also monitors own internal processes via WDT"]
@@ -1194,7 +1208,7 @@ graph TD
     style TIER3 fill:#5bc0de,stroke:#31b0d5,color:#000
 ```
 
-> **[PLANNED]:** Tier 1 (EPS Ultimate Watchdog) requires an active EPS controller that does not yet exist. Until the EPS controller is designed and built, only Tier 2 (OBC) and Tier 3 (Node) watchdogs are implementable. For development testing, an external watchdog timer or ground operator monitoring can substitute for Tier 1.
+> **[PLANNED]:** Tier 1 (EPS Ultimate Watchdog) requires an active EPS controller that does not yet exist. Until the EPS controller is designed and built, only Tier 2 (SBC) and Tier 3 (Node) watchdogs are implementable. For development testing, an external watchdog timer or ground operator monitoring can substitute for Tier 1.
 
 ---
 
@@ -1206,19 +1220,19 @@ A virtual CAN (vCAN) simulation environment enables flight software development 
 
 ```mermaid
 graph TD
-    OBC["OBC Sim - Linux process"]
+    SBC["SBC Sim - Linux process"]
     MCU1["MCU-1 Sim - Zephyr native_sim or QEMU"]
     MCU2["MCU-2 Sim"]
     EPS["EPS Sim"]
 
     VCAN["vCAN0 - Linux"]
 
-    OBC --- VCAN
+    SBC --- VCAN
     MCU1 --- VCAN
     MCU2 --- VCAN
     EPS --- VCAN
 
-    style OBC fill:#4a90d9,stroke:#2c5f8a,color:#fff
+    style SBC fill:#4a90d9,stroke:#2c5f8a,color:#fff
     style MCU1 fill:#5ba55b,stroke:#3a7a3a,color:#fff
     style MCU2 fill:#5ba55b,stroke:#3a7a3a,color:#fff
     style EPS fill:#d9534f,stroke:#a33a37,color:#fff
@@ -1230,7 +1244,7 @@ graph TD
 | Tier | Name | Description | Hardware Required |
 |------|------|-------------|-------------------|
 | S1 | Software-in-the-Loop (SIL) | All nodes simulated on host, vCAN bus | None (host PC only) |
-| S2 | Processor-in-the-Loop (PIL) | MCU firmware on QEMU or Zephyr native_sim, OBC on host | None (host PC only) |
+| S2 | Processor-in-the-Loop (PIL) | MCU firmware on QEMU or Zephyr native_sim, SBC on host | None (host PC only) |
 | S3 | Hardware-in-the-Loop (HIL) | Real hardware nodes on physical CAN bus | Dev kit boards + CAN wiring |
 | S4 | Dev Kit | Full flight-representative hardware on bench | Complete dev kit assembly |
 
@@ -1245,7 +1259,7 @@ graph TD
 | IT-05 | Heartbeat failover | Inject heartbeat loss, verify bus switch | S1, S3 |
 | IT-06 | Mode transitions | Exercise all state machine transitions | S1, S3 |
 | IT-07 | FDIR Level 0-2 | Inject faults, verify detection and recovery | S1, S3 |
-| IT-08 | Housekeeping collection | OBC polls all nodes, verify data integrity | S1, S3 |
+| IT-08 | Housekeeping collection | SBC polls all nodes, verify data integrity | S1, S3 |
 | IT-09 | Telecommand execution | End-to-end TC from ground sim to target node | S1, S3 |
 | IT-10 | Long-duration soak | Run system for 24+ hours, monitor stability | S3, S4 |
 | IT-11 | Power cycling | EPS power-cycles nodes, verify clean recovery | S3, S4 |
@@ -1258,10 +1272,10 @@ The following criteria define the minimum acceptance threshold for the first fli
 |----|-----------|-----------|------|
 | AC-01 | CAN message exchange between any two nodes | 0% frame loss over 1000 messages | IT-02 |
 | AC-02 | Heartbeat monitoring and detection | Missing heartbeat detected within 3 × heartbeat period (1.5 s) | IT-05 |
-| AC-03 | Time synchronization accuracy | All nodes within ±10 ms of OBC reference clock | IT-08 |
-| AC-04 | Housekeeping collection completeness | OBC collects HK from all nodes with 0% data loss over 1 hour | IT-08 |
+| AC-03 | Time synchronization accuracy | All nodes within ±10 ms of SBC reference clock | IT-08 |
+| AC-04 | Housekeeping collection completeness | SBC collects HK from all nodes with 0% data loss over 1 hour | IT-08 |
 | AC-05 | Telecommand execution end-to-end | TC accepted and executed within 500 ms (ground sim → target node) | IT-09 |
-| AC-06 | FDIR L0 recovery | Transient fault recovery without OBC intervention within 5 s | IT-07 |
+| AC-06 | FDIR L0 recovery | Transient fault recovery without SBC intervention within 5 s | IT-07 |
 | AC-07 | FDIR L1 recovery | Node software reset and re-registration within 10 s | IT-07 |
 | AC-08 | Mode transition | All defined transitions execute without error | IT-06 |
 | AC-09 | Long-duration stability | 24-hour soak test with no unrecoverable faults | IT-10 |
@@ -1292,9 +1306,9 @@ This section defines the development milestones for the flight software. Each mi
 **Objective:** Demonstrate heartbeat, time sync, and housekeeping across all four nodes on a virtual CAN bus.
 
 **Scope:**
-- Implement heartbeat service (EPS bootstrap + OBC nominal handover)
-- Implement time distribution (OBC → all nodes at 1 Hz)
-- Implement housekeeping collection (OBC polls MCU-1, MCU-2, EPS sim)
+- Implement heartbeat service (EPS bootstrap + SBC nominal handover)
+- Implement time distribution (SBC → all nodes at 1 Hz)
+- Implement housekeeping collection (SBC polls MCU-1, MCU-2, EPS sim)
 - Node state machine (OFF → BOOT → IDLE → ACTIVE)
 - System mode management (BOOT → SAFE → NOMINAL)
 
@@ -1304,12 +1318,12 @@ This section defines the development milestones for the flight software. Each mi
 
 ### 11.3 Milestone 3 — End-to-End TC/TM with Ground Simulation (M3)
 
-**Objective:** Demonstrate full telecommand and telemetry chain from a ground simulator through the OBC to target nodes and back.
+**Objective:** Demonstrate full telecommand and telemetry chain from a ground simulator through the SBC to target nodes and back.
 
 **Scope:**
-- Telecommand validation and dispatch (OBC)
+- Telecommand validation and dispatch (SBC)
 - Telecommand execution and verification reports (MCU nodes)
-- Telemetry aggregation and CBOR encoding (OBC)
+- Telemetry aggregation and CBOR encoding (SBC)
 - Telemetry downlink via simulated radio (LoRa or Notecard stub)
 - FDIR Levels 0-2 (local retry, software reset, power cycle request)
 - Ground simulator (Python script or similar) for TC/TM injection and validation
@@ -1326,7 +1340,7 @@ Parameter IDs are allocated per node in blocks of 256.
 
 | ID Range | Node | Parameters |
 |----------|------|------------|
-| 0x0000 - 0x00FF | OBC | CPU temp, RAM, disk, uptime, CAN errors, mode, IMU, INA260 |
+| 0x0000 - 0x00FF | SBC | CPU temp, RAM, disk, uptime, CAN errors, mode, IMU, INA260 |
 | 0x0100 - 0x01FF | EPS | Battery V/I/T, solar V/I (x4), rail V/I, switches, deploy, RBF |
 | 0x0200 - 0x02FF | MCU-1 | MCU temp, GNSS (fix/lat/lon/alt), LoRa stats, IMU, INA260, RTC, FRAM |
 | 0x0300 - 0x03FF | MCU-2 | MCU temp, Notecard (GNSS/cellular/TX count), IMU, INA260, RTC, FRAM |
@@ -1343,7 +1357,7 @@ Telecommand IDs are allocated per node in blocks of 256.
 | 0x0100 - 0x01FF | EPS | Enable/disable power switch, set charge parameters, set thresholds |
 | 0x0200 - 0x02FF | MCU-1 | Set LoRa parameters, trigger GNSS acquisition, set beacon mode |
 | 0x0300 - 0x03FF | MCU-2 | Set Notecard parameters, trigger cellular connection, enter sleep |
-| 0x0400 - 0x04FF | OBC | Capture image, start/stop video, erase storage, run diagnostics |
+| 0x0400 - 0x04FF | SBC | Capture image, start/stop video, erase storage, run diagnostics |
 
 ---
 
@@ -1370,7 +1384,7 @@ Telecommand IDs are allocated per node in blocks of 256.
 |---------|------|--------|-------------|
 | 0.1.0 | 2026-02-24 | G. Ito | Initial draft — node roles, modes, communication, FDIR |
 | 0.2.0 | 2026-02-26 | G. Ito | Issue #6 response — assumptions, [PLANNED] tags, CBOR encoding, time fallback chain, responsibility matrix, roadmap, risks, acceptance criteria |
-| 0.3.0 | 2026-02-27 | G. Ito | PR #7 review corrections — CM5 as Dev Kit v1 OBC (B1), 3V3_AUX power rail (B2), CAN hardware split bxCAN/MCP251863 (B3), bacBus v4r1 CAN_1/CAN_2 (B4), separate MCU carrier boards (B5) |
+| 0.3.0 | 2026-02-27 | G. Ito | PR #7 review corrections — CM5 as Dev Kit v1 SBC (B1), 3V3_AUX power rail (B2), CAN hardware split bxCAN/MCP251863 (B3), bacBus v4r1 CAN_1/CAN_2 (B4), separate MCU carrier boards (B5) |
 
 ---
 
@@ -1381,10 +1395,10 @@ Telecommand IDs are allocated per node in blocks of 256.
 | R1 | MCP251863 Zephyr driver (`can_mcp251xfd`) has a silent init failure bug ([Zephyr #73586](https://github.com/zephyrproject-rtos/zephyr/issues/73586)) — affects CM5 only; MCU/EPS use bxCAN native | CAN bus may not initialize on CM5 | Monitor Zephyr issue; test with latest main; prepare workaround patch if needed |
 | R2 | EPS controller does not exist yet — all EPS software functions are [PLANNED] | No power cycling, no Tier 1 watchdog, no autonomous SAFE mode | Design EPS controller board; define EPS firmware scope; substitute with manual/external watchdog for testing |
 | R3 | MCU Carrier Boards (separate MCU-1 and MCU-2 boards) — redesign pending | Cannot test MCU CAN topology on flight hardware | Use dev kit boards (MicroMod ATP + CAN breakout) for initial testing |
-| R4 | CAN bus never tested on CM5 Carrier Board | OBC CAN integration may have unknown issues | Prioritize CAN loopback test (IT-01) on CM5 board |
+| R4 | CAN bus never tested on CM5 Carrier Board | SBC CAN integration may have unknown issues | Prioritize CAN loopback test (IT-01) on CM5 board |
 | R5 | SpaceCAN FreeRTOS reference implementation is archived, no Zephyr port exists | 3-6 month porting effort if SpaceCAN is selected | Evaluate CSP (existing Zephyr module) vs SpaceCAN porting cost before protocol decision |
 | R6 | No link budget analysis for LoRa 868 MHz in LEO | RF link may not close at desired data rate | Perform link margin calculation before finalizing LoRa parameters |
-| R7 | OBC (CM5) has no battery-backed RTC | Time is lost on every OBC power cycle | Rely on GNSS time via CAN from MCU-1; DS3231 RTC on MCU boards as fallback |
+| R7 | SBC (CM5) has no battery-backed RTC | Time is lost on every SBC power cycle | Rely on GNSS time via CAN from MCU-1; DS3231 RTC on MCU boards as fallback |
 | R8 | Power budget not yet analyzed | All four nodes may not run simultaneously | Perform power budget analysis after EPS design; define power modes per subsystem |
-| R9 | BNO086 IMU not functional on CM5 Carrier v1r1 (suspected clock issue) | No attitude data from OBC | Debug hardware issue; MCU-1/MCU-2 IMU can serve as backup |
-| R10 | Protocol decision not yet made (SpaceCAN vs CSP vs Hybrid) | Blocks all software implementation | Complete PoC validation (BAC-FSW-TN-001, Section 4.7) and community review (Issue #6); target decision before M1 |
+| R9 | BNO086 IMU not functional on CM5 Carrier v1r1 (suspected clock issue) | No attitude data from SBC | Debug hardware issue; MCU-1/MCU-2 IMU can serve as backup |
+| R10 | **RESOLVED.** Hybrid approach selected (CSP transport + SpaceCAN services) per BAC-FSW-TN-001 v0.2.1. | — | — |

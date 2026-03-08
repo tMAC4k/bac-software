@@ -9,37 +9,132 @@ Subscribe to the [YouTube channel](https://www.youtube.com/@buildacubesat) for r
 
 ## Repository Structure
 
+This is a monorepo containing all spacecraft software — MCU firmware and
+SBC flight software — with shared protocol definitions to keep both sides
+in sync. Each subsystem has its own build system: West/Zephyr for the MCUs,
+CMake/F Prime for the SBC, and Yocto for the SBC Linux image.
+
+```
+bac-software/
+├── flight-segment/          MCU firmware — Zephyr RTOS on STM32F405
+│   ├── app/                 Application source (CSP + CAN PoC)
+│   ├── boards/              Custom board definitions (MicroMod, WeAct)
+│   ├── docs/                System-level engineering documents
+│   ├── west.yml             West manifest (Zephyr, libcsp, HALs)
+│   └── zephyr/              Zephyr module glue
+│
+├── sbc/                     SBC software — NASA F Prime on Yocto Linux (CM5)
+│   ├── fprime/              F Prime project root
+│   │   ├── lib/fprime/      NASA F Prime v4.1.1 (submodule)
+│   │   └── BacSbc/          Deployment (CspBridge, HkCollector, CamCapture)
+│   ├── yocto/               Yocto BSP layer for CM5 carrier board
+│   │   └── meta-bac/        Machine config, kernel config, recipes
+│   └── docs/                SBC-specific documentation
+│
+├── shared/                  Shared definitions (MCU ↔ SBC)
+│   └── include/bac/         CSP port numbers, node IDs, message structs
+│
+├── ground-segment/          Ground station software (future)
+│
+├── scripts/                 Development tools (hooks, linters)
+├── utilities/               Non-flight helpers (KiCad exporters, etc.)
+└── CONTRIBUTING.md          Contribution workflow and branch policy
+```
+
+### Why this layout
+
+The CubeSat has two compute tiers that share a CAN bus via CSP:
+
+| Node | Hardware | OS | Build system | Directory |
+|------|----------|----|--------------|-----------|
+| MCU-1 / MCU-2 | STM32F405 | Zephyr RTOS | West + CMake | `flight-segment/` |
+| SBC | Raspberry Pi CM5 | Yocto Linux + NASA F Prime | Yocto + CMake | `sbc/` |
+
+They are kept in one repository because:
+
+1. **Shared protocol definitions** — `shared/include/bac/` contains CSP port
+   numbers, node addresses, and message structures used by both sides.
+   A single source of truth prevents ID drift between MCU and SBC firmware.
+2. **Atomic changes** — a protocol change that touches both MCU and SBC lands
+   in one commit / one PR, so the two sides never go out of sync.
+3. **Independent builds** — West/Zephyr only touches `flight-segment/` and its
+   dependencies; F Prime/Yocto only touches `sbc/`. Neither build system interferes
+   with the other.
+
 ### [flight-segment/](flight-segment/)
-* Primary flight software source code.
-* Architecture and implementation for the CubeSat onboard systems.
-* Includes OBC, MCU, and EPS software components.
+MCU firmware running Zephyr RTOS on STM32F405. Communicates over CAN 2.0B
+using libcsp (CubeSat Space Protocol). Built with West + CMake.
+
+### [sbc/](sbc/)
+SBC software running NASA F Prime (v4.1.1) on a minimal Yocto Linux image for
+the Raspberry Pi CM5 carrier board. Receives CSP messages from the MCUs via an
+MCP251863 SPI-to-CAN controller and bridges them into the F Prime component
+graph through a custom `CspBridge` component. Includes integrated ground
+station support via fprime-gds. *(Scaffold phase — not yet implemented.)*
+
+### [shared/](shared/)
+Header files shared between MCU firmware and SBC software — CSP port
+assignments, node ID allocations, and common message structure definitions.
+Both build systems include this directory so changes propagate to all nodes
+automatically. *(Not yet implemented.)*
 
 ### ground-segment/
-* Reserved for future ground software components.
-* This may include ground station tools, telemetry processing,
-* command uplink utilities, and simulation infrastructure.
-* (Directory not yet implemented.)
+Reserved for future ground station software — telemetry processing,
+command uplink, and mission simulation. *(Not yet implemented.)*
 
 ### [utilities/](utilities/)
-* Development tools and helper scripts.
-* These are not flight software. Examples include:
-  * KiCad rendering/export helpers
-  * Build scripts
-  * Test or analysis utilities
+Non-flight development tools (KiCad rendering helpers, etc.).
 
 ### [CONTRIBUTING.md](CONTRIBUTING.md)
-* Current contribution workflow and branch policy.
+Contribution workflow and branch policy.
 
 
 ## Project Status
 
-The flight software is currently in architecture and early implementation phases.
+The flight software is currently in PoC validation phase.
 
-- Communication protocol selection in progress (SpaceCAN vs CSP-based hybrid).
+- Communication protocol decided: **Hybrid CSP + SpaceCAN services** (see [TN-001](flight-segment/docs/BAC-FSW-TN-001.md)).
+- MCU firmware: CSP over CAN PoC in progress on STM32F405 (see [TP-001](flight-segment/docs/BAC-FSW-TP-001.md)).
+- SBC software: NASA F Prime on Yocto Linux for CM5 carrier board (scaffold phase).
 - No stable flight release yet.
 - Interfaces and internal APIs are subject to change.
 
 This repository should not be considered flight-ready.
+
+
+## Documentation
+
+| Document | Description |
+|----------|-------------|
+| [BAC-FSW-SDD-001](flight-segment/docs/BAC-FSW-SDD-001.md) | Flight Software Architecture |
+| [BAC-FSW-TN-001](flight-segment/docs/BAC-FSW-TN-001.md) | Communication Protocol Trade Study |
+| [BAC-FSW-TP-001](flight-segment/docs/BAC-FSW-TP-001.md) | CSP over CAN PoC Test Procedure |
+| [BAC-FSW-QA-001](flight-segment/docs/BAC-FSW-QA-001.md) | Code Quality and Static Analysis Guide |
+| [BAC-SBC-SDD-001](sbc/docs/BAC-SBC-SDD-001.md) | SBC Software Design Description |
+| [BAC-SBC-TN-001](sbc/docs/BAC-SBC-TN-001.md) | SBC Software Platform Trade Study |
+
+
+## Code Quality
+
+All code is checked automatically via pre-commit hooks. The project enforces:
+
+- **MISRA-C:2012** (Zephyr's 147-rule subset) via cppcheck
+- **CERT-C** secure coding via clang-tidy
+- **JPL D-60411 Rule 14** nesting depth ≤ 4 levels via `scripts/check-nesting.py`
+- **JPL Power of 10** design rules via compiler flags and code review
+- **Zephyr coding style** (Linux kernel style) via clang-format
+
+See [BAC-FSW-QA-001](flight-segment/docs/BAC-FSW-QA-001.md) for full details, tool versions, and installation instructions.
+
+Quick setup:
+
+```bash
+pip install --user pre-commit
+# cppcheck and clang-tidy/clang-format are native tools — install via:
+#   Debian/Ubuntu: sudo apt install cppcheck clang-tidy clang-format
+#   macOS:         brew install cppcheck llvm
+./scripts/setup-hooks.sh
+```
 
 
 ## Development Workflow
@@ -90,4 +185,3 @@ If you’d like to support the _Build a CubeSat_ project financially, consider t
 *   [Patreon](https://www.patreon.com/buildacubesat)
 *   [KoFi](https://ko-fi.com/buildacubesat)
 *   [PayPal](https://tinyurl.com/bac-donate)
-

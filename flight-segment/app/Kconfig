@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: Apache-2.0
+
+mainmenu "BAC CubeSat PoC Configuration"
+
+choice BAC_TEST_MODE
+	prompt "Select PoC test to run"
+	default BAC_TEST_T1
+
+config BAC_TEST_T1
+	bool "T1: Raw CAN TX/RX"
+	help
+	  Validate CAN bus connectivity using Zephyr CAN API directly.
+	  Sends/receives 100 frames at 500 kbps without CSP.
+
+config BAC_TEST_T2
+	bool "T2: CSP Ping"
+	depends on LIBCSP
+	help
+	  Validate CSP over CAN using built-in ping service.
+	  Sends 10 pings with 1s timeout, logs round-trip time.
+
+config BAC_TEST_T3
+	bool "T3: Heartbeat 2 Hz / 10 min"
+	depends on LIBCSP
+	help
+	  Validate heartbeat service over CSP. Broadcasts at 2 Hz
+	  and monitors for gaps over a 10-minute window.
+
+config BAC_TEST_T4
+	bool "T4: Fragmented HK (64-byte)"
+	depends on LIBCSP
+	help
+	  Validate CSP fragmentation (CFP) with a 64-byte housekeeping
+	  packet. Uses request/report cycle on CSP port 11.
+
+config BAC_TEST_T5
+	bool "T5: Bus Error Recovery"
+	depends on LIBCSP
+	select CAN_MANUAL_RECOVERY_MODE
+	help
+	  Validate CAN bus error recovery. Runs heartbeat + HK exchange
+	  while bus is physically disconnected and reconnected.
+
+config BAC_TEST_T6
+	bool "T6: CAN Pair Failover (deferred)"
+	help
+	  Placeholder for dual-CAN failover test.
+	  Requires bacBus v4r1 + dual ATA6571 hardware.
+
+endchoice
+
+config BAC_NODE_ADDRESS
+	int "CSP node address"
+	default 2
+	range 1 30
+	help
+	  CSP address for this node. PoC uses 2 (Node A) and 3 (Node B).
+
+config BAC_PEER_ADDRESS
+	int "CSP peer node address"
+	default 3
+	range 1 30
+	help
+	  CSP address of the peer node for point-to-point tests.
+
+config BAC_NODE_ROLE_SERVER
+	bool "Run as server (listener) role"
+	default y
+	help
+	  When enabled, this node acts as the server/listener.
+	  When disabled, this node acts as the client/sender.
+
+config BAC_HEARTBEAT_INTERVAL_MS
+	int "Heartbeat broadcast interval (ms)"
+	default 500
+	range 100 5000
+	help
+	  Interval between heartbeat broadcasts in milliseconds.
+	  Default 500 ms = 2 Hz.
+
+config BAC_HEARTBEAT_MISS_THRESHOLD
+	int "Heartbeat miss threshold"
+	default 3
+	range 1 10
+	help
+	  Number of consecutive missed heartbeats before declaring
+	  a node as lost. At 500 ms interval, 3 misses = 1.5 s.
+
+source "Kconfig.zephyr"

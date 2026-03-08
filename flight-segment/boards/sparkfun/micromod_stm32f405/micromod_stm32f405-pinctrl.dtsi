@@ -1,0 +1,10 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Pin control for SparkFun MicroMod STM32F405 Processor Board.
+ *
+ * Uses pin definitions from the HAL-generated pinctrl
+ * (st/f4/stm32f405rgtx-pinctrl.dtsi). This file only needs to
+ * exist for any board-specific overrides or additional pins
+ * not covered by the HAL.
+ */
