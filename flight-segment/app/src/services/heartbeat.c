@@ -37,8 +37,8 @@ static void hb_tx_task(void *p1, void *p2, void *p3)
 		CONFIG_BAC_NODE_ADDRESS);
 
 	while (1) {
-		conn = csp_connect(CSP_PRIO_HIGH, CONFIG_BAC_PEER_ADDRESS, BAC_CSP_PORT_HEARTBEAT,
-				   0, CSP_O_NONE);
+		conn = csp_connect(CSP_PRIO_HIGH, CONFIG_BAC_PEER_ADDRESS, BAC_PORT_HEARTBEAT, 0,
+				   CSP_O_NONE);
 		if (conn == NULL) {
 			LOG_WRN("HB TX: connect failed");
 			k_sleep(K_MSEC(CONFIG_BAC_HEARTBEAT_INTERVAL_MS));
@@ -54,7 +54,7 @@ static void hb_tx_task(void *p1, void *p2, void *p3)
 		}
 
 		struct bac_heartbeat *hb = (struct bac_heartbeat *)pkt->data;
-		hb->node_state = BAC_NODE_NOMINAL;
+		hb->node_state = BAC_STATE_NOMINAL;
 		hb->error_count = 0;
 		/* k_uptime_get_32() wraps at ~49.7 days — acceptable for PoC */
 		hb->uptime_ms = k_uptime_get_32();
@@ -84,8 +84,8 @@ static void hb_rx_task(void *p1, void *p2, void *p3)
 	int64_t timeout_ms =
 		(int64_t)CONFIG_BAC_HEARTBEAT_INTERVAL_MS * CONFIG_BAC_HEARTBEAT_MISS_THRESHOLD;
 
-	if (csp_bind(&sock, BAC_CSP_PORT_HEARTBEAT) != CSP_ERR_NONE) {
-		LOG_ERR("HB RX: bind failed on port %d", BAC_CSP_PORT_HEARTBEAT);
+	if (csp_bind(&sock, BAC_PORT_HEARTBEAT) != CSP_ERR_NONE) {
+		LOG_ERR("HB RX: bind failed on port %d", BAC_PORT_HEARTBEAT);
 		return;
 	}
 	if (csp_listen(&sock, 5) != CSP_ERR_NONE) {

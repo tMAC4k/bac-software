@@ -24,6 +24,11 @@ target_compile_options(app PRIVATE
     -fstack-usage           # Generate .su files for stack analysis
 )
 
+# ── Shared BAC headers (node_ids, csp_ports, msg_defs) ────────────
+target_include_directories(app PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../shared/include
+)
+
 target_sources(app PRIVATE
     src/main.c
 )

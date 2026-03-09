@@ -6,14 +6,8 @@
 #include <stdint.h>
 #include <zephyr/toolchain.h>
 
-/** CSP port for housekeeping service (SDD-001 §5). */
-#define BAC_CSP_PORT_HK 11
-
-/** GNSS fix status. */
-enum bac_gnss_fix {
-	BAC_GNSS_NO_FIX = 0,
-	BAC_GNSS_FIX_3D = 3,
-};
+#include <bac/csp_ports.h>
+#include <bac/msg_defs.h>
 
 /**
  * MCU housekeeping packet — mock of SDD-001 Appendix A MCU-1 params.
@@ -67,7 +61,7 @@ _Static_assert(sizeof(struct bac_hk_packet) == 64, "HK packet must be exactly 64
 void bac_hk_fill_mock(struct bac_hk_packet *pkt);
 
 /**
- * Start HK server — listens for requests on CSP port 11
+ * Start HK server — listens for requests on BAC_PORT_HK
  * and replies with current HK data.
  */
 void bac_hk_server_start(void);

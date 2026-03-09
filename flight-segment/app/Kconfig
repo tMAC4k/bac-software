@@ -54,7 +54,8 @@ config BAC_NODE_ADDRESS
 	default 2
 	range 1 30
 	help
-	  CSP address for this node. PoC uses 2 (Node A) and 3 (Node B).
+	  CSP address for this node (see shared/include/bac/node_ids.h).
+	  PoC: MCU-1 = 2 (Node A / server), MCU-2 = 3 (Node B / client).
 
 config BAC_PEER_ADDRESS
 	int "CSP peer node address"
