@@ -313,16 +313,17 @@ The habSat-25.1 test flight (July 2025) used a MicroPython/Python architecture w
 
 ### 3.1 Node Identification
 
-Each node on the CAN bus is assigned a unique identifier. Node IDs determine CAN bus arbitration priority (lower ID = higher priority). The EPS receives the lowest non-zero ID due to its critical role in power management.
+Each node on the CAN bus is assigned a unique CSP address. Address 0 is reserved by libcsp for internal routing and cannot be used. The SBC receives the lowest assignable address (1) due to its role as command authority. These addresses are defined in `shared/include/bac/node_ids.h`.
 
-| Node ID | Node | Priority Rationale |
-|---------|------|--------------------|
-| 0 | SBC (CM5) | Bus controller (SpaceCAN) or highest-priority peer (CSP) |
-| 1 | EPS | Power authority — highest subsystem priority |
+| CSP Address | Node | Rationale |
+|-------------|------|-----------|
+| 1 | SBC (CM5) | Command authority — highest priority |
 | 2 | MCU-1 | Primary MCU subsystem |
 | 3 | MCU-2 | Secondary MCU subsystem |
+| 4 | EPS | Power management [PLANNED — no CAN hardware yet] |
+| 16 | GND | Ground station (via radio link) |
 
-> **Note:** Node ID assignment depends on the selected communication protocol (see AD-9). In SpaceCAN, Node ID 0 is reserved for the Controller. In CSP, address assignment is flexible. The above allocation serves both models.
+> **Note:** The Hybrid protocol decision (CSP transport + SpaceCAN services, per BAC-FSW-TN-001 v0.2.1) uses CSP addressing. CSP address 0 is reserved and cannot be assigned to nodes. The EPS Main Board (v1r1) is a passive board with no CAN controller; address 4 is reserved for the planned active EPS controller.
 
 ### 3.2 SBC — Single Board Computer (CM5) [Dev Kit v1]
 
