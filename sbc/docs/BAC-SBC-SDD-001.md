@@ -182,12 +182,13 @@ connections for all components (both subtopology-provided and custom).
 | (subtopology-managed) | CdhCore instances | Framework |
 | (subtopology-managed) | ComFprime instances | Framework |
 | (subtopology-managed) | FileHandling instances | Framework |
-| 0x1100 | CspBridge | BAC custom |
-| 0x1200 | HkCollector | BAC custom |
-| 0x1300 | CamCapture | BAC custom |
+| 0x10100000 | CspBridge | BAC custom |
+| 0x10101000 | HkCollector | BAC custom |
+| 0x10102000 | CamCapture | BAC custom |
 
 Framework component base IDs are managed internally by the subtopologies
-and do not need explicit allocation.
+and do not need explicit allocation. BAC custom component base IDs use
+32-bit values as defined in `instances.fpp`.
 
 ## 6. Topology Connections
 
@@ -205,8 +206,8 @@ pattern specifiers to define connections:
 | Explicit: Health | Connects health pings for BAC custom components (cspBridge, hkCollector, camCapture) |
 
 Rate group schedule:
-- **1 Hz**: hkCollector, cspBridge, health, fileDownlink, tlmSend
-- **0.1 Hz**: camCapture
+- **1 Hz**: hkCollector, cspBridge, health, fileDownlink, tlmSend, comQueue, cmdDisp
+- **0.1 Hz**: camCapture, cmdSeq
 
 ## 7. Data Flow
 
@@ -236,7 +237,7 @@ All CSP protocol definitions are in `shared/include/bac/`:
 |--------|----------|
 | `node_ids.h` | CSP node addresses (SBC=1, MCU1=2, MCU2=3, EPS=4, GND=16) |
 | `csp_ports.h` | CSP port assignments per TN-001 (HB=8, SYNC=9, TIME=10, HK=11, CMD=12, PARAM=13, FUNC=14, VERIFY=15, PWR_ALERT=16, FDIR=17, FILE=18) |
-| `msg_defs.h` | Packed message structs (heartbeat 11B, basic HK 23B, full MCU HK 64B, FDIR 12B, time 10B, power alert 10B, telecommand 20B), enums |
+| `msg_defs.h` | Packed message structs (heartbeat 11B, basic HK 24B, full MCU HK 64B, FDIR 12B, time 10B, power alert 10B, telecommand 20B), enums |
 | `i2c_addrs.h` | I2C device addresses (INA260 main 0x40, aux 0x41, BNO086 0x4A) and register addresses |
 
 ## 9. Ground Interface
