@@ -75,7 +75,7 @@ struct __attribute__((packed)) bac_heartbeat_msg {
 };
 
 /* ------------------------------------------------------------------ */
-/*  Housekeeping — basic (BAC_PORT_HK — 23 bytes)                     */
+/*  Housekeeping — basic (BAC_PORT_HK — 24 bytes)                     */
 /* ------------------------------------------------------------------ */
 
 /**
