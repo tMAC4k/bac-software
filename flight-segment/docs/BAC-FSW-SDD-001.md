@@ -60,7 +60,7 @@ Items outside this scope are listed in Section 1.6.
 | AD-5 | BAC Hardware Design — bac-hardware | BAC Project |
 | AD-6 | BAC Structure Design — bac-structure | BAC Project |
 | AD-7 | BAC Documentation — bac-docs | BAC Project |
-| AD-8 | bacBus Pinout v3r4 (v4r1 in progress) | BAC Project |
+| AD-8 | bacBus Pinout v4r1 (released 2026-03-11) | BAC Project |
 | AD-9 | BAC-FSW-TN-001 — Communication Protocol Trade Study | BAC Project |
 
 ### 1.4 Definitions and Acronyms
@@ -155,8 +155,8 @@ graph TD
         MCU1["MCU-1 / STM32F405 / Zephyr / bxCAN + ATA6571"]
         MCU2["MCU-2 / STM32F405 / Zephyr / bxCAN + ATA6571"]
         EPS["EPS / STM32 / Zephyr / bxCAN + ATA6571"]
-        CAN["CAN Bus - bacBus M.2 Key-M - Pinout v3r4"]
-        I2C["I2C Bus - bacBus M.2 Key-M"]
+        CAN["CAN Bus - bacBus M.2 Key-M - Pinout v4r1"]
+        I2C["I2C Bus - local sensors only (removed from bacBus v4r1)"]
 
         SBC --- CAN
         MCU1 --- CAN
@@ -189,27 +189,31 @@ graph TD
 
 ### 2.3 Interconnect Topology
 
-All inter-node communication uses the bacBus system — a custom interconnect standard based on the M.2 Key-M mechanical form factor with a project-specific pinout (v3r4).
+All inter-node communication uses the bacBus system — a custom interconnect standard based on the M.2 Key-M mechanical form factor with a project-specific pinout (v4r1, released 2026-03-11).
 
-**bacBus Signal Allocation (flight software relevant):**
+**bacBus v4r1 Signal Allocation (flight software relevant):**
 
-| Signal | Description | Usage |
-|--------|-------------|-------|
-| CAN_1_H | CAN Bus 1 High | Primary inter-node communication |
-| CAN_1_L | CAN Bus 1 Low | Primary inter-node communication |
-| CAN_2_H | CAN Bus 2 High | Redundant CAN (failover within same bacBus) |
-| CAN_2_L | CAN Bus 2 Low | Redundant CAN (failover within same bacBus) |
-| SDA | I2C Data | Secondary / sensor bus |
-| SCL | I2C Clock | Secondary / sensor bus |
-| 5V_MAIN | Main 5V power rail | Distributed power (enabled by EPS MCU). EPS provides separate 5V rails per bacBus (A and B) |
-| 3V3_MAIN | Main 3.3V power rail | Distributed power (enabled by EPS MCU). EPS provides separate 3V3 rails per bacBus (A and B) |
-| 3V3_AUX | Auxiliary 3.3V LDO rail | EPS MCU bootstrap power (always on when battery connected) |
-| GND | Ground reference | Common ground |
-| RBF | Remove Before Flight | Launch inhibit signal |
-| DEPLOY | Deployment switch | Deployment detection |
-| VBAT | Battery voltage (2A per Zp/Zm, 4A total) | Power supply and monitoring |
+| Signal | Pins | Description |
+|--------|------|-------------|
+| CAN_1_H / CAN_1_L | 1, 2 | Primary CAN bus (500 kbps, inter-node communication) |
+| CAN_2_H / CAN_2_L | 5, 6 | Redundant CAN bus (automatic failover) |
+| EPS_OK | 9 | EPS status — high when main rails stable |
+| SYNC_PULSE | 10 | System-wide timing reference (OBC output, 0.1–1 Hz) |
+| SAFE_MODE | 11 | Safe mode control (OBC output) |
+| 3V3_AUX_EN | 12 | Auxiliary power enable (OBC output) |
+| HDRM_EN | 13 | Hold-down release enable (30 min after BOOT) |
+| RF_EN | 14 | RF subsystem enable (45 min after BOOT) |
+| PAYLOAD_EN | 15 | Payload operations enable (per bus) |
+| 3V3_MAIN | 24–29 | Regulated 3.3V (3A per bus, enabled after EPS boot) |
+| 3V3_AUX | 35 | Always-on auxiliary 3.3V (EPS bootstrap) |
+| VBAT | 38–41 | Raw battery voltage (2A per bus, power delivery) |
+| RBF | 44 | Remove Before Flight safety inhibit |
+| DEPLOY_SW_1 | 45 | Deployment switch group 1 |
+| DEPLOY_SW_2 | 46 | Deployment switch group 2 (redundant) |
+| 5V_MAIN | 64–67 | Regulated 5V (2A per bus, enabled after EPS boot) |
+| GPIO 1–16 | 16–23, 50–57 | User-defined GPIO (per bus) |
 
-> **Note (bacBus v4r1):** The upcoming bacBus v4r1 pinout carries two CAN pairs (CAN_1 and CAN_2) per bacBus connector. The Dev Kit uses bacBus A only; failover occurs between CAN_1 and CAN_2 on the same bacBus. bacBus B is present on the EPS as a pass-through but is not actively used in the Dev Kit. VBAT supplies up to 4A total (2A per Zp/Zm side) and is a power rail, not just a sense line.
+> **Key change in v4r1:** I2C and SPI have been **removed** from the bacBus interconnect. All inter-node communication uses CAN exclusively. I2C on each node is local only (on-board sensors). The Dev Kit uses bacBus A only; failover occurs between CAN_1 and CAN_2 on the same bacBus. bacBus B is present on the EPS as a pass-through but is not actively used in the Dev Kit.
 
 **Physical Topology:**
 
@@ -1371,7 +1375,7 @@ Telecommand IDs are allocated per node in blocks of 256.
 5. BAC Project, "bac-hardware" — https://codeberg.org/buildacubesat-project/bac-hardware
 6. BAC Project, "bac-structure" — https://codeberg.org/buildacubesat-project/bac-structure
 7. BAC Project, "bac-docs" — https://codeberg.org/buildacubesat-project/bac-docs
-8. BAC Project, "bacBus Pinout v3r4" — bac-hardware/bacbus/
+8. BAC Project, "bacBus Pinout v4r1" — bac-hardware/bacbus/
 9. Zephyr Project — https://zephyrproject.org/
 10. cubesat-resources.space, "Flight Software" — https://cubesat-resources.space/development/flight-software/
 11. IETF, "RFC 8949 — Concise Binary Object Representation (CBOR)" — https://www.rfc-editor.org/rfc/rfc8949
