@@ -28,23 +28,19 @@ HkCollector ::HkCollector(const char* compName)
       m_imuQuatZ(0),
       m_imuTemp_dC(0),
       m_mcuHbCount(0),
-      m_sensorsReady(false)
-{
-}
+      m_sensorsReady(false) {}
 
 HkCollector ::~HkCollector() {}
 
-void HkCollector ::configure(int i2cBus)
-{
- // TODO
+void HkCollector ::configure(int i2cBus) {
+    // TODO
 }
 
 // ------------------------------------------------------------------
 // Sensor reads
 // ------------------------------------------------------------------
 
-void HkCollector::readSensors()
-{
+void HkCollector::readSensors() {
     if (!m_sensorsReady) {
         // Emit zeroed telemetry when sensors are not initialized
         this->tlmWrite_mainVoltage(m_mainVoltage_mV);
@@ -87,13 +83,11 @@ void HkCollector::readSensors()
 // Handler implementations for typed input ports
 // ----------------------------------------------------------------------
 
-void HkCollector ::schedIn_handler(FwIndexType portNum, U32 context)
-{
+void HkCollector ::schedIn_handler(FwIndexType portNum, U32 context) {
     this->readSensors();
 }
 
-void HkCollector ::pingIn_handler(FwIndexType portNum, U32 key)
-{
+void HkCollector ::pingIn_handler(FwIndexType portNum, U32 key) {
     this->pingOut_out(0, key);
 }
 
@@ -123,4 +117,4 @@ void HkCollector ::POLL_SENSORS_cmdHandler(FwOpcodeType opCode, U32 cmdSeq) {
     this->cmdResponse_out(opCode, cmdSeq, Fw::CmdResponse::OK);
 }
 
-}
+}  // namespace BacSbc

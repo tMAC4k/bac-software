@@ -6,9 +6,9 @@
 
 #include "BacSbc/Components/CamCapture/CamCapture.hpp"
 
-#include "CamCapture.hpp"
-#include <Os/FileSystem.hpp>
 #include <Fw/Logger/Logger.hpp>
+#include <Os/FileSystem.hpp>
+#include "CamCapture.hpp"
 
 namespace BacSbc {
 
@@ -23,10 +23,7 @@ CamCapture ::CamCapture(const char* const compName)
       m_lastFileSize(0),
       m_activeCam(Camera::Primary),
       m_seqNum(0),
-      m_camerasReady(false)
-{
-
-}
+      m_camerasReady(false) {}
 
 CamCapture ::~CamCapture() {}
 
@@ -35,7 +32,7 @@ void CamCapture ::configure(const char* storageDir) {
 
     if (Os::FileSystem::createDirectory(m_storageDir) != Os::FileSystem::OP_OK) {
         Fw::Logger::log("CamCapture: failed to create storage dir %s\n", storageDir);
-	return; // TODO: better error handling
+        return;  // TODO: better error handling
     }
 
     // TODO: libcamera initialization
@@ -49,8 +46,8 @@ void CamCapture ::doCapture(Camera camId) {
     Fw::Time now = this->getTime();
     const U32 epoch = static_cast<U32>(now.getSeconds());
 
-    (void)snprintf(filename, FileNameStringSize, "%s/cam%u_%u_%05u.raw",
-                   m_storageDir, static_cast<U8>(camId), epoch, m_seqNum);
+    (void)snprintf(filename, FileNameStringSize, "%s/cam%u_%u_%05u.raw", m_storageDir, static_cast<U8>(camId), epoch,
+                   m_seqNum);
     if (!m_camerasReady) {
         this->log_WARNING_HI_CAPTURE_FAIL(camId, Fw::String("cameras not initialized"));
         return;

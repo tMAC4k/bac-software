@@ -7,13 +7,13 @@
 #ifndef BacSbc_CspBridge_HPP
 #define BacSbc_CspBridge_HPP
 
-#include "BacSbc/Components/CspBridge/CspBridgeComponentAc.hpp"
 #include <Os/Task.hpp>
+#include "BacSbc/Components/CspBridge/CspBridgeComponentAc.hpp"
 
 extern "C" {
 #include <bac/csp_ports.h>
-#include <bac/node_ids.h>
 #include <bac/msg_defs.h>
+#include <bac/node_ids.h>
 }
 
 namespace BacSbc {
@@ -60,10 +60,10 @@ class CspBridge final : public CspBridgeComponentBase {
     //!
     //! Health ping input
     void pingIn_handler(FwIndexType portNum,  //!< The port number
-			U32 key               //!< The key value
-			) override;
+                        U32 key               //!< The key value
+                        ) override;
 
-private:
+  private:
     // ----------------------------------------------------------------------
     // Handler implementations for commands
     // ----------------------------------------------------------------------
@@ -71,10 +71,9 @@ private:
     //! Handler implementation for command RESET_COUNTERS
     //!
     //! Reset all bridge counters to zero.
-    void RESET_COUNTERS_cmdHandler(
-        FwOpcodeType opCode, //!< The opcode
-        U32 cmdSeq //!< The command sequence number
-    ) override;
+    void RESET_COUNTERS_cmdHandler(FwOpcodeType opCode,  //!< The opcode
+                                   U32 cmdSeq            //!< The command sequence number
+                                   ) override;
 
     // ------------------------------------------------------------------
     // CSP RX child task
@@ -117,10 +116,10 @@ private:
     // State
     // ------------------------------------------------------------------
 
-    U32 m_rxCount;          //!< Packets received from CSP
-    U32 m_txCount;          //!< Packets sent to CSP
-    U32 m_errCount;         //!< Cumulative error counter
-    U8  m_lastRxNode;       //!< CSP node of last received packet
+    U32 m_rxCount;    //!< Packets received from CSP
+    U32 m_txCount;    //!< Packets sent to CSP
+    U32 m_errCount;   //!< Cumulative error counter
+    U8 m_lastRxNode;  //!< CSP node of last received packet
 
     Os::Task m_rxTask;      //!< RX child task handle
     bool m_running;         //!< RX task run flag

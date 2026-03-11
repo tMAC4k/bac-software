@@ -18,9 +18,9 @@
 #include "Svc/Subtopologies/DataProducts/SubtopologyTopologyDefs.hpp"
 #include "Svc/Subtopologies/FileHandling/SubtopologyTopologyDefs.hpp"
 
-//ComCcsds Enum Includes
-#include "Svc/Subtopologies/ComCcsds/Ports_ComPacketQueueEnumAc.hpp"
+// ComCcsds Enum Includes
 #include "Svc/Subtopologies/ComCcsds/Ports_ComBufferQueueEnumAc.hpp"
+#include "Svc/Subtopologies/ComCcsds/Ports_ComPacketQueueEnumAc.hpp"
 
 // Include autocoded FPP constants
 #include "BacSbc/Top/FppConstantsAc.hpp"
@@ -45,13 +45,27 @@
  * ```
  */
 namespace PingEntries {
-    namespace BacSbc_cspBridge {enum { WARN = 3, FATAL = 5 };}
-    namespace BacSbc_hkCollector {enum { WARN = 3, FATAL = 5 };}
-    namespace BacSbc_camCapture {enum { WARN = 3, FATAL = 5 };}
-    namespace BacSbc_rateGroup1 {enum { WARN = 3, FATAL = 5 };}
-    namespace BacSbc_rateGroup2 {enum { WARN = 3, FATAL = 5 };}
-    namespace BacSbc_rateGroup3 {enum { WARN = 3, FATAL = 5 };}
-    namespace BacSbc_cmdSeq {enum { WARN = 3, FATAL = 5 };}
+namespace BacSbc_cspBridge {
+enum { WARN = 3, FATAL = 5 };
+}
+namespace BacSbc_hkCollector {
+enum { WARN = 3, FATAL = 5 };
+}
+namespace BacSbc_camCapture {
+enum { WARN = 3, FATAL = 5 };
+}
+namespace BacSbc_rateGroup1 {
+enum { WARN = 3, FATAL = 5 };
+}
+namespace BacSbc_rateGroup2 {
+enum { WARN = 3, FATAL = 5 };
+}
+namespace BacSbc_rateGroup3 {
+enum { WARN = 3, FATAL = 5 };
+}
+namespace BacSbc_cmdSeq {
+enum { WARN = 3, FATAL = 5 };
+}
 }  // namespace PingEntries
 
 // Definitions are placed within the same namespace as the FPP module that contains the topology.
@@ -65,15 +79,15 @@ namespace BacSbc {
  * contents are entirely up to the definition of the project. This deployment uses subtopologies.
  */
 struct TopologyState {
-    const char* hostname;   //!< Hostname for TCP communication
-    U16 port;              //!< Port for TCP communication
-    CdhCore::SubtopologyState cdhCore;           //!< Subtopology state for CdhCore
-    ComCcsds::SubtopologyState comCcsds;         //!< Subtopology state for ComCcsds
-    DataProducts::SubtopologyState dataProducts; //!< Subtopology state for DataProducts
-    FileHandling::SubtopologyState fileHandling; //!< Subtopology state for FileHandling
-    const char* canInterface = "can0";           //!< Selected CAN interface for CSP
-    int i2cBus = 1;                              //!< I2C bus for sensors
-    const char* imageStorageDir = "/cf/images";  //!< Image storage directory
+    const char* hostname;                         //!< Hostname for TCP communication
+    U16 port;                                     //!< Port for TCP communication
+    CdhCore::SubtopologyState cdhCore;            //!< Subtopology state for CdhCore
+    ComCcsds::SubtopologyState comCcsds;          //!< Subtopology state for ComCcsds
+    DataProducts::SubtopologyState dataProducts;  //!< Subtopology state for DataProducts
+    FileHandling::SubtopologyState fileHandling;  //!< Subtopology state for FileHandling
+    const char* canInterface = "can0";            //!< Selected CAN interface for CSP
+    int i2cBus = 1;                               //!< I2C bus for sensors
+    const char* imageStorageDir = "/cf/images";   //!< Image storage directory
 };
 
 namespace PingEntries = ::PingEntries;

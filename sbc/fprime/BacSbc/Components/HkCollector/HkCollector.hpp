@@ -10,9 +10,9 @@
 #include "BacSbc/Components/HkCollector/HkCollectorComponentAc.hpp"
 
 extern "C" {
-#include <bac/node_ids.h>
-#include <bac/msg_defs.h>
 #include <bac/i2c_addrs.h>
+#include <bac/msg_defs.h>
+#include <bac/node_ids.h>
 }
 
 namespace BacSbc {
@@ -46,8 +46,8 @@ class HkCollector final : public HkCollectorComponentBase {
     //!
     //! Health ping input
     void pingIn_handler(FwIndexType portNum,  //!< The port number
-			U32 key               //!< The key value
-			) override;
+                        U32 key               //!< The key value
+                        ) override;
 
     //! Read all local I2C sensors and write telemetry.
     void readSensors();
@@ -60,18 +60,16 @@ class HkCollector final : public HkCollectorComponentBase {
     //! Handler implementation for command RESET_COUNTERS
     //!
     //! Reset all HK counters to zero.
-    void RESET_cmdHandler(
-        FwOpcodeType opCode, //!< The opcode
-        U32 cmdSeq //!< The command sequence number
-    ) override;
+    void RESET_cmdHandler(FwOpcodeType opCode,  //!< The opcode
+                          U32 cmdSeq            //!< The command sequence number
+                          ) override;
 
     //! Handler implementation for command RESET_COUNTERS
     //!
     //! Force an immediate sensor poll (outside normal rate group).
-    void POLL_SENSORS_cmdHandler(
-        FwOpcodeType opCode, //!< The opcode
-        U32 cmdSeq //!< The command sequence number
-    ) override;
+    void POLL_SENSORS_cmdHandler(FwOpcodeType opCode,  //!< The opcode
+                                 U32 cmdSeq            //!< The command sequence number
+                                 ) override;
 
     // ------------------------------------------------------------------
     // State
@@ -101,6 +99,6 @@ class HkCollector final : public HkCollectorComponentBase {
     bool m_sensorsReady;
 };
 
-}
+}  // namespace BacSbc
 
 #endif

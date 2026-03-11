@@ -9,8 +9,6 @@
 
 #include "BacSbc/Components/CamCapture/CamCaptureComponentAc.hpp"
 
-//#include "config/FppConstantsAc.hpp"
-
 namespace BacSbc {
 
 class CamCapture final : public CamCaptureComponentBase {
@@ -46,8 +44,8 @@ class CamCapture final : public CamCaptureComponentBase {
     //!
     //! Health ping input
     void pingIn_handler(FwIndexType portNum,  //!< The port number
-			U32 key               //!< The key value
-			) override;
+                        U32 key               //!< The key value
+                        ) override;
 
   private:
     // ----------------------------------------------------------------------
@@ -58,21 +56,19 @@ class CamCapture final : public CamCaptureComponentBase {
     //!
     //! Trigger a single image capture.
     //! @param camId  Camera to capture from (0 = primary, 1 = secondary)
-    void CAPTURE_cmdHandler(
-        FwOpcodeType opCode, //!< The opcode
-        U32 cmdSeq, //!< The command sequence number
-        Camera camId //!< Camera ID (0 = payload, 1 = star tracker)
-    ) override;
+    void CAPTURE_cmdHandler(FwOpcodeType opCode,  //!< The opcode
+                            U32 cmdSeq,           //!< The command sequence number
+                            Camera camId          //!< Camera ID (0 = payload, 1 = star tracker)
+                            ) override;
 
     //! Handler implementation for command SET_CAMERA
     //!
     //! Select the active camera for scheduled captures.
     //! @param camId  Camera to use for rate-group-triggered captures
-    void SET_CAMERA_cmdHandler(
-        FwOpcodeType opCode, //!< The opcode
-        U32 cmdSeq, //!< The command sequence number
-        Camera camId //!< Camera ID (0 = payload, 1 = star tracker)
-    ) override;
+    void SET_CAMERA_cmdHandler(FwOpcodeType opCode,  //!< The opcode
+                               U32 cmdSeq,           //!< The command sequence number
+                               Camera camId          //!< Camera ID (0 = payload, 1 = star tracker)
+                               ) override;
 
     // ------------------------------------------------------------------
     // Internal helpers
@@ -89,11 +85,11 @@ class CamCapture final : public CamCaptureComponentBase {
     U32 m_captureCount;     //!< Total images captured
     U32 m_lastCaptureTime;  //!< Epoch seconds of last capture
     U32 m_lastFileSize;     //!< Size of last captured image (bytes)
-    Camera m_activeCam;        //!< Camera used for scheduled captures
+    Camera m_activeCam;     //!< Camera used for scheduled captures
     U32 m_seqNum;           //!< Monotonic image sequence number
 
     char m_storageDir[FileNameStringSize];  //!< Image storage path
-    bool m_camerasReady;    //!< libcamera init success flag
+    bool m_camerasReady;                    //!< libcamera init success flag
 };
 
 }  // namespace BacSbc

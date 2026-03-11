@@ -6,7 +6,7 @@
 // Provides access to autocoded functions
 #include <BacSbc/Top/BacSbcTopologyAc.hpp>
 // Note: Uncomment when using Svc:TlmPacketizer
-//#include <BacSbc/Top/BacSbcPacketsAc.hpp>
+// #include <BacSbc/Top/BacSbcPacketsAc.hpp>
 
 // Necessary project-specified types
 #include <Fw/Types/MallocAllocator.hpp>

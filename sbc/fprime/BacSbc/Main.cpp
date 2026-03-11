@@ -87,7 +87,7 @@ int main(int argc, char* argv[]) {
 
     // Setup, cycle, and teardown topology
     BacSbc::setupTopology(inputs);
-    BacSbc::startRateGroups(Fw::TimeInterval(1,0));  // Program loop cycling rate groups at 1Hz
+    BacSbc::startRateGroups(Fw::TimeInterval(1, 0));  // Program loop cycling rate groups at 1Hz
     BacSbc::teardownTopology(inputs);
     (void)printf("Exiting...\n");
     return 0;
