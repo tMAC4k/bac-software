@@ -49,8 +49,8 @@ I2C addresses are defined in `shared/include/bac/i2c_addrs.h` and must match
 the carrier board schematic (bac-hardware).
 
 > **Note:** The CM5 carrier board v1r1 has a single bacBus connector (Xp side)
-> and a single MCP251863 CAN controller (CAN_1 only). CAN_2 failover requires
-> a carrier board redesign with a second MCP251863 or equivalent controller.
+> and a single MCP251863 CAN controller (CAN_1 only). CAN_2 failover is not
+> available on this hardware revision.
 
 ### 2.2 bacBus v4r1 Interconnect
 
@@ -96,11 +96,11 @@ board-to-board communication in the BAC CubeSat stack. Version 4r1 (released
 
 | Limitation | Impact | Resolution |
 |------------|--------|------------|
-| Single CAN controller (CAN_1 only) | No CAN_2 failover | Carrier board v2 with second MCP251863 |
-| Single bacBus connector (Xp only) | Cannot use bacBus B | Carrier board v2 with dual connectors |
+| Single CAN controller (CAN_1 only) | No CAN_2 failover | Hardware limitation — single MCP251863 |
+| Single bacBus connector (Xp only) | Cannot use bacBus B | Hardware limitation |
 | BNO086 IMU not functional | No orientation telemetry | Suspected clock issue — TBD |
 | CAN bus untested on carrier | CspBridge untested on target | Requires Yocto image + CM5 hardware |
-| No GPIO connection to bacBus control signals | Cannot read EPS_OK, SYNC_PULSE, etc. | Carrier board v2 must route these to CM5 GPIO |
+| No GPIO connection to bacBus control signals | Cannot read EPS_OK, SYNC_PULSE, etc. | Hardware limitation — signals not routed to CM5 GPIO |
 
 ## 3. Software Stack
 
@@ -224,10 +224,8 @@ EPS   ──CAN_1──┘  (CAN_2 TBD)                                         
                                               HkCollector    CamCapture    ComFprime ──→ fprime-gds
 ```
 
-> **Note:** The current CM5 carrier board (v1r1) only supports CAN_1 via a
-> single MCP251863. CAN_2 failover will require a carrier board redesign.
-> The CspBridge component accepts the CAN interface name as a parameter
-> (`canInterface` in `TopologyState`) to support future dual-CAN configurations.
+> **Note:** The CM5 carrier board v1r1 only supports CAN_1 via a single
+> MCP251863. CAN_2 failover is not available on this hardware.
 
 ## 8. Shared Headers
 
@@ -263,10 +261,9 @@ Launch GDS with: `fprime-gds --framing-selection fprime`
 - [ ] CspBridge → HkCollector data forwarding (typed F Prime port for MCU HK packets)
 - [ ] Validate v4 subtopology names and accessor syntax (Svc.CdhCore, Svc.ComFprime, etc.)
 - [ ] Validate autocoded function API (configureTopology, setBaseIds, etc.)
-- [ ] CAN_2 failover — requires CM5 carrier board v2 with second MCP251863
-- [ ] bacBus control signals (EPS_OK, SYNC_PULSE, SAFE_MODE, HDRM_EN, RF_EN, PAYLOAD_EN) — requires carrier board GPIO routing to CM5
-- [ ] PAYLOAD_EN integration with CamCapture — gate camera operations on PAYLOAD_EN signal
-- [ ] Yocto device tree overlay for second CAN controller (spi0-1 or spi1-0)
+- [ ] CAN_2 failover — not available (v1r1 has single MCP251863)
+- [ ] bacBus control signals (EPS_OK, SYNC_PULSE, SAFE_MODE, HDRM_EN, RF_EN, PAYLOAD_EN) — not routed to CM5 GPIO on v1r1
+- [ ] PAYLOAD_EN integration with CamCapture — blocked by missing GPIO routing
 
 ---
 
