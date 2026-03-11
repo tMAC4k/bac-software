@@ -1,83 +1,82 @@
-// SPDX-License-Identifier: Apache-2.0
+// ======================================================================
+// \title  BacSbcTopologyDefs.hpp
+// \brief required header file containing the required definitions for the topology autocoder
 //
-// BAC CubeSat — BacSbc Topology Definitions
-//
-// Required by the F Prime topology autocoder.
-// Follows the Ref deployment pattern.
-
-#ifndef BAC_SBC_TOPOLOGY_DEFS_HPP
-#define BAC_SBC_TOPOLOGY_DEFS_HPP
-
-#include "BacSbc/Top/FppConstantsAc.hpp"
+// ======================================================================
+#ifndef BACSBC_BACSBCTOPOLOGYDEFS_HPP
+#define BACSBC_BACSBCTOPOLOGYDEFS_HPP
 
 // Subtopology PingEntries includes
 #include "Svc/Subtopologies/CdhCore/PingEntries.hpp"
-#include "Svc/Subtopologies/ComFprime/PingEntries.hpp"
+#include "Svc/Subtopologies/ComCcsds/PingEntries.hpp"
+#include "Svc/Subtopologies/DataProducts/PingEntries.hpp"
 #include "Svc/Subtopologies/FileHandling/PingEntries.hpp"
 
-// Subtopology TopologyDefs includes
+// SubtopologyTopologyDefs includes
 #include "Svc/Subtopologies/CdhCore/SubtopologyTopologyDefs.hpp"
-#include "Svc/Subtopologies/ComFprime/SubtopologyTopologyDefs.hpp"
+#include "Svc/Subtopologies/ComCcsds/SubtopologyTopologyDefs.hpp"
+#include "Svc/Subtopologies/DataProducts/SubtopologyTopologyDefs.hpp"
 #include "Svc/Subtopologies/FileHandling/SubtopologyTopologyDefs.hpp"
 
-// ComFprime enum includes (used by autocoded topology for port indexing)
-#include "Svc/Subtopologies/ComFprime/Ports_ComBufferQueueEnumAc.hpp"
-#include "Svc/Subtopologies/ComFprime/Ports_ComPacketQueueEnumAc.hpp"
+//ComCcsds Enum Includes
+#include "Svc/Subtopologies/ComCcsds/Ports_ComPacketQueueEnumAc.hpp"
+#include "Svc/Subtopologies/ComCcsds/Ports_ComBufferQueueEnumAc.hpp"
+
+// Include autocoded FPP constants
+#include "BacSbc/Top/FppConstantsAc.hpp"
 
 /**
- * \brief Ping entry constants for health monitoring
+ * \brief required ping constants
  *
- * Each component that supports health pings needs WARN and FATAL
- * thresholds. WARN pings missed -> WARNING_HI event. FATAL pings
- * missed -> FATAL event.
+ * The topology autocoder requires a WARN and FATAL constant definition for each component that supports the health-ping
+ * interface. These are expressed as enum constants placed in a namespace named for the component instance. These
+ * are all placed in the PingEntries namespace.
+ *
+ * Each constant specifies how many missed pings are allowed before a WARNING_HI/FATAL event is triggered. In the
+ * following example, the health component will emit a WARNING_HI event if the component instance cmdDisp does not
+ * respond for 3 pings and will FATAL if responses are not received after a total of 5 pings.
+ *
+ * ```c++
+ * namespace PingEntries {
+ * namespace cmdDisp {
+ *     enum { WARN = 3, FATAL = 5 };
+ * }
+ * }
+ * ```
  */
 namespace PingEntries {
-namespace BacSbc_cspBridge {
-    enum { WARN = 3, FATAL = 5 };
-}
-namespace BacSbc_hkCollector {
-    enum { WARN = 3, FATAL = 5 };
-}
-namespace BacSbc_camCapture {
-    enum { WARN = 3, FATAL = 5 };
-}
-namespace BacSbc_rateGroup1Comp {
-    enum { WARN = 3, FATAL = 5 };
-}
-namespace BacSbc_rateGroup2Comp {
-    enum { WARN = 3, FATAL = 5 };
-}
-namespace BacSbc_cmdSeq {
-    enum { WARN = 3, FATAL = 5 };
-}
+    namespace BacSbc_cspBridge {enum { WARN = 3, FATAL = 5 };}
+    namespace BacSbc_hkCollector {enum { WARN = 3, FATAL = 5 };}
+    namespace BacSbc_camCapture {enum { WARN = 3, FATAL = 5 };}
+    namespace BacSbc_rateGroup1 {enum { WARN = 3, FATAL = 5 };}
+    namespace BacSbc_rateGroup2 {enum { WARN = 3, FATAL = 5 };}
+    namespace BacSbc_rateGroup3 {enum { WARN = 3, FATAL = 5 };}
+    namespace BacSbc_cmdSeq {enum { WARN = 3, FATAL = 5 };}
 }  // namespace PingEntries
 
+// Definitions are placed within the same namespace as the FPP module that contains the topology.
 namespace BacSbc {
 
 /**
- * \brief Topology state object
+ * \brief required type definition to carry state
  *
- * The topology autocoder requires a TopologyState struct.
- * Contains subtopology states and BAC-specific hardware configuration.
+ * The topology autocoder requires an object that carries state with the name `BacSbc::TopologyState`. Only the type
+ * definition is required by the autocoder and the contents of this object are otherwise opaque to the autocoder. The
+ * contents are entirely up to the definition of the project. This deployment uses subtopologies.
  */
 struct TopologyState {
-    // GDS connection (for TcpClient comDriver)
-    const char* hostname = nullptr;
-    U16 port = 0;
-
-    // Subtopology states
-    CdhCore::SubtopologyState cdhCore;
-    ComFprime::SubtopologyState comFprime;
-    FileHandling::SubtopologyState fileHandling;
-
-    // BAC hardware config
-    const char* canInterface = "can0";
-    int i2cBus = 1;
-    const char* imageStorageDir = "/cf/images";
+    const char* hostname;   //!< Hostname for TCP communication
+    U16 port;              //!< Port for TCP communication
+    CdhCore::SubtopologyState cdhCore;           //!< Subtopology state for CdhCore
+    ComCcsds::SubtopologyState comCcsds;         //!< Subtopology state for ComCcsds
+    DataProducts::SubtopologyState dataProducts; //!< Subtopology state for DataProducts
+    FileHandling::SubtopologyState fileHandling; //!< Subtopology state for FileHandling
+    const char* canInterface = "can0";           //!< Selected CAN interface for CSP
+    int i2cBus = 1;                              //!< I2C bus for sensors
+    const char* imageStorageDir = "/cf/images";  //!< Image storage directory
 };
 
 namespace PingEntries = ::PingEntries;
-
 }  // namespace BacSbc
 
-#endif  // BAC_SBC_TOPOLOGY_DEFS_HPP
+#endif

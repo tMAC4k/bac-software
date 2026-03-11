@@ -1,93 +1,101 @@
-// SPDX-License-Identifier: Apache-2.0
-//
-// BAC CubeSat — CamCapture Component Header
-//
-// Manages dual CSI cameras on the CM5 carrier board via libcamera.
-//   CAM0 — primary payload camera
-//   CAM1 — secondary / star tracker camera
-//
-// Images are stored as RAW frames in /cf/images/ with timestamp-based
-// filenames for unique identification and downlink ordering.
+// ======================================================================
+// \title  CamCapture.hpp
+// \author nate
+// \brief  hpp file for CamCapture component implementation class
+// ======================================================================
 
-#ifndef BAC_SBC_CAM_CAPTURE_HPP
-#define BAC_SBC_CAM_CAPTURE_HPP
+#ifndef BacSbc_CamCapture_HPP
+#define BacSbc_CamCapture_HPP
 
 #include "BacSbc/Components/CamCapture/CamCaptureComponentAc.hpp"
+
+//#include "config/FppConstantsAc.hpp"
 
 namespace BacSbc {
 
 class CamCapture final : public CamCaptureComponentBase {
   public:
-    /// Camera IDs
-    static constexpr U8 CAM_PRIMARY   = 0;  ///< Payload camera (CSI-2 cam0)
-    static constexpr U8 CAM_SECONDARY = 1;  ///< Star tracker (CSI-2 cam1)
-    static constexpr U8 CAM_COUNT     = 2;  ///< Total cameras
+    // ----------------------------------------------------------------------
+    // Component construction and destruction
+    // ----------------------------------------------------------------------
 
-    /// Maximum filename length for image paths.
-    static constexpr U32 MAX_FILENAME_LEN = 64;
+    //! Construct CamCapture object
+    CamCapture(const char* const compName  //!< The component name
+    );
 
-    /// Construct CamCapture component.
-    /// @param compName  component instance name
-    CamCapture(const char* compName);
-
-    /// Destroy CamCapture component — releases libcamera resources.
+    //! Destroy CamCapture object
     ~CamCapture();
 
-    /// Initialize libcamera, enumerate cameras, create storage directory.
-    /// @param storageDir  path for image storage (e.g. "/cf/images")
-    void initCameras(const char* storageDir);
+    //! Initialize libcamera, enumerate cameras, create storage directory.
+    //! @param storageDir  path for image storage (e.g. "/cf/images")
+    void configure(const char* storageDir);
 
   private:
-    // ------------------------------------------------------------------
-    // Command handlers
-    // ------------------------------------------------------------------
+    // ----------------------------------------------------------------------
+    // Handler implementations for typed input ports
+    // ----------------------------------------------------------------------
 
-    void CAPTURE_cmdHandler(FwOpcodeType opCode, U32 cmdSeq, U8 camId) override;
-    void SET_CAMERA_cmdHandler(FwOpcodeType opCode, U32 cmdSeq, U8 camId) override;
+    //! Handler implementation for schedIn
+    //!
+    //! Scheduler input
+    void schedIn_handler(FwIndexType portNum,  //!< The port number
+                         U32 context           //!< The call order
+                         ) override;
 
-    // ------------------------------------------------------------------
-    // Port handlers
-    // ------------------------------------------------------------------
+    //! Handler implementation for pingIn
+    //!
+    //! Health ping input
+    void pingIn_handler(FwIndexType portNum,  //!< The port number
+			U32 key               //!< The key value
+			) override;
 
-    /// Called by a 0.1 Hz rate group for periodic captures.
-    void schedIn_handler(FwIndexType portNum, U32 context) override;
+  private:
+    // ----------------------------------------------------------------------
+    // Handler implementations for commands
+    // ----------------------------------------------------------------------
 
-    /// Handle health ping.
-    void pingIn_handler(FwIndexType portNum, U32 key) override;
+    //! Handler implementation for command CAPTURE
+    //!
+    //! Trigger a single image capture.
+    //! @param camId  Camera to capture from (0 = primary, 1 = secondary)
+    void CAPTURE_cmdHandler(
+        FwOpcodeType opCode, //!< The opcode
+        U32 cmdSeq, //!< The command sequence number
+        Camera camId //!< Camera ID (0 = payload, 1 = star tracker)
+    ) override;
+
+    //! Handler implementation for command SET_CAMERA
+    //!
+    //! Select the active camera for scheduled captures.
+    //! @param camId  Camera to use for rate-group-triggered captures
+    void SET_CAMERA_cmdHandler(
+        FwOpcodeType opCode, //!< The opcode
+        U32 cmdSeq, //!< The command sequence number
+        Camera camId //!< Camera ID (0 = payload, 1 = star tracker)
+    ) override;
 
     // ------------------------------------------------------------------
     // Internal helpers
     // ------------------------------------------------------------------
 
-    /// Capture a single image from the specified camera.
-    /// @param camId  camera ID (0 or 1)
-    void doCapture(U8 camId);
-
-    /// Build a filename for the next image.
-    /// Format: <storageDir>/cam<camId>_<epoch>_<seq>.raw
-    /// @param camId   camera ID
-    /// @param buf     output buffer
-    /// @param bufLen  buffer length
-    void buildFilename(U8 camId, char* buf, U32 bufLen);
-
-    /// Ensure the storage directory exists (creates if needed).
-    /// @return true if directory exists or was created
-    bool ensureStorageDir();
+    //! Capture a single image from the specified camera.
+    //! @param camId  camera ID (0 or 1)
+    void doCapture(Camera camId);
 
     // ------------------------------------------------------------------
     // State
     // ------------------------------------------------------------------
 
-    U32 m_captureCount;     ///< Total images captured
-    U32 m_lastCaptureTime;  ///< Epoch seconds of last capture
-    U32 m_lastFileSize;     ///< Size of last captured image (bytes)
-    U8  m_activeCam;        ///< Camera used for scheduled captures
-    U32 m_seqNum;           ///< Monotonic image sequence number
+    U32 m_captureCount;     //!< Total images captured
+    U32 m_lastCaptureTime;  //!< Epoch seconds of last capture
+    U32 m_lastFileSize;     //!< Size of last captured image (bytes)
+    Camera m_activeCam;        //!< Camera used for scheduled captures
+    U32 m_seqNum;           //!< Monotonic image sequence number
 
-    char m_storageDir[MAX_FILENAME_LEN];  ///< Image storage path
-    bool m_camerasReady;    ///< libcamera init success flag
+    char m_storageDir[FileNameStringSize];  //!< Image storage path
+    bool m_camerasReady;    //!< libcamera init success flag
 };
 
 }  // namespace BacSbc
 
-#endif  // BAC_SBC_CAM_CAPTURE_HPP
+#endif

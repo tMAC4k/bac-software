@@ -1,16 +1,33 @@
-# SPDX-License-Identifier: Apache-2.0
+####
+# F Prime CMakeLists.txt:
 #
-# BAC CubeSat — CspBridge component build
+# SOURCES: list of source files (to be compiled)
+# AUTOCODER_INPUTS: list of files to be passed to the autocoders
+# DEPENDS: list of libraries that this module depends on
+#
+# More information in the F´ CMake API documentation:
+# https://fprime.jpl.nasa.gov/latest/docs/reference/api/cmake/API/
+#
+####
 
-set(SOURCE_FILES
-    "${CMAKE_CURRENT_LIST_DIR}/CspBridge.fpp"
-    "${CMAKE_CURRENT_LIST_DIR}/CspBridge.cpp"
+register_fprime_library(
+    AUTOCODER_INPUTS
+        "${CMAKE_CURRENT_LIST_DIR}/CspBridge.fpp"
+    SOURCES
+        "${CMAKE_CURRENT_LIST_DIR}/CspBridge.cpp"
 )
 
-register_fprime_module()
+# Shared BAC headers (CSP ports, node IDs, msg defs, I2C addrs)
+target_include_directories(${FPRIME_CURRENT_MODULE} PUBLIC "${FPRIME_PROJECT_ROOT}/../../shared/include")
 
-# Link libcsp when available (installed by Yocto libcsp recipe)
-if(LIBCSP_LIB)
-    get_module_name(${CMAKE_CURRENT_LIST_DIR})
-    target_link_libraries(${MODULE_NAME} PUBLIC ${LIBCSP_LIB})
-endif()
+### Unit Tests ###
+# register_fprime_ut(
+#     AUTOCODER_INPUTS
+#         "${CMAKE_CURRENT_LIST_DIR}/CspBridge.fpp"
+#     SOURCES
+#         "${CMAKE_CURRENT_LIST_DIR}/test/ut/CspBridgeTestMain.cpp"
+#         "${CMAKE_CURRENT_LIST_DIR}/test/ut/CspBridgeTester.cpp"
+#     DEPENDS
+#         STest # For rules-based testing
+#     UT_AUTO_HELPERS
+# )

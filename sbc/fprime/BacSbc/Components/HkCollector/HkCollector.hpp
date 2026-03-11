@@ -1,12 +1,11 @@
-// SPDX-License-Identifier: Apache-2.0
-//
-// BAC CubeSat — HkCollector Component Header
-//
-// Collects housekeeping telemetry from local I2C sensors (INA260, BNO086)
-// and MCU heartbeats forwarded by CspBridge.
+// ======================================================================
+// \title  HkCollector.hpp
+// \author nate
+// \brief  hpp file for HkCollector component implementation class
+// ======================================================================
 
-#ifndef BAC_SBC_HK_COLLECTOR_HPP
-#define BAC_SBC_HK_COLLECTOR_HPP
+#ifndef BacSbc_HkCollector_HPP
+#define BacSbc_HkCollector_HPP
 
 #include "BacSbc/Components/HkCollector/HkCollectorComponentAc.hpp"
 
@@ -20,64 +19,59 @@ namespace BacSbc {
 
 class HkCollector final : public HkCollectorComponentBase {
   public:
-    /// Construct HkCollector component.
-    /// @param compName  component instance name
+    //! Construct HkCollector component.
+    //! @param compName  component instance name
     HkCollector(const char* compName);
 
-    /// Destroy HkCollector component — closes I2C file descriptors.
+    //! Destroy HkCollector component — closes I2C file descriptors.
     ~HkCollector();
 
-    /// Open I2C file descriptors for the sensors.
-    /// @param i2cBus  I2C bus number (e.g. 1 for /dev/i2c-1)
-    void initSensors(int i2cBus);
+    //! Open I2C file descriptors for the sensors.
+    //! @param i2cBus  I2C bus number (e.g. 1 for /dev/i2c-1)
+    void configure(int i2cBus);
 
   private:
-    // ------------------------------------------------------------------
-    // Command handlers
-    // ------------------------------------------------------------------
+    // ----------------------------------------------------------------------
+    // Handler implementations for typed input ports
+    // ----------------------------------------------------------------------
 
-    void NOOP_cmdHandler(FwOpcodeType opCode, U32 cmdSeq) override;
-    void RESET_cmdHandler(FwOpcodeType opCode, U32 cmdSeq) override;
-    void POLL_SENSORS_cmdHandler(FwOpcodeType opCode, U32 cmdSeq) override;
+    //! Handler implementation for schedIn
+    //!
+    //! Scheduler input
+    void schedIn_handler(FwIndexType portNum,  //!< The port number
+                         U32 context           //!< The call order
+                         ) override;
 
-    // ------------------------------------------------------------------
-    // Port handlers
-    // ------------------------------------------------------------------
+    //! Handler implementation for pingIn
+    //!
+    //! Health ping input
+    void pingIn_handler(FwIndexType portNum,  //!< The port number
+			U32 key               //!< The key value
+			) override;
 
-    /// Called by the 1 Hz rate group.
-    void schedIn_handler(FwIndexType portNum, U32 context) override;
-
-    /// Handle health ping.
-    void pingIn_handler(FwIndexType portNum, U32 key) override;
-
-    // ------------------------------------------------------------------
-    // I2C sensor helpers
-    // ------------------------------------------------------------------
-
-    /// Read all local I2C sensors and write telemetry.
+    //! Read all local I2C sensors and write telemetry.
     void readSensors();
 
-    /// Read a single INA260 and populate voltage/current/power.
-    /// @param fd       I2C file descriptor (with slave address set)
-    /// @param name     Sensor name for error reporting
-    /// @param voltage  [out] voltage in millivolts
-    /// @param current  [out] current in milliamps (signed)
-    /// @param power    [out] power in milliwatts
-    /// @return true on success
-    bool readIna260(int fd, const char* name,
-                    U16& voltage, I16& current, U32& power);
+  private:
+    // ----------------------------------------------------------------------
+    // Handler implementations for commands
+    // ----------------------------------------------------------------------
 
-    /// Read BNO086 IMU quaternion and temperature.
-    /// @param fd   I2C file descriptor (with slave address set)
-    /// @return true on success
-    bool readBno086(int fd);
+    //! Handler implementation for command RESET_COUNTERS
+    //!
+    //! Reset all HK counters to zero.
+    void RESET_cmdHandler(
+        FwOpcodeType opCode, //!< The opcode
+        U32 cmdSeq //!< The command sequence number
+    ) override;
 
-    /// Read a 16-bit register from the I2C device.
-    /// @param fd   file descriptor
-    /// @param reg  register address
-    /// @param val  [out] register value (big-endian converted)
-    /// @return true on success
-    bool i2cReadReg16(int fd, U8 reg, U16& val);
+    //! Handler implementation for command RESET_COUNTERS
+    //!
+    //! Force an immediate sensor poll (outside normal rate group).
+    void POLL_SENSORS_cmdHandler(
+        FwOpcodeType opCode, //!< The opcode
+        U32 cmdSeq //!< The command sequence number
+    ) override;
 
     // ------------------------------------------------------------------
     // State
@@ -103,15 +97,10 @@ class HkCollector final : public HkCollectorComponentBase {
     // MCU heartbeat tracking
     U32 m_mcuHbCount;
 
-    // I2C file descriptors (-1 = not open)
-    int m_i2cFdMain;
-    int m_i2cFdAux;
-    int m_i2cFdImu;
-
     // Sensors initialized flag
     bool m_sensorsReady;
 };
 
-}  // namespace BacSbc
+}
 
-#endif  // BAC_SBC_HK_COLLECTOR_HPP
+#endif

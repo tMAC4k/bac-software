@@ -1,20 +1,12 @@
-// SPDX-License-Identifier: Apache-2.0
-//
-// BAC CubeSat — CspBridge Component Implementation
-//
-// Bridges CSP traffic between the CAN bus and F Prime.  The RX path runs
-// a dedicated child task that blocks on csp_accept(); the TX path is
-// called synchronously from F Prime port invocations.
-//
-// libcsp calls are guarded by BAC_HAS_LIBCSP so the component compiles
-// in stub mode for native (x86) development builds where libcsp is not
-// installed.  On the Yocto target image libcsp is provided by the
-// libcsp_git.bb recipe.
+// ======================================================================
+// \title  CspBridge.cpp
+// \author nate
+// \brief  cpp file for CspBridge component implementation class
+// ======================================================================
 
 #include "CspBridge.hpp"
 #include <Fw/Logger/Logger.hpp>
 #include <Fw/Types/String.hpp>
-#include <cstring>
 
 #ifdef BAC_HAS_LIBCSP
 extern "C" {
@@ -27,10 +19,10 @@ extern "C" {
 namespace BacSbc {
 
 // ------------------------------------------------------------------
-// Construction / destruction
+// Component construction and destruction
 // ------------------------------------------------------------------
 
-CspBridge::CspBridge(const char* compName)
+CspBridge ::CspBridge(const char* compName)
     : CspBridgeComponentBase(compName),
       m_rxCount(0),
       m_txCount(0),
@@ -43,17 +35,12 @@ CspBridge::CspBridge(const char* compName)
     std::memset(m_lastHeartbeatSeq, 0, sizeof(m_lastHeartbeatSeq));
 }
 
-CspBridge::~CspBridge()
+CspBridge ::~CspBridge()
 {
     m_running = false;
-    // RX task will exit on next csp_accept() timeout
 }
 
-// ------------------------------------------------------------------
-// Public methods
-// ------------------------------------------------------------------
-
-void CspBridge::initCsp(const char* canInterface)
+void CspBridge ::configure(const char* canInterface)
 {
 #ifdef BAC_HAS_LIBCSP
     // Initialize libcsp core
@@ -93,7 +80,7 @@ void CspBridge::initCsp(const char* canInterface)
     this->log_ACTIVITY_HI_CONNECTED();
 #else
     (void)canInterface;
-    Fw::Logger::log("CspBridge: libcsp not available — stub mode\n");
+    Fw::Logger::log("CspBridge: libcsp not available - stub mode\n");
     this->log_ACTIVITY_HI_CONNECTED();
 #endif
 }
@@ -102,13 +89,13 @@ void CspBridge::initCsp(const char* canInterface)
 // CSP RX child task
 // ------------------------------------------------------------------
 
-void CspBridge::rxTaskEntry(void* ptr)
+void CspBridge ::rxTaskEntry(void* ptr)
 {
     FW_ASSERT(ptr != nullptr);
     static_cast<CspBridge*>(ptr)->rxTaskLoop();
 }
 
-void CspBridge::rxTaskLoop()
+void CspBridge ::rxTaskLoop()
 {
 #ifdef BAC_HAS_LIBCSP
     csp_socket_t sock;
@@ -145,7 +132,7 @@ void CspBridge::rxTaskLoop()
 // Packet routing
 // ------------------------------------------------------------------
 
-void CspBridge::handleCspPacket(
+void CspBridge ::handleCspPacket(
     U8 srcNode, U8 dstPort,
     const U8* data, U32 size)
 {
@@ -169,7 +156,7 @@ void CspBridge::handleCspPacket(
     }
 }
 
-void CspBridge::handleHeartbeat(
+void CspBridge ::handleHeartbeat(
     U8 srcNode, const U8* data, U32 size)
 {
     if (size < sizeof(struct bac_heartbeat_msg)) {
@@ -188,7 +175,7 @@ void CspBridge::handleHeartbeat(
                     srcNode, hb->node_state, hb->uptime_s, hb->seq);
 }
 
-void CspBridge::handleHkPacket(
+void CspBridge ::handleHkPacket(
     U8 srcNode, const U8* data, U32 size)
 {
     if (size < sizeof(struct bac_hk_tlm)) {
@@ -200,7 +187,7 @@ void CspBridge::handleHkPacket(
     Fw::Logger::log("CspBridge: HK from node %d (%u bytes)\n", srcNode, size);
 }
 
-void CspBridge::handleFdirAlert(
+void CspBridge ::handleFdirAlert(
     U8 srcNode, const U8* data, U32 size)
 {
     if (size < sizeof(struct bac_fdir_alert)) {
@@ -218,7 +205,7 @@ void CspBridge::handleFdirAlert(
     this->log_WARNING_HI_ERROR(Fw::String(msg));
 }
 
-void CspBridge::handlePowerAlert(
+void CspBridge ::handlePowerAlert(
     U8 srcNode, const U8* data, U32 size)
 {
     if (size < sizeof(struct bac_pwr_alert)) {
@@ -241,7 +228,7 @@ void CspBridge::handlePowerAlert(
 // TX path
 // ------------------------------------------------------------------
 
-bool CspBridge::sendCspPacket(
+bool CspBridge ::sendCspPacket(
     U8 dstNode, U8 dstPort,
     const U8* data, U32 size)
 {
@@ -293,16 +280,12 @@ bool CspBridge::sendCspPacket(
 #endif
 }
 
-// ------------------------------------------------------------------
-// Port handlers
-// ------------------------------------------------------------------
+// ----------------------------------------------------------------------
+// Handler implementations for typed input ports
+// ----------------------------------------------------------------------
 
-void CspBridge::schedIn_handler(
-    FwIndexType portNum, U32 context)
+void CspBridge ::schedIn_handler(FwIndexType portNum, U32 context)
 {
-    (void)portNum;
-    (void)context;
-
     // Emit telemetry channels
     this->tlmWrite_rxCount(m_rxCount);
     this->tlmWrite_txCount(m_txCount);
@@ -310,27 +293,16 @@ void CspBridge::schedIn_handler(
     this->tlmWrite_lastRxNode(m_lastRxNode);
 }
 
-void CspBridge::pingIn_handler(
-    FwIndexType portNum, U32 key)
+void CspBridge ::pingIn_handler(FwIndexType portNum, U32 key)
 {
-    (void)portNum;
     this->pingOut_out(0, key);
 }
 
-// ------------------------------------------------------------------
-// Command handlers
-// ------------------------------------------------------------------
+// ----------------------------------------------------------------------
+// Handler implementations for commands
+// ----------------------------------------------------------------------
 
-void CspBridge::NOOP_cmdHandler(
-    FwOpcodeType opCode, U32 cmdSeq)
-{
-    Fw::Logger::log("CspBridge: NOOP\n");
-    this->cmdResponse_out(opCode, cmdSeq, Fw::CmdResponse::OK);
-}
-
-void CspBridge::RESET_COUNTERS_cmdHandler(
-    FwOpcodeType opCode, U32 cmdSeq)
-{
+void CspBridge ::RESET_COUNTERS_cmdHandler(FwOpcodeType opCode, U32 cmdSeq) {
     m_rxCount = 0;
     m_txCount = 0;
     m_errCount = 0;
@@ -341,8 +313,7 @@ void CspBridge::RESET_COUNTERS_cmdHandler(
     this->tlmWrite_errCount(m_errCount);
     this->tlmWrite_lastRxNode(m_lastRxNode);
 
-    Fw::Logger::log("CspBridge: counters reset\n");
     this->cmdResponse_out(opCode, cmdSeq, Fw::CmdResponse::OK);
 }
 
-}  // namespace BacSbc
+}
