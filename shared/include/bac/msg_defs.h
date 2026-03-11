@@ -57,6 +57,14 @@ enum bac_pwr_alert_type {
 	BAC_PWR_OVER_TEMP     = 3,
 };
 
+/** Power rail identifiers (bacBus v4r1). */
+enum bac_pwr_rail {
+	BAC_RAIL_3V3_MAIN = 0,  /**< Regulated 3.3 V (pins 24–29)       */
+	BAC_RAIL_3V3_AUX  = 1,  /**< Always-on auxiliary 3.3 V (pin 35)  */
+	BAC_RAIL_VBAT     = 2,  /**< Raw battery voltage (pins 38–41)    */
+	BAC_RAIL_5V_MAIN  = 3,  /**< Regulated 5 V (pins 64–67)          */
+};
+
 /* ------------------------------------------------------------------ */
 /*  Heartbeat (BAC_PORT_HEARTBEAT — 11 bytes)                         */
 /* ------------------------------------------------------------------ */
@@ -79,7 +87,7 @@ struct __attribute__((packed)) bac_heartbeat_msg {
 /* ------------------------------------------------------------------ */
 
 /**
- * @brief Basic housekeeping telemetry packet (23 bytes).
+ * @brief Basic housekeeping telemetry packet (24 bytes).
  *
  * Lightweight HK for quick status polling. All MCU nodes support this.
  */
@@ -194,7 +202,7 @@ struct __attribute__((packed)) bac_time_msg {
  */
 struct __attribute__((packed)) bac_pwr_alert {
 	uint8_t  alert_type;   /**< Alert type (enum bac_pwr_alert_type)      */
-	uint8_t  rail_id;      /**< Power rail identifier                     */
+	uint8_t  rail_id;      /**< Power rail (enum bac_pwr_rail)             */
 	uint16_t measured_mV;  /**< Measured voltage in millivolts             */
 	uint16_t threshold_mV; /**< Configured threshold in millivolts         */
 	uint32_t timestamp_s;  /**< Seconds since boot                        */
