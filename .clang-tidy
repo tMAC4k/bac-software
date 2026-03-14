@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# clang-tidy configuration for BAC flight software
+#
+# Standards enforced:
+#   CERT-C            — cert-*              (SEI secure coding)
+#   Bugprone patterns — bugprone-*           (common bug patterns)
+#   Clang SA          — clang-analyzer-*     (path-sensitive analysis)
+#   Performance       — performance-*        (unnecessary copies, etc.)
+#
+# Suppressed checks that conflict with Zephyr/RTOS patterns:
+#   bugprone-easily-swappable-parameters  — Zephyr APIs have many same-type params
+#   bugprone-reserved-identifier          — Zephyr macros use __ prefixes
+#   cert-dcl37-c, cert-dcl51-cpp          — same as reserved-identifier
+#   clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling
+#       — memset/memcpy are standard in embedded C
+#   readability-identifier-naming         — Zephyr macros (LOG_MODULE_REGISTER,
+#       K_THREAD_STACK_DEFINE, DEVICE_DT_GET, etc.) are UPPER_CASE invocations
+#       that get misidentified as function calls
+
+---
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-reserved-identifier,
+  cert-*,
+  -cert-dcl37-c,
+  -cert-dcl51-cpp,
+  clang-analyzer-*,
+  -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling,
+  performance-*,
+
+WarningsAsErrors: >
+  bugprone-*,
+  cert-*,
+  clang-analyzer-*,
+
+HeaderFilterRegex: 'flight-segment/app/src/.*'
