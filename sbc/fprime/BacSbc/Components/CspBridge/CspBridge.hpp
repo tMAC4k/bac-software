@@ -1,70 +1,79 @@
-// SPDX-License-Identifier: Apache-2.0
-//
-// BAC CubeSat — CspBridge Component Header
-//
-// Bridges CSP traffic between the CAN bus (MCU nodes) and the F Prime
-// component framework.  Uses libcsp with SocketCAN backend.
+// ======================================================================
+// \title  CspBridge.hpp
+// \author nate
+// \brief  hpp file for CspBridge component implementation class
+// ======================================================================
 
-#ifndef BAC_SBC_CSP_BRIDGE_HPP
-#define BAC_SBC_CSP_BRIDGE_HPP
+#ifndef BacSbc_CspBridge_HPP
+#define BacSbc_CspBridge_HPP
 
-#include "BacSbc/Components/CspBridge/CspBridgeComponentAc.hpp"
 #include <Os/Task.hpp>
+#include "BacSbc/Components/CspBridge/CspBridgeComponentAc.hpp"
 
 extern "C" {
 #include <bac/csp_ports.h>
-#include <bac/node_ids.h>
 #include <bac/msg_defs.h>
+#include <bac/node_ids.h>
 }
 
 namespace BacSbc {
 
 class CspBridge final : public CspBridgeComponentBase {
   public:
-    /// Maximum number of CSP nodes tracked for heartbeat monitoring.
+    //! Maximum number of CSP nodes tracked for heartbeat monitoring.
     static constexpr U32 MAX_NODES = 32;
 
-    /// Heartbeat timeout — if no heartbeat for this many seconds, node is lost.
+    //! Heartbeat timeout — if no heartbeat for this many seconds, node is lost.
     static constexpr U32 HEARTBEAT_TIMEOUT_S = 5;
 
-    /// CSP RX accept/read timeout in milliseconds.
+    //! CSP RX accept/read timeout in milliseconds.
     static constexpr U32 CSP_RX_TIMEOUT_MS = 1000;
 
-    /// CSP socket listen backlog.
+    //! CSP socket listen backlog.
     static constexpr U32 CSP_CONN_BACKLOG = 10;
 
-    /// Construct CspBridge component.
-    /// @param compName  component instance name
-    CspBridge(const char* compName);
+    //! Construct CamCapture object
+    CspBridge(const char* const compName  //!< The component name
+    );
 
-    /// Destroy CspBridge component.
+    //! Destroy CspBridge component.
     ~CspBridge();
 
-    /// Initialize libcsp and open the SocketCAN interface.
-    /// Called after component construction and port connection.
-    /// @param canInterface  SocketCAN interface name (e.g. "can0")
-    void initCsp(const char* canInterface);
+    //! Initialize libcsp and open the SocketCAN interface.
+    //! Called after component construction and port connection.
+    //! @param canInterface  SocketCAN interface name (e.g. "can0")
+    void configure(const char* canInterface);
 
   private:
-    // ------------------------------------------------------------------
-    // Command handlers (generated base class dispatches to these)
-    // ------------------------------------------------------------------
+    // ----------------------------------------------------------------------
+    // Handler implementations for typed input ports
+    // ----------------------------------------------------------------------
 
-    /// Handle NOOP command.
-    void NOOP_cmdHandler(FwOpcodeType opCode, U32 cmdSeq) override;
+    //! Handler implementation for schedIn
+    //!
+    //! Scheduler input
+    void schedIn_handler(FwIndexType portNum,  //!< The port number
+                         U32 context           //!< The call order
+                         ) override;
 
-    /// Handle RESET_COUNTERS command.
-    void RESET_COUNTERS_cmdHandler(FwOpcodeType opCode, U32 cmdSeq) override;
+    //! Handler implementation for pingIn
+    //!
+    //! Health ping input
+    void pingIn_handler(FwIndexType portNum,  //!< The port number
+                        U32 key               //!< The key value
+                        ) override;
 
-    // ------------------------------------------------------------------
-    // Port handlers
-    // ------------------------------------------------------------------
+  private:
+    // ----------------------------------------------------------------------
+    // Handler implementations for commands
+    // ----------------------------------------------------------------------
 
-    /// Handle schedule input — emit telemetry channels.
-    void schedIn_handler(FwIndexType portNum, U32 context) override;
-
-    /// Handle health ping — echo key back to prove liveness.
-    void pingIn_handler(FwIndexType portNum, U32 key) override;
+    //! Handler implementation for command RESET_COUNTERS
+    //!
+    //! Reset all bridge counters to zero.
+    void RESET_COUNTERS_cmdHandler(FwOpcodeType opCode,  //!< The opcode
+                                   U32 cmdSeq            //!< The command sequence number
+                                   ) override;
 
     // ------------------------------------------------------------------
     // CSP RX child task
@@ -104,20 +113,20 @@ class CspBridge final : public CspBridgeComponentBase {
     bool sendCspPacket(U8 dstNode, U8 dstPort, const U8* data, U32 size);
 
     // ------------------------------------------------------------------
-    // Internal state
+    // State
     // ------------------------------------------------------------------
 
-    U32 m_rxCount;          ///< Packets received from CSP
-    U32 m_txCount;          ///< Packets sent to CSP
-    U32 m_errCount;         ///< Cumulative error counter
-    U8  m_lastRxNode;       ///< CSP node of last received packet
+    U32 m_rxCount;    //!< Packets received from CSP
+    U32 m_txCount;    //!< Packets sent to CSP
+    U32 m_errCount;   //!< Cumulative error counter
+    U8 m_lastRxNode;  //!< CSP node of last received packet
 
-    Os::Task m_rxTask;      ///< RX child task handle
-    bool m_running;         ///< RX task run flag
-    bool m_cspInitialized;  ///< libcsp init success flag
+    Os::Task m_rxTask;      //!< RX child task handle
+    bool m_running;         //!< RX task run flag
+    bool m_cspInitialized;  //!< libcsp init success flag
 
-    /// Last heartbeat uptime per node (0 = never seen).
-    /// Used for FDIR — detect node loss when heartbeats stop.
+    //! Last heartbeat uptime per node (0 = never seen).
+    //! Used for FDIR - detect node loss when heartbeats stop.
     U32 m_lastHeartbeatSeq[MAX_NODES];
 };
 
