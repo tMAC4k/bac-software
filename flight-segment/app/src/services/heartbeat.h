@@ -47,4 +47,14 @@ uint32_t bac_heartbeat_get_seq(void);
  */
 uint32_t bac_heartbeat_get_rx_gaps(void);
 
+/**
+ * Callback invoked on each successful heartbeat reception.
+ */
+typedef void (*bac_heartbeat_rx_cb_t)(uint32_t seq);
+
+/**
+ * Register a callback for each received heartbeat.
+ */
+void bac_heartbeat_set_rx_cb(bac_heartbeat_rx_cb_t cb);
+
 #endif /* BAC_SERVICES_HEARTBEAT_H */
