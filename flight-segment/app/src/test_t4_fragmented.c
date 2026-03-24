@@ -7,109 +7,137 @@
 #include <string.h>
 
 #include <zephyr/kernel.h>
+#include <zephyr/drivers/gpio.h>
 #include <zephyr/logging/log.h>
 
 LOG_MODULE_REGISTER(test_t4, CONFIG_LOG_DEFAULT_LEVEL);
 
-#define T4_REQUEST_COUNT    5
 #define T4_REQUEST_TIMEOUT  5000 /* ms */
-#define T4_REQUEST_INTERVAL K_SECONDS(3)
+#define T4_REQUEST_INTERVAL K_SECONDS(2)
+
+static const struct gpio_dt_spec t4_led = GPIO_DT_SPEC_GET_OR(DT_ALIAS(led0), gpios, {0});
+
+/* Result struct readable via debugger */
+volatile struct {
+	uint32_t magic;
+	uint32_t requests;
+	uint32_t success;
+	uint32_t fail;
+	uint32_t passed;
+} t4_result;
+
+/*
+ * LED rising wave: blinks accelerate to show fragments arriving,
+ * then a clean OFF gap before next cycle.
+ *
+ * Pattern: slow blink → faster → fastest → OFF
+ * Visually looks like data "filling up".
+ */
+static void led_wave(void)
+{
+	/* 9 blinks, each faster than the last */
+	const uint32_t delays[] = {120, 100, 80, 60, 50, 40, 30, 20, 15};
+
+	for (int i = 0; i < 9; i++) {
+		gpio_pin_set_dt(&t4_led, 1);
+		k_sleep(K_MSEC(delays[i]));
+		gpio_pin_set_dt(&t4_led, 0);
+		k_sleep(K_MSEC(delays[i]));
+	}
+}
 
 static void t4_server(void)
 {
-	LOG_INF("T4 Server: starting HK service");
+	LOG_INF("T4 Server: HK service — LED bursts on each 64-byte response");
 	bac_hk_server_start();
 
-	/* Server runs indefinitely */
-	k_sleep(K_FOREVER);
+	/* Server LED: OFF while idle, brief flash when client requests arrive.
+	 * Since HK server runs in its own thread, we just keep LED off here.
+	 * The server thread doesn't have LED access, so we do a slow "alive" blink.
+	 */
+	while (1) {
+		/* Dim slow pulse — server alive and waiting */
+		gpio_pin_set_dt(&t4_led, 1);
+		k_sleep(K_MSEC(50));
+		gpio_pin_set_dt(&t4_led, 0);
+		k_sleep(K_MSEC(2950));
+	}
 }
 
 static void t4_client(void)
 {
 	struct bac_hk_packet received;
 	struct bac_hk_packet expected;
+	uint32_t round = 0;
 	uint32_t success = 0;
+	uint32_t fail = 0;
 	int ret;
 
-	LOG_INF("T4 Client: requesting HK from node %d, %d attempts", CONFIG_BAC_PEER_ADDRESS,
-		T4_REQUEST_COUNT);
+	LOG_INF("T4 Client: requesting 64-byte HK from node %d (infinite)",
+		CONFIG_BAC_PEER_ADDRESS);
+	LOG_INF("LED: burst of 9 blinks = 9 CAN fragments received OK");
 
-	/* Brief delay to let server start */
 	k_sleep(K_SECONDS(2));
 
-	for (int i = 0; i < T4_REQUEST_COUNT; i++) {
+	while (1) {
+		round++;
 		memset(&received, 0, sizeof(received));
 
 		ret = bac_hk_request(CONFIG_BAC_PEER_ADDRESS, &received, T4_REQUEST_TIMEOUT);
 		if (ret != 0) {
-			LOG_ERR("HK request %d/%d failed: %d", i + 1, T4_REQUEST_COUNT, ret);
-			k_sleep(T4_REQUEST_INTERVAL);
-			continue;
+			fail++;
+			LOG_ERR("HK request %u failed: %d", round, ret);
+			/* Error: triple long blink */
+			for (int b = 0; b < 3; b++) {
+				gpio_pin_set_dt(&t4_led, 1);
+				k_sleep(K_MSEC(200));
+				gpio_pin_set_dt(&t4_led, 0);
+				k_sleep(K_MSEC(200));
+			}
+			goto update;
 		}
 
-		/* Build expected packet for comparison */
+		/* Verify packet */
 		bac_hk_fill_mock(&expected);
 
-		/* Compare static fields (skip uptime/rtc which change) */
-		bool match = true;
-
-		if (fabsf(received.mcu_temp - expected.mcu_temp) > 1e-5f) {
-			LOG_ERR("  mcu_temp mismatch: %.1f != %.1f", (double)received.mcu_temp,
-				(double)expected.mcu_temp);
-			match = false;
-		}
-		if (received.node_state != expected.node_state) {
-			LOG_ERR("  node_state mismatch: %u != %u", received.node_state,
-				expected.node_state);
-			match = false;
-		}
-		if (received.gnss_fix != expected.gnss_fix) {
-			LOG_ERR("  gnss_fix mismatch: %u != %u", received.gnss_fix,
-				expected.gnss_fix);
-			match = false;
-		}
-		if (fabsf(received.bus_voltage - expected.bus_voltage) > 1e-5f) {
-			LOG_ERR("  bus_voltage mismatch");
-			match = false;
-		}
-		if (fabsf(received.imu_quat[0] - expected.imu_quat[0]) > 1e-5f) {
-			LOG_ERR("  imu_quat[0] mismatch");
-			match = false;
-		}
-
-		/* Verify total packet size was correct */
-		LOG_INF("HK %d/%d: size=%zu, temp=%.1f, state=%u, "
-			"voltage=%.2f V, current=%.3f A",
-			i + 1, T4_REQUEST_COUNT, sizeof(struct bac_hk_packet),
-			(double)received.mcu_temp, received.node_state,
-			(double)received.bus_voltage, (double)received.bus_current);
+		bool match = (fabsf(received.mcu_temp - expected.mcu_temp) < 1e-5f) &&
+			     (received.node_state == expected.node_state) &&
+			     (received.gnss_fix == expected.gnss_fix) &&
+			     (fabsf(received.bus_voltage - expected.bus_voltage) < 1e-5f) &&
+			     (fabsf(received.imu_quat[0] - expected.imu_quat[0]) < 1e-5f);
 
 		if (match) {
 			success++;
-			LOG_INF("  Verified OK (64-byte fragmented transfer)");
+			/* Success: accelerating wave (slow→fast = fragments filling up) */
+			led_wave();
 		} else {
-			LOG_ERR("  Verification FAILED");
+			fail++;
+			LOG_ERR("HK request %u: verification FAILED", round);
 		}
 
+		if ((round % 5) == 0) {
+			LOG_INF("T4: round=%u ok=%u fail=%u temp=%.1f V=%.2f", round, success, fail,
+				(double)received.mcu_temp, (double)received.bus_voltage);
+		}
+
+	update:
+		t4_result.requests = round;
+		t4_result.success = success;
+		t4_result.fail = fail;
+		t4_result.passed = (fail == 0) ? 1 : 0;
+		t4_result.magic = 0xBAC0CAFE;
+
 		k_sleep(T4_REQUEST_INTERVAL);
-	}
-
-	LOG_INF("=== T4 Results ===");
-	LOG_INF("Success: %u/%d", success, T4_REQUEST_COUNT);
-	/* CSP CFP uses 4-byte header per CAN frame, leaving 4 bytes payload */
-	LOG_INF("Packet size: %zu bytes (CAN frames: ~%zu)", sizeof(struct bac_hk_packet),
-		(sizeof(struct bac_hk_packet) + 3) / 4);
-
-	if (success == T4_REQUEST_COUNT) {
-		LOG_INF("T4 PASS");
-	} else {
-		LOG_ERR("T4 FAIL: %u/%d transfers verified", success, T4_REQUEST_COUNT);
 	}
 }
 
 void test_t4_run(void)
 {
-	LOG_INF("=== T4: Fragmented HK (64-byte) Test ===");
+	LOG_INF("=== T4: Fragmented HK 64-byte (infinite, LED visual) ===");
+
+	if (gpio_is_ready_dt(&t4_led)) {
+		gpio_pin_configure_dt(&t4_led, GPIO_OUTPUT_INACTIVE);
+	}
 
 	if (IS_ENABLED(CONFIG_BAC_NODE_ROLE_SERVER)) {
 		t4_server();
