@@ -37,25 +37,36 @@ LOG_MODULE_REGISTER(main, CONFIG_LOG_DEFAULT_LEVEL);
 
 static const struct gpio_dt_spec led = GPIO_DT_SPEC_GET_OR(DT_ALIAS(led0), gpios, {0});
 
-static void blink_led(void)
+static void led_blink_entry(void *p1, void *p2, void *p3)
 {
+	ARG_UNUSED(p1);
+	ARG_UNUSED(p2);
+	ARG_UNUSED(p3);
+
+	/* T2+ tests control LED directly — don't touch it here */
+	if (IS_ENABLED(CONFIG_BAC_TEST_T2) || IS_ENABLED(CONFIG_BAC_TEST_T3) ||
+	    IS_ENABLED(CONFIG_BAC_TEST_T4) || IS_ENABLED(CONFIG_BAC_TEST_T5)) {
+		return;
+	}
+
 	if (!gpio_is_ready_dt(&led)) {
 		return;
 	}
 
 	if (gpio_pin_configure_dt(&led, GPIO_OUTPUT_ACTIVE) != 0) {
-		LOG_WRN("LED configure failed — skipping blink");
 		return;
 	}
 
-	/* Blink 3 times to indicate boot */
-	for (int i = 0; i < 3; i++) {
+	/* Server (node_a) = 1000 ms slow blink, Client (node_b) = 250 ms fast blink */
+	uint32_t interval = IS_ENABLED(CONFIG_BAC_NODE_ROLE_SERVER) ? 1000 : 250;
+
+	while (1) {
 		(void)gpio_pin_toggle_dt(&led);
-		k_sleep(K_MSEC(200));
-		(void)gpio_pin_toggle_dt(&led);
-		k_sleep(K_MSEC(200));
+		k_sleep(K_MSEC(interval));
 	}
 }
+
+K_THREAD_DEFINE(led_blink_tid, 512, led_blink_entry, NULL, NULL, NULL, 14, 0, 0);
 
 int main(void)
 {
@@ -66,7 +77,7 @@ int main(void)
 	LOG_INF("Role: %s", IS_ENABLED(CONFIG_BAC_NODE_ROLE_SERVER) ? "SERVER" : "CLIENT");
 	LOG_INF("========================================");
 
-	blink_led();
+	/* LED blink thread started automatically by K_THREAD_DEFINE */
 
 	/* T1 uses raw CAN — no CSP init needed */
 #ifdef CONFIG_LIBCSP

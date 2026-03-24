@@ -15,6 +15,15 @@ LOG_MODULE_REGISTER(test_t1, CONFIG_LOG_DEFAULT_LEVEL);
 #define T1_TX_INTERVAL K_MSEC(100)
 #define T1_RX_TIMEOUT  K_SECONDS(15)
 
+/* Result struct readable via debugger (fixed address via volatile) */
+volatile struct {
+	uint32_t magic; /* 0xBAC0CAFE when test done */
+	uint32_t tx_sent;
+	uint32_t tx_errors;
+	uint32_t rx_received;
+	uint32_t passed; /* 1 = pass, 0 = fail */
+} t1_result;
+
 static const struct device *const can_dev = DEVICE_DT_GET(DT_CHOSEN(zephyr_canbus));
 
 static atomic_t rx_count;
@@ -57,10 +66,14 @@ static void t1_server(void)
 
 	if (k_sem_take(&rx_done, T1_RX_TIMEOUT) == 0) {
 		LOG_INF("T1 PASS: received %ld/%d frames", atomic_get(&rx_count), T1_FRAME_COUNT);
+		t1_result.passed = 1;
 	} else {
 		LOG_ERR("T1 FAIL: received %ld/%d frames (timeout)", atomic_get(&rx_count),
 			T1_FRAME_COUNT);
+		t1_result.passed = 0;
 	}
+	t1_result.rx_received = (uint32_t)atomic_get(&rx_count);
+	t1_result.magic = 0xBAC0CAFE;
 
 	can_remove_rx_filter(can_dev, filter_id);
 }
@@ -96,6 +109,11 @@ static void t1_client(void)
 	}
 
 	LOG_INF("T1 Client: sent %d frames, %u errors", T1_FRAME_COUNT, err_count);
+
+	t1_result.tx_sent = T1_FRAME_COUNT;
+	t1_result.tx_errors = err_count;
+	t1_result.passed = (err_count == 0) ? 1 : 0;
+	t1_result.magic = 0xBAC0CAFE;
 
 	if (err_count == 0) {
 		LOG_INF("T1 Client: PASS — all frames sent");
