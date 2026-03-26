@@ -4,7 +4,7 @@
  * WeAct STM32F405RGT6 Core Board
  *
  * STM32F405RGT6 SoC, HSE 8 MHz, 1 MB flash, 192 KB SRAM.
- * User LED on PC13 (active low).
+ * User LED on PB2 (active high).
  * User button on PA0.
  * CAN1 on PB8/PB9 via external SN65HVD230 transceiver.
  * Console on USART1 (PA9/PA10).
