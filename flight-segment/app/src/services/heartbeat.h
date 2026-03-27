@@ -6,13 +6,8 @@
 #include <stdint.h>
 #include <zephyr/toolchain.h>
 
-/** CSP port for heartbeat service (SDD-001 §5). */
-#define BAC_CSP_PORT_HEARTBEAT 8
-
-/** Node operating state (SDD-001 §4). */
-enum bac_node_state {
-	BAC_NODE_NOMINAL = 1,
-};
+#include <bac/csp_ports.h>
+#include <bac/msg_defs.h>
 
 /** Heartbeat payload — broadcast periodically by each node. */
 struct bac_heartbeat {
