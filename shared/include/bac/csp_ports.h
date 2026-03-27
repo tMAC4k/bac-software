@@ -27,7 +27,7 @@
 /* CSP_BUF_FREE  5   Free buffers                                           */
 /* CSP_UPTIME    6   Uptime                                                 */
 
-/* --- BAC application services (8-19) — per TN-001 Appendix B --- */
+/* --- BAC application services (8-18) — per TN-001 Appendix B --- */
 #define BAC_PORT_HEARTBEAT   8  /**< Heartbeat / node-alive broadcast      */
 #define BAC_PORT_SYNC        9  /**< SYNC — measurement trigger broadcast  */
 #define BAC_PORT_TIME       10  /**< Time distribution (SBC → MCU nodes)   */
