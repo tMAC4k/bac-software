@@ -24,7 +24,7 @@ void bac_hk_fill_mock(struct bac_hk_packet *pkt)
 
 	pkt->mcu_temp = 25.5f;
 	pkt->uptime = k_uptime_get_32() / 1000;
-	pkt->node_state = BAC_NODE_NOMINAL;
+	pkt->node_state = BAC_STATE_NOMINAL;
 	pkt->can_errors = 0;
 	pkt->gnss_fix = BAC_GNSS_FIX_3D;
 	pkt->gnss_lat = 51.4934; /* Mock: London */
@@ -51,8 +51,8 @@ static void hk_server_task(void *p1, void *p2, void *p3)
 	csp_packet_t *req;
 	csp_packet_t *resp;
 
-	if (csp_bind(&sock, BAC_CSP_PORT_HK) != CSP_ERR_NONE) {
-		LOG_ERR("HK server: bind failed on port %d", BAC_CSP_PORT_HK);
+	if (csp_bind(&sock, BAC_PORT_HK) != CSP_ERR_NONE) {
+		LOG_ERR("HK server: bind failed on port %d", BAC_PORT_HK);
 		return;
 	}
 	if (csp_listen(&sock, 5) != CSP_ERR_NONE) {
@@ -60,7 +60,7 @@ static void hk_server_task(void *p1, void *p2, void *p3)
 		return;
 	}
 
-	LOG_INF("HK server started on port %d", BAC_CSP_PORT_HK);
+	LOG_INF("HK server started on port %d", BAC_PORT_HK);
 
 	while (1) {
 		conn = csp_accept(&sock, CSP_MAX_TIMEOUT);
@@ -102,7 +102,7 @@ int bac_hk_request(uint8_t peer_addr, struct bac_hk_packet *out, uint32_t timeou
 	csp_packet_t *req;
 	csp_packet_t *resp;
 
-	conn = csp_connect(CSP_PRIO_NORM, peer_addr, BAC_CSP_PORT_HK, timeout_ms, CSP_O_NONE);
+	conn = csp_connect(CSP_PRIO_NORM, peer_addr, BAC_PORT_HK, timeout_ms, CSP_O_NONE);
 	if (conn == NULL) {
 		LOG_ERR("HK request: connect to node %d failed", peer_addr);
 		return -ECONNREFUSED;
