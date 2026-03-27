@@ -14,6 +14,7 @@ PoC validation phase — CSP over CAN on STM32F405 hardware.
 | [Protocol Trade Study](docs/BAC-FSW-TN-001.md) | BAC-FSW-TN-001 | SpaceCAN vs CSP evaluation and recommendation |
 | [PoC Test Procedure](docs/BAC-FSW-TP-001.md) | BAC-FSW-TP-001 | Hardware setup, build instructions, test procedures |
 | [Code Quality Guide](docs/BAC-FSW-QA-001.md) | BAC-FSW-QA-001 | Coding standards (MISRA-C, CERT-C, JPL), static analysis, hooks |
+| [Renode MCU Simulation](renode/README.md) | — | Platform, scripts, and Robot Framework tests for hardware-free simulation |
 
 ## Development Sequence
 
@@ -22,4 +23,4 @@ PoC validation phase — CSP over CAN on STM32F405 hardware.
 3. **Zephyr workspace + PoC validation** (current) — see TP-001
 4. **Protocol implementation** — heartbeat, time sync, housekeeping, telecommand
 5. **Application integration** — node-specific tasks, FDIR, mode management
-6. **Simulation and testing** — vCAN, SIL, HIL, dev kit
+6. **Simulation and testing** — Renode (MCU), vCAN, SIL, HIL, dev kit
