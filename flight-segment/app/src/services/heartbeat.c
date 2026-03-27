@@ -23,6 +23,7 @@ static struct k_thread hb_rx_thread;
 static atomic_t tx_seq;
 static atomic_t rx_gap_count;
 static bac_heartbeat_loss_cb_t loss_callback;
+static bac_heartbeat_rx_cb_t rx_callback;
 
 static void hb_tx_task(void *p1, void *p2, void *p3)
 {
@@ -145,6 +146,10 @@ static void hb_rx_task(void *p1, void *p2, void *p3)
 			last_rx_time = k_uptime_get();
 			miss_count = 0;
 
+			if (rx_callback) {
+				rx_callback(hb->seq);
+			}
+
 			LOG_DBG("HB RX: seq=%u state=%u uptime=%u ms", hb->seq, hb->node_state,
 				hb->uptime_ms);
 
@@ -182,4 +187,9 @@ uint32_t bac_heartbeat_get_seq(void)
 uint32_t bac_heartbeat_get_rx_gaps(void)
 {
 	return (uint32_t)atomic_get(&rx_gap_count);
+}
+
+void bac_heartbeat_set_rx_cb(bac_heartbeat_rx_cb_t cb)
+{
+	rx_callback = cb;
 }
