@@ -1,0 +1,6 @@
+if BOARD_STM32F405_CORE
+
+config BOARD
+	default "stm32f405_core"
+
+endif # BOARD_STM32F405_CORE
