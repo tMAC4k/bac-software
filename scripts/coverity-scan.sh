@@ -25,7 +25,7 @@ set -euo pipefail
 
 BOARD="${1:-stm32f405_core}"
 OVERLAY="${2:-node_a}"
-PROJECT_NAME="buildacubesat-project/bac-software"
+PROJECT_NAME="buildacubesat"
 PROJECT_EMAIL="login+uvdhrymp@buildacubesat.space"
 BUILD_DIR="flight-segment/app/build_coverity"
 COV_DIR="cov-int"
