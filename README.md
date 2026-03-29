@@ -1,5 +1,7 @@
 # Build a CubeSat – Software
 
+[![Coverity Scan](https://scan.coverity.com/projects/33005/badge.svg)](https://scan.coverity.com/projects/buildacubesat)
+
 Software, firmware, and development tooling for the Build a CubeSat (BAC) project.
 
 This repository contains flight-segment software, inter-node communication architecture, and supporting utilities used during development.
@@ -110,6 +112,7 @@ This repository should not be considered flight-ready.
 | [BAC-FSW-TN-001](flight-segment/docs/BAC-FSW-TN-001.md) | Communication Protocol Trade Study |
 | [BAC-FSW-TP-001](flight-segment/docs/BAC-FSW-TP-001.md) | CSP over CAN PoC Test Procedure |
 | [BAC-FSW-QA-001](flight-segment/docs/BAC-FSW-QA-001.md) | Code Quality and Static Analysis Guide |
+| [BAC-FSW-TR-001](flight-segment/docs/BAC-FSW-TR-001.md) | CSP over CAN PoC Test Report (T1-T5) |
 | [BAC-SBC-SDD-001](sbc/docs/BAC-SBC-SDD-001.md) | SBC Software Design Description |
 | [BAC-SBC-TN-001](sbc/docs/BAC-SBC-TN-001.md) | SBC Software Platform Trade Study |
 
