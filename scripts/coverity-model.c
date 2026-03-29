@@ -9,14 +9,14 @@
  * See: https://scan.coverity.com/tune
  */
 
-/* Zephyr k_sleep never returns NULL and always succeeds */
-void k_sleep(int ms) {
+/* Zephyr k_msleep never returns NULL and always succeeds */
+void k_msleep(int ms) {
     __coverity_sleep__();
 }
 
 /* Zephyr k_sem_take can timeout — return value must be checked */
 int k_sem_take(void *sem, int timeout) {
-    int result;
+    int result = __coverity_nondet_int__();
     if (result == 0) {
         /* success */
     }
@@ -25,19 +25,19 @@ int k_sem_take(void *sem, int timeout) {
 
 /* libcsp csp_buffer_get may return NULL */
 void *csp_buffer_get(unsigned int size) {
-    void *p;
+    void *p = __coverity_alloc__(size);
     return p; /* may be NULL — caller must check */
 }
 
 /* libcsp csp_connect may return NULL */
 void *csp_connect(int prio, int dst, int dport, int timeout, int flags) {
-    void *p;
+    void *p = __coverity_alloc__(1);
     return p; /* may be NULL — caller must check */
 }
 
 /* libcsp csp_read may return NULL */
 void *csp_read(void *conn, int timeout) {
-    void *p;
+    void *p = __coverity_alloc__(1);
     return p; /* may be NULL — caller must check */
 }
 

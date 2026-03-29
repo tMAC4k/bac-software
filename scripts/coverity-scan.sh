@@ -79,20 +79,24 @@ cov-build --dir "../${COV_DIR}" \
     west build -b "${BOARD}" app \
         -d "app/build_coverity" \
         -- -DOVERLAY_CONFIG="${OVERLAY}.conf" \
-           -DPython3_EXECUTABLE=/usr/local/bin/python3.11 \
-           -DWEST_PYTHON=/usr/local/bin/python3.11
+           -DPython3_EXECUTABLE="$(which python3)" \
+           -DWEST_PYTHON="$(which python3)"
 
 cd ..
 
 # --- Verify capture ---
 
-CAPTURED=$(grep -c "compilation units" "${COV_DIR}/build-log.txt" 2>/dev/null || echo "0")
-echo "=== Coverity captured ${CAPTURED} compilation units ==="
-
 if [ ! -d "${COV_DIR}" ] || [ ! -f "${COV_DIR}/build-log.txt" ]; then
     echo "Error: Coverity build did not produce output."
     exit 1
 fi
+
+if ! cov-manage-emit --dir "${COV_DIR}" list 2>/dev/null | grep -q "emit"; then
+    echo "Error: No compilation units captured."
+    exit 1
+fi
+
+echo "=== Coverity capture verified ==="
 
 # --- Package and submit ---
 
@@ -105,7 +109,8 @@ echo "=== Submitting to Coverity Scan ==="
 VERSION=$(git describe --tags --always 2>/dev/null || echo "dev")
 DESCRIPTION="BAC flight-segment ${BOARD} @ ${VERSION}"
 
-curl --form token="${COVERITY_TOKEN}" \
+curl --fail-with-body --show-error \
+     --form token="${COVERITY_TOKEN}" \
      --form email="${PROJECT_EMAIL}" \
      --form file=@bac-coverity.tgz \
      --form version="${VERSION}" \
