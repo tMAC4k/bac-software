@@ -3,18 +3,14 @@
  *
  * BAC CubeSat — EPS Board (Dev Kit v1)
  *
- * STM32F405RGT6 SoC, HSE 8 MHz, 1 MB flash, 192 KB SRAM.
- * Dual CAN via 2x TCAN334 transceivers (bacBus v4r1).
- * Two I2C buses with INA219, ADS1113, TMP1075 sensors.
- * External hardware watchdog (IC TBD).
+ * STM32F405RGT6 SoC (LQFP64), HSE 20 MHz, 1 MB flash, 192 KB SRAM.
+ * Dual CAN via 2x TCAN334G transceivers (bacBus v4r1, single M.2).
+ * I2C1: ADS1113 (0x48), TMP1075 (0x49).
+ * I2C2: INA219 x3 (0x40 3.3V, 0x42 battery, 0x46 5V).
+ * External watchdog: TPS3813K33, WDI on PC13.
+ * Console via USB CDC (no USART).
  *
- * Pin assignments (confirm with EPS schematic):
- *   CAN1:   PB8 (RX) / PB9 (TX)   — TCAN334 #1 (primary)
- *   CAN2:   PB12 (RX) / PB13 (TX)  — TCAN334 #2 (redundant)
- *   I2C1:   PB6 (SCL) / PB7 (SDA)  — sensor bus #1
- *   I2C2:   PB10 (SCL) / PB11 (SDA) — sensor bus #2
- *   USART1: PA9 (TX) / PA10 (RX)   — console
- *   LED:    TBD (awaiting pinout)
+ * Source: bac-hardware eps-v2 branch (CubeMX + KiCad, 2026-04-12).
  */
 
 /dts-v1/;
@@ -27,46 +23,149 @@
 	compatible = "bac,eps-stm32f405";
 
 	chosen {
-		zephyr,console = &usart1;
-		zephyr,shell-uart = &usart1;
+		zephyr,console = &cdc_acm_uart0;
+		zephyr,shell-uart = &cdc_acm_uart0;
 		zephyr,sram = &sram0;
 		zephyr,flash = &flash0;
 		zephyr,ccm = &ccm0;
 		zephyr,canbus = &can1;
 	};
 
-	/*
-	 * TODO: Add LED node when pinout is available.
-	 *
-	 * leds {
-	 *     compatible = "gpio-leds";
-	 *     led0: led_0 {
-	 *         gpios = <&gpioX Y GPIO_ACTIVE_HIGH>;
-	 *         label = "EPS Status LED";
-	 *     };
-	 * };
-	 *
-	 * aliases {
-	 *     led0 = &led0;
-	 * };
-	 */
+	leds {
+		compatible = "gpio-leds";
+		led0: led_0 {
+			gpios = <&gpioa 15 GPIO_ACTIVE_HIGH>;
+			label = "EPS Status LED (PA15)";
+		};
+	};
+
+	gpio_keys {
+		compatible = "gpio-keys";
+	};
 
 	aliases {
+		led0 = &led0;
 		can-primary = &can1;
 		can-redundant = &can2;
+		watchdog0 = &iwdg;
+	};
+
+	/*
+	 * TCAN334G transceiver control GPIOs.
+	 *
+	 * CAN1: STB (PB4, pull-down) / SHDN (PB5, pull-down)
+	 *        → enabled by default (low = active)
+	 * CAN2: STB (PB14, pull-up) / SHDN (PB15, pull-up)
+	 *        → standby by default (high = standby)
+	 *
+	 * Firmware must drive PB14/PB15 low to enable CAN2.
+	 */
+	can1_stb: can1-stb {
+		compatible = "gpio-leds";
+		gpios = <&gpiob 4 GPIO_ACTIVE_HIGH>;
+	};
+
+	can1_shdn: can1-shdn {
+		compatible = "gpio-leds";
+		gpios = <&gpiob 5 GPIO_ACTIVE_HIGH>;
+	};
+
+	can2_stb: can2-stb {
+		compatible = "gpio-leds";
+		gpios = <&gpiob 14 GPIO_ACTIVE_HIGH>;
+	};
+
+	can2_shdn: can2-shdn {
+		compatible = "gpio-leds";
+		gpios = <&gpiob 15 GPIO_ACTIVE_HIGH>;
+	};
+
+	/*
+	 * EPS control GPIOs.
+	 *
+	 * These are exposed as gpio-leds for simple output control
+	 * from application code via the GPIO API.
+	 */
+	eps_ctrl {
+		compatible = "gpio-leds";
+
+		eps_ok: eps-ok {
+			gpios = <&gpioa 5 GPIO_ACTIVE_HIGH>;
+			label = "EPS_OK (PA5)";
+		};
+
+		sync_pulse_out: sync-pulse-out {
+			gpios = <&gpioa 7 GPIO_ACTIVE_HIGH>;
+			label = "SYNC_PULSE_OUT (PA7)";
+		};
+
+		safe_mode_out: safe-mode-out {
+			gpios = <&gpioc 5 GPIO_ACTIVE_HIGH>;
+			label = "SAFE_MODE_OUT (PC5)";
+		};
+
+		vreg1_en: vreg1-en {
+			gpios = <&gpioc 0 GPIO_ACTIVE_HIGH>;
+			label = "VREG_1_EN (PC0)";
+		};
+
+		vreg2_en: vreg2-en {
+			gpios = <&gpioc 3 GPIO_ACTIVE_HIGH>;
+			label = "VREG_2_EN (PC3)";
+		};
+
+		aux_3v3_en: aux-3v3-en {
+			gpios = <&gpiob 0 GPIO_ACTIVE_HIGH>;
+			label = "3V3_AUX_EN (PB0)";
+		};
+
+		hdrm_en: hdrm-en {
+			gpios = <&gpiob 1 GPIO_ACTIVE_HIGH>;
+			label = "HDRM_EN (PB1)";
+		};
+
+		rf_en: rf-en {
+			gpios = <&gpiob 2 GPIO_ACTIVE_HIGH>;
+			label = "RF_EN (PB2)";
+		};
+
+		payload_en: payload-en {
+			gpios = <&gpiod 2 GPIO_ACTIVE_HIGH>;
+			label = "PAYLOAD_EN (PD2)";
+		};
+
+		chg_nen: chg-nen {
+			gpios = <&gpioa 1 GPIO_ACTIVE_HIGH>;
+			label = "CHG_NEN (PA1)";
+		};
+
+		lsw_dia_en: lsw-dia-en {
+			gpios = <&gpioa 2 GPIO_ACTIVE_HIGH>;
+			label = "LSW_DIA_EN (PA2)";
+		};
+
+		lsw_sel: lsw-sel {
+			gpios = <&gpioa 3 GPIO_ACTIVE_HIGH>;
+			label = "LSW_SEL (PA3)";
+		};
+
+		wdi_ext: wdi-ext {
+			gpios = <&gpioc 13 GPIO_ACTIVE_HIGH>;
+			label = "WDI_EXT (PC13)";
+		};
 	};
 };
 
-/* ── Clock tree (HSE 8 MHz → PLL → 168 MHz SYSCLK) ── */
+/* ── Clock tree: HSE 20 MHz → PLL → 168 MHz SYSCLK ── */
 
 &clk_hse {
-	clock-frequency = <DT_FREQ_M(8)>;
+	clock-frequency = <DT_FREQ_M(20)>;
 	status = "okay";
 };
 
 &pll {
-	div-m = <8>;
-	mul-n = <336>;
+	div-m = <10>;
+	mul-n = <168>;
 	div-p = <2>;
 	div-q = <7>;
 	clocks = <&clk_hse>;
@@ -89,16 +188,19 @@
 	status = "okay";
 };
 
-/* ── Console: USART1 (PA9 TX, PA10 RX) ── */
+/* ── USB OTG FS: Console via CDC ACM ── */
 
-&usart1 {
-	pinctrl-0 = <&usart1_tx_pa9 &usart1_rx_pa10>;
+&usbotg_fs {
+	pinctrl-0 = <&usb_otg_fs_dm_pa11 &usb_otg_fs_dp_pa12>;
 	pinctrl-names = "default";
-	current-speed = <115200>;
 	status = "okay";
+
+	cdc_acm_uart0: cdc_acm_uart0 {
+		compatible = "zephyr,cdc-acm-uart";
+	};
 };
 
-/* ── CAN1: Primary bus — 500 kbps via TCAN334 #1 ── */
+/* ── CAN1: Primary bus — 500 kbps via TCAN334G #1 ── */
 
 &can1 {
 	pinctrl-0 = <&can1_rx_pb8 &can1_tx_pb9>;
@@ -108,7 +210,7 @@
 	status = "okay";
 };
 
-/* ── CAN2: Redundant bus — 500 kbps via TCAN334 #2 ── */
+/* ── CAN2: Redundant bus — 500 kbps via TCAN334G #2 ── */
 
 &can2 {
 	pinctrl-0 = <&can2_rx_pb12 &can2_tx_pb13>;
@@ -118,7 +220,7 @@
 	status = "okay";
 };
 
-/* ── I2C1: Sensor bus #1 (400 kHz) ── */
+/* ── I2C1: ADS1113 + TMP1075 (400 kHz) ── */
 
 &i2c1 {
 	pinctrl-0 = <&i2c1_scl_pb6 &i2c1_sda_pb7>;
@@ -126,38 +228,19 @@
 	clock-frequency = <I2C_BITRATE_FAST>;
 	status = "okay";
 
-	/*
-	 * INA219 — power rail monitor.
-	 *
-	 * TODO: Confirm from EPS schematic:
-	 *   - I2C address (depends on A0/A1 pin strapping)
-	 *   - Shunt resistor value (milliohm)
-	 *   - Max expected current (determines lsb-microamp)
-	 *
-	 * ina219_rail1: ina219@40 {
-	 *     compatible = "ti,ina219";
-	 *     reg = <0x40>;
-	 *     brng = <1>;
-	 *     shunt-milliohm = <100>;
-	 *     lsb-microamp = <100>;
-	 * };
-	 */
+	ads1113: ads1113@48 {
+		compatible = "ti,ads1113";
+		reg = <0x48>;
+		#io-channel-cells = <1>;
+	};
 
-	/*
-	 * ADS1113 — 16-bit ADC.
-	 *
-	 * TODO: Confirm I2C address from EPS schematic.
-	 *   Default 0x48 conflicts with TMP1075 if on same bus.
-	 *
-	 * ads1113: ads1113@48 {
-	 *     compatible = "ti,ads1113";
-	 *     reg = <0x48>;
-	 *     #io-channel-cells = <1>;
-	 * };
-	 */
+	tmp1075: tmp1075@49 {
+		compatible = "ti,tmp112";
+		reg = <0x49>;
+	};
 };
 
-/* ── I2C2: Sensor bus #2 (400 kHz) ── */
+/* ── I2C2: 3x INA219 power monitors (400 kHz) ── */
 
 &i2c2 {
 	pinctrl-0 = <&i2c2_scl_pb10 &i2c2_sda_pb11>;
@@ -165,33 +248,24 @@
 	clock-frequency = <I2C_BITRATE_FAST>;
 	status = "okay";
 
-	/*
-	 * TMP1075 — temperature sensor.
-	 *
-	 * Using ti,tmp112 compatible as workaround (register-compatible
-	 * for basic temperature reads, same 0.0625 C/LSB resolution).
-	 *
-	 * TODO: Confirm I2C bus assignment and address from EPS schematic.
-	 *
-	 * tmp1075: tmp1075@48 {
-	 *     compatible = "ti,tmp112";
-	 *     reg = <0x48>;
-	 * };
-	 */
-};
+	ina219_3v3: ina219@40 {
+		compatible = "ti,ina219";
+		reg = <0x40>;
+		shunt-milliohm = <2>;
+		lsb-microamp = <100>;
+	};
 
-/*
- * TODO: External watchdog — awaiting IC identification from EPS schematic.
- *
- * If TPS382x-family (GPIO kick):
- *
- * / {
- *     ext_wdt: ext-watchdog {
- *         compatible = "ti,tps382x";
- *         wdi-gpios = <&gpioX Y GPIO_ACTIVE_HIGH>;
- *         timeout-period = <1600>;
- *     };
- * };
- *
- * If a different IC, a custom binding or GPIO-toggle approach is needed.
- */
+	ina219_bat: ina219@42 {
+		compatible = "ti,ina219";
+		reg = <0x42>;
+		shunt-milliohm = <2>;
+		lsb-microamp = <100>;
+	};
+
+	ina219_5v: ina219@46 {
+		compatible = "ti,ina219";
+		reg = <0x46>;
+		shunt-milliohm = <2>;
+		lsb-microamp = <100>;
+	};
+};
