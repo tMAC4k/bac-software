@@ -1,6 +1,6 @@
 # Contributing to Build a CubeSat
 
-Thanks for your interest in contributing to Build a CubeSat (BAC)!  
+Thanks for your interest in contributing to Build a CubeSat (BAC)!
 This project includes flight-relevant software and hardware, so we follow a structured workflow to keep development safe, traceable, and reviewable.
 
 ---

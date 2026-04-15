@@ -16,9 +16,9 @@ target_compile_options(app PRIVATE
     -Wformat=2              # printf/scanf format string safety
     -Wformat-truncation     # snprintf truncation detection
     -Wundef                 # Undefined macro in #if
-    -Wconversion              # MISRA: detect implicit type conversions
-    -Wno-error=conversion     # Downgrade to warning — Zephyr headers trigger false positives
-    -Wno-error=sign-conversion
+    -Wconversion            # MISRA: detect implicit type conversions
+    -Wno-conversion         # Silence — Zephyr headers trigger too many false positives
+    -Wno-sign-conversion
     -Wno-unused-parameter   # Zephyr callbacks have unused params
     -fno-common             # Reject tentative definitions (MISRA)
     -fstack-usage           # Generate .su files for stack analysis

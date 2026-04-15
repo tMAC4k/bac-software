@@ -16,13 +16,15 @@ command -v pre-commit >/dev/null 2>&1 || {
 }
 
 command -v cppcheck >/dev/null 2>&1 || {
-    echo "WARNING: cppcheck not found. Install for static analysis."
+    echo "ERROR: cppcheck not found. Install for static analysis."
     echo "  apt install cppcheck  OR  brew install cppcheck"
+    exit 1
 }
 
 command -v clang-tidy >/dev/null 2>&1 || {
-    echo "WARNING: clang-tidy not found. Install for CERT-C / bugprone checks."
+    echo "ERROR: clang-tidy not found. Install for CERT-C / bugprone checks."
     echo "  apt install clang-tidy  OR  brew install llvm"
+    exit 1
 }
 
 pre-commit install
