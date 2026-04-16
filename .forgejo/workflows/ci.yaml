@@ -11,7 +11,13 @@ on:
 jobs:
   setup:
     runs-on: self-hosted
+    outputs:
+      runner: ${{ steps.runner-name.outputs.runner }}
     steps:
+      - name: Capture runner name
+        id: runner-name
+        run: echo "runner=${{ runner.name }}" >> $GITHUB_OUTPUT
+
       - name: Checkout
         uses: actions/checkout@v4
 
@@ -42,7 +48,7 @@ jobs:
           uv run west update
 
   build:
-    runs-on: self-hosted
+    runs-on: ${{ needs.setup.outputs.runner }}
     needs: setup
     strategy:
       fail-fast: false
