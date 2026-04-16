@@ -16,7 +16,7 @@ jobs:
     steps:
       - name: Capture runner name
         id: runner-name
-        run: echo "runner=${{ runner.name }}" >> $GITHUB_OUTPUT
+        run: echo "runner=$RUNNER_NAME" >> $GITHUB_OUTPUT
 
       - name: Checkout
         uses: actions/checkout@v4
