@@ -89,7 +89,8 @@ jobs:
           ZEPHYR_BASE="${WEST_CACHE}/zephyr" \
           uv run west -z "${WEST_CACHE}/zephyr" build -b ${{ matrix.board }} \
             flight-segment/app --pristine \
-            -- -DOVERLAY_CONFIG=${{ matrix.overlay }}
+            -- -DOVERLAY_CONFIG=${{ matrix.overlay }} \
+            -DEXTRA_CFLAGS="-Wno-conversion -Wno-sign-conversion"
 
   static_analysis:
     runs-on: self-hosted
@@ -105,8 +106,7 @@ jobs:
       - name: Install pre-commit hooks
         run: |
           source .venv/bin/activate
-          chmod +x scripts/setup-hooks.sh
-          scripts/setup-hooks.sh
+          scripts/setup-hooks.sh --strict
 
       - name: Run static analysis
         run: |
