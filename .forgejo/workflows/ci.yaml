@@ -61,7 +61,10 @@ jobs:
           MAX_WORKSPACES=10
 
           mkdir -p "${WEST_CACHE_BASE}"
-          mapfile -t WORKSPACES < <(ls -1dt "${WEST_CACHE_BASE}"/*/ 2>/dev/null || true)
+          WORKSPACES=()
+          while IFS= read -r workspace; do
+            WORKSPACES+=("${workspace}")
+          done < <(ls -1dt "${WEST_CACHE_BASE}"/*/ 2>/dev/null || true)
 
           WORKSPACE_COUNT=${#WORKSPACES[@]}
 
