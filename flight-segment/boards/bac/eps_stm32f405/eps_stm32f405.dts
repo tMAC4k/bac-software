@@ -39,45 +39,98 @@
 		};
 	};
 
+	/*
+	 * EPS input signals.
+	 *
+	 * Reused gpio-keys binding as a lightweight container for input GPIOs.
+	 * No bias configured here; the pull resistors live in the hardware
+	 * schematic. zephyr,code values are arbitrary unique identifiers.
+	 */
 	gpio_keys {
 		compatible = "gpio-keys";
+
+		sync_pulse_in: sync-pulse-in {
+			gpios = <&gpioa 6 GPIO_ACTIVE_HIGH>;
+			label = "SYNC_PULSE_IN (PA6)";
+			zephyr,code = <20>;
+		};
+
+		safe_mode_in: safe-mode-in {
+			gpios = <&gpioc 4 GPIO_ACTIVE_HIGH>;
+			label = "SAFE_MODE_IN (PC4)";
+			zephyr,code = <21>;
+		};
+
+		vreg1_pgood: vreg1-pgood {
+			gpios = <&gpioc 2 GPIO_ACTIVE_HIGH>;
+			label = "VREG_1_PGOOD (PC2)";
+			zephyr,code = <22>;
+		};
+
+		vreg2_pgood: vreg2-pgood {
+			gpios = <&gpioc 1 GPIO_ACTIVE_HIGH>;
+			label = "VREG_2_PGOOD (PC1)";
+			zephyr,code = <23>;
+		};
+
+		chg_stat: chg-stat {
+			gpios = <&gpioa 0 GPIO_ACTIVE_HIGH>;
+			label = "CHG_STAT (PA0)";
+			zephyr,code = <24>;
+		};
+
+		usb_mux_stat: usb-mux-stat {
+			gpios = <&gpioa 10 GPIO_ACTIVE_HIGH>;
+			label = "USB_MUX_STAT (PA10)";
+			zephyr,code = <25>;
+		};
 	};
 
 	aliases {
 		led0 = &led0;
 		can-primary = &can1;
 		can-redundant = &can2;
-		watchdog0 = &iwdg;
+		/*
+		 * The TPS3813K33 external watchdog is refreshed by toggling
+		 * WDI_EXT (PC13) from application code. It has no Zephyr driver
+		 * node, so no watchdog0 alias is exposed here. The internal
+		 * STM32 IWDG is intentionally not used per hardware design.
+		 */
 	};
 
 	/*
 	 * TCAN334G transceiver control GPIOs.
 	 *
-	 * CAN1: STB (PB4, pull-down) / SHDN (PB5, pull-down)
-	 *        → enabled by default (low = active)
-	 * CAN2: STB (PB14, pull-up) / SHDN (PB15, pull-up)
-	 *        → standby by default (high = standby)
+	 * Both STB and SHDN are driven low to enable the transceiver, so
+	 * all four pins use GPIO_ACTIVE_LOW (firmware "on" = hardware low).
 	 *
-	 * Firmware must drive PB14/PB15 low to enable CAN2.
+	 * CAN1: STB (PB4) / SHDN (PB5) — board pulls down → enabled by default.
+	 * CAN2: STB (PB14) / SHDN (PB15) — board pulls up → standby by default,
+	 *       firmware must set these GPIOs active to bring the transceiver
+	 *       out of standby.
+	 *
+	 * The pull resistors live in the hardware schematic (see bac-hardware
+	 * eps-v2). gpio-leds has no bias property; the DTS does not try to
+	 * reproduce them.
 	 */
 	can1_stb: can1-stb {
 		compatible = "gpio-leds";
-		gpios = <&gpiob 4 GPIO_ACTIVE_HIGH>;
+		gpios = <&gpiob 4 GPIO_ACTIVE_LOW>;
 	};
 
 	can1_shdn: can1-shdn {
 		compatible = "gpio-leds";
-		gpios = <&gpiob 5 GPIO_ACTIVE_HIGH>;
+		gpios = <&gpiob 5 GPIO_ACTIVE_LOW>;
 	};
 
 	can2_stb: can2-stb {
 		compatible = "gpio-leds";
-		gpios = <&gpiob 14 GPIO_ACTIVE_HIGH>;
+		gpios = <&gpiob 14 GPIO_ACTIVE_LOW>;
 	};
 
 	can2_shdn: can2-shdn {
 		compatible = "gpio-leds";
-		gpios = <&gpiob 15 GPIO_ACTIVE_HIGH>;
+		gpios = <&gpiob 15 GPIO_ACTIVE_LOW>;
 	};
 
 	/*
