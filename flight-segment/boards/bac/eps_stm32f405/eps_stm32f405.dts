@@ -177,9 +177,9 @@
 			label = "PAYLOAD_EN (PD2)";
 		};
 
-		chg_nen: chg-nen {
+		chg_stb: chg-stb {
 			gpios = <&gpioa 1 GPIO_ACTIVE_HIGH>;
-			label = "CHG_NEN (PA1)";
+			label = "CHG_STB (PA1)";
 		};
 
 		lsw_dia_en: lsw-dia-en {
@@ -243,7 +243,7 @@
 /* ── USB OTG FS: Console via CDC ACM ── */
 
 &usbotg_fs {
-	pinctrl-0 = <&usb_otg_fs_dm_pa11 &usb_otg_fs_dp_pa12>;
+	pinctrl-0 = <&usb_otg_fs_vbus_pa9 &usb_otg_fs_dm_pa11 &usb_otg_fs_dp_pa12>;
 	pinctrl-names = "default";
 	status = "okay";
 
