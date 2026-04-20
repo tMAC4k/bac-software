@@ -34,9 +34,16 @@ jobs:
           MANIFEST_HASH=$(sha256sum flight-segment/west.yml | cut -d' ' -f1)
           WEST_CACHE="${WEST_CACHE_BASE}/${MANIFEST_HASH}"
 
+          DONE_FILE="${WEST_CACHE}/.done"
+
           if [ -d "${WEST_CACHE}" ]; then
-            echo "Cache hit (${MANIFEST_HASH}) — skipping west update"
-            exit 0
+            if [ -f "${DONE_FILE}" ]; then
+              echo "Cache hit (${MANIFEST_HASH}) — skipping west update"
+              exit 0
+            fi
+
+            echo "Incomplete cache detected (${MANIFEST_HASH}) — deleting and rebuilding"
+            rm -rf "${WEST_CACHE}"
           fi
 
           echo "Cache miss — creating new west workspace at ${WEST_CACHE}"
@@ -46,6 +53,7 @@ jobs:
           cd "${WEST_CACHE}"
           uv run west init -l flight-segment/
           uv run west update
+          touch "${DONE_FILE}"
 
   build:
     runs-on: ${{ needs.setup.outputs.runner }}
