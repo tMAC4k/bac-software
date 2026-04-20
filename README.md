@@ -140,6 +140,34 @@ pip install --user pre-commit
 ```
 
 
+## Building the Flight Segment
+
+The flight-segment firmware uses Zephyr RTOS with the West meta-tool. The
+repository does not vendor Zephyr or its HALs; they are pulled on demand into
+an in-repo workspace whose contents are excluded from version control.
+
+First-time setup:
+
+```bash
+pip install --user west
+./scripts/setup-workspace.sh
+```
+
+This runs `west init -l flight-segment` and `west update`, pinning Zephyr and
+all modules to the revisions declared in `flight-segment/west.yml`. The
+resulting `zephyr/` and `modules/` directories live at the repo root and are
+covered by `.gitignore`.
+
+After the workspace is initialized, build a board target with:
+
+```bash
+west build -b weact_stm32f405_core flight-segment/app
+```
+
+To re-sync after the manifest changes (e.g. after pulling new commits that
+bump Zephyr), rerun `west update` or the setup script.
+
+
 ## Development Workflow
 
 - The `main` branch represents the current working baseline.
