@@ -6,11 +6,11 @@
  * STM32F405RGT6 SoC (LQFP64), HSE 20 MHz, 1 MB flash, 192 KB SRAM.
  * Dual CAN via 2x TCAN334G transceivers (bacBus v4r1, single M.2).
  * I2C1: ADS1113 (0x48), TMP1075 (0x49).
- * I2C2: INA219 x3 (0x40 3.3V, 0x42 battery, 0x46 5V).
+ * I2C2: INA219 x3 (0x40 3V3, 0x42 battery, 0x45 5V).
  * External watchdog: TPS3813K33, WDI on PC13.
  * Console via USB CDC (no USART).
  *
- * Source: bac-hardware eps-v2 branch (CubeMX + KiCad, 2026-04-12).
+ * Source: bac-hardware eps-v2 branch (CubeMX + KiCad, synced 2026-04-15).
  */
 
 /dts-v1/;
@@ -50,14 +50,14 @@
 		compatible = "gpio-keys";
 
 		sync_pulse_in: sync-pulse-in {
-			gpios = <&gpioa 6 GPIO_ACTIVE_HIGH>;
-			label = "SYNC_PULSE_IN (PA6)";
+			gpios = <&gpioc 4 GPIO_ACTIVE_HIGH>;
+			label = "SYNC_PULSE (PC4)";
 			zephyr,code = <20>;
 		};
 
 		safe_mode_in: safe-mode-in {
-			gpios = <&gpioc 4 GPIO_ACTIVE_HIGH>;
-			label = "SAFE_MODE_IN (PC4)";
+			gpios = <&gpioc 5 GPIO_ACTIVE_HIGH>;
+			label = "SAFE_MODE (PC5)";
 			zephyr,code = <21>;
 		};
 
@@ -143,18 +143,8 @@
 		compatible = "gpio-leds";
 
 		eps_ok: eps-ok {
-			gpios = <&gpioa 5 GPIO_ACTIVE_HIGH>;
-			label = "EPS_OK (PA5)";
-		};
-
-		sync_pulse_out: sync-pulse-out {
 			gpios = <&gpioa 7 GPIO_ACTIVE_HIGH>;
-			label = "SYNC_PULSE_OUT (PA7)";
-		};
-
-		safe_mode_out: safe-mode-out {
-			gpios = <&gpioc 5 GPIO_ACTIVE_HIGH>;
-			label = "SAFE_MODE_OUT (PC5)";
+			label = "EPS_OK (PA7)";
 		};
 
 		vreg1_en: vreg1-en {
@@ -324,9 +314,9 @@
 		lsb-microamp = <100>;
 	};
 
-	ina219_5v: ina219@46 {
+	ina219_5v: ina219@45 {
 		compatible = "ti,ina219";
-		reg = <0x46>;
+		reg = <0x45>;
 		shunt-milliohm = <2>;
 		lsb-microamp = <100>;
 	};
