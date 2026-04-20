@@ -55,6 +55,30 @@ jobs:
           uv run west update
           touch "${DONE_FILE}"
 
+      - name: Cleanup old west workspaces
+        run: |
+          WEST_CACHE_BASE="$HOME/bac-west"
+          MAX_WORKSPACES=10
+
+          mkdir -p "${WEST_CACHE_BASE}"
+          mapfile -t WORKSPACES < <(ls -1dt "${WEST_CACHE_BASE}"/*/ 2>/dev/null || true)
+
+          WORKSPACE_COUNT=${#WORKSPACES[@]}
+
+          if [ "${WORKSPACE_COUNT}" -le "${MAX_WORKSPACES}" ]; then
+            echo "Workspace count (${WORKSPACE_COUNT}) is within limit (${MAX_WORKSPACES})"
+            exit 0
+          fi
+
+          TO_DELETE=$((WORKSPACE_COUNT - MAX_WORKSPACES))
+          echo "Found ${WORKSPACE_COUNT} workspaces, deleting ${TO_DELETE} oldest"
+
+          for ((i=WORKSPACE_COUNT-1; i>=MAX_WORKSPACES; i--)); do
+            WORKSPACE="${WORKSPACES[$i]}"
+            echo "Removing ${WORKSPACE}"
+            rm -rf "${WORKSPACE}"
+          done
+
   build:
     runs-on: ${{ needs.setup.outputs.runner }}
     needs: setup
