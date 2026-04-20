@@ -209,7 +209,16 @@
 	};
 };
 
-/* ── Clock tree: HSE 20 MHz → PLL → 168 MHz SYSCLK ── */
+/*
+ * Clock tree: HSE 20 MHz → PLL → 72 MHz SYSCLK
+ *
+ * Follows the CubeMX configuration on bac-hardware eps-v2 (updated
+ * 2026-04-15). 72 MHz trades off peak CPU throughput for lower dynamic
+ * power and reduced thermal load on the EPS board, which is acceptable
+ * for the node workload (2x CAN @ 500 kbps, 2x I2C @ 400 kHz, USB CDC
+ * console, periodic sensor reads, GPIO watchdog refresh). USB still
+ * clocks at 48 MHz via PLLQ=3 from the 144 MHz VCO.
+ */
 
 &clk_hse {
 	clock-frequency = <DT_FREQ_M(20)>;
@@ -218,19 +227,19 @@
 
 &pll {
 	div-m = <10>;
-	mul-n = <168>;
+	mul-n = <72>;
 	div-p = <2>;
-	div-q = <7>;
+	div-q = <3>;
 	clocks = <&clk_hse>;
 	status = "okay";
 };
 
 &rcc {
 	clocks = <&pll>;
-	clock-frequency = <DT_FREQ_M(168)>;
+	clock-frequency = <DT_FREQ_M(72)>;
 	ahb-prescaler = <1>;
-	apb1-prescaler = <4>;
-	apb2-prescaler = <2>;
+	apb1-prescaler = <2>;
+	apb2-prescaler = <1>;
 };
 
 &clk_lsi {
