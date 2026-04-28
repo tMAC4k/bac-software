@@ -3,6 +3,7 @@
 #include "hk.h"
 #include "heartbeat.h"
 
+#include <math.h>
 #include <string.h>
 
 #include <zephyr/kernel.h>
@@ -22,7 +23,7 @@ LOG_MODULE_REGISTER(hk, CONFIG_LOG_DEFAULT_LEVEL);
 static K_THREAD_STACK_DEFINE(hk_server_stack, HK_SERVER_STACK_SIZE);
 static struct k_thread hk_server_thread;
 
-void bac_hk_fill_mock(struct bac_hk_packet *pkt)
+void bac_hk_fill(struct bac_hk_packet *pkt)
 {
 	memset(pkt, 0, sizeof(*pkt));
 
@@ -32,7 +33,8 @@ void bac_hk_fill_mock(struct bac_hk_packet *pkt)
 		if (bac_tmp1075_read_mC(&temp_mC) == 0) {
 			pkt->mcu_temp = (float)temp_mC / 1000.0f;
 		} else {
-			pkt->mcu_temp = 0.0f;
+			/* NaN signals an invalid reading — 0.0 C is a plausible LEO temp */
+			pkt->mcu_temp = NAN;
 		}
 	}
 #else
@@ -92,7 +94,7 @@ static void hk_server_task(void *p1, void *p2, void *p3)
 		/* Send HK response */
 		resp = csp_buffer_get(sizeof(struct bac_hk_packet));
 		if (resp != NULL) {
-			bac_hk_fill_mock((struct bac_hk_packet *)resp->data);
+			bac_hk_fill((struct bac_hk_packet *)resp->data);
 			resp->length = sizeof(struct bac_hk_packet);
 			csp_send(conn, resp);
 			LOG_DBG("HK response sent (%zu bytes)", sizeof(struct bac_hk_packet));
