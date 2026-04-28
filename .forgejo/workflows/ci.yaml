@@ -1,0 +1,149 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  setup:
+    runs-on: self-hosted
+    outputs:
+      runner: ${{ steps.runner-name.outputs.runner }}
+    steps:
+      - name: Capture runner name
+        id: runner-name
+        run: echo "runner=$RUNNER_NAME" >> $GITHUB_OUTPUT
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup venv
+        run: |
+          uv venv
+          uv pip install west pyelftools
+
+      - name: Update shared west workspace
+        run: |
+          source .venv/bin/activate
+
+          WEST_CACHE_BASE="$HOME/bac-west"
+          MANIFEST_HASH=$(sha256sum flight-segment/west.yml | cut -d' ' -f1)
+          WEST_CACHE="${WEST_CACHE_BASE}/${MANIFEST_HASH}"
+
+          DONE_FILE="${WEST_CACHE}/.done"
+
+          if [ -d "${WEST_CACHE}" ]; then
+            if [ -f "${DONE_FILE}" ]; then
+              echo "Cache hit (${MANIFEST_HASH}) — skipping west update"
+              exit 0
+            fi
+
+            echo "Incomplete cache detected (${MANIFEST_HASH}) — deleting and rebuilding"
+            rm -rf "${WEST_CACHE}"
+          fi
+
+          echo "Cache miss — creating new west workspace at ${WEST_CACHE}"
+          mkdir -p "${WEST_CACHE}"
+          cp -r flight-segment "${WEST_CACHE}/flight-segment"
+
+          cd "${WEST_CACHE}"
+          uv run west init -l flight-segment/
+          uv run west update
+          touch "${DONE_FILE}"
+
+      - name: Cleanup old west workspaces
+        run: |
+          WEST_CACHE_BASE="$HOME/bac-west"
+          MAX_WORKSPACES=10
+
+          mkdir -p "${WEST_CACHE_BASE}"
+          WORKSPACES=()
+          while IFS= read -r workspace; do
+            WORKSPACES+=("${workspace}")
+          done < <(ls -1dt "${WEST_CACHE_BASE}"/*/ 2>/dev/null || true)
+
+          WORKSPACE_COUNT=${#WORKSPACES[@]}
+
+          if [ "${WORKSPACE_COUNT}" -le "${MAX_WORKSPACES}" ]; then
+            echo "Workspace count (${WORKSPACE_COUNT}) is within limit (${MAX_WORKSPACES})"
+            exit 0
+          fi
+
+          TO_DELETE=$((WORKSPACE_COUNT - MAX_WORKSPACES))
+          echo "Found ${WORKSPACE_COUNT} workspaces, deleting ${TO_DELETE} oldest"
+
+          for ((i=WORKSPACE_COUNT-1; i>=MAX_WORKSPACES; i--)); do
+            WORKSPACE="${WORKSPACES[$i]}"
+            echo "Removing ${WORKSPACE}"
+            rm -rf "${WORKSPACE}"
+          done
+
+  build:
+    runs-on: ${{ needs.setup.outputs.runner }}
+    needs: setup
+    strategy:
+      fail-fast: false
+      matrix:
+        board:
+          - micromod_stm32f405
+          - stm32f405_core
+        overlay:
+          - node_a.conf
+          - node_b.conf
+          - weact_t2_server.conf
+          - weact_t2_client.conf
+          - weact_t3_a.conf
+          - weact_t3_b.conf
+          - weact_t4_server.conf
+          - weact_t4_client.conf
+          - weact_t5_a.conf
+          - weact_t5_b.conf
+          - weact_test.conf
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup venv
+        run: |
+          uv venv
+          uv pip install west pyelftools
+
+      - name: Build (${{ matrix.board }} / ${{ matrix.overlay }})
+        run: |
+          source .venv/bin/activate
+
+          WEST_CACHE_BASE="$HOME/bac-west"
+          MANIFEST_HASH=$(sha256sum flight-segment/west.yml | cut -d' ' -f1)
+          WEST_CACHE="${WEST_CACHE_BASE}/${MANIFEST_HASH}"
+
+          ZEPHYR_BASE="${WEST_CACHE}/zephyr" \
+          uv run west -z "${WEST_CACHE}/zephyr" build -b ${{ matrix.board }} \
+            flight-segment/app --pristine \
+            -- -DOVERLAY_CONFIG=${{ matrix.overlay }} \
+            -DEXTRA_CFLAGS="-Wno-conversion -Wno-sign-conversion"
+
+  static_analysis:
+    runs-on: self-hosted
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup venv
+        run: |
+          uv venv
+          uv pip install pre-commit
+
+      - name: Install pre-commit hooks
+        run: |
+          source .venv/bin/activate
+          scripts/setup-hooks.sh --strict
+
+      - name: Run static analysis
+        run: |
+          source .venv/bin/activate
+          pre-commit run --all-files
