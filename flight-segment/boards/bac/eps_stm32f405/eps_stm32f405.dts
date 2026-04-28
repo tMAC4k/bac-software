@@ -1,0 +1,323 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * BAC CubeSat — EPS Board (Dev Kit v1)
+ *
+ * STM32F405RGT6 SoC (LQFP64), HSE 20 MHz, 1 MB flash, 192 KB SRAM.
+ * Dual CAN via 2x TCAN334G transceivers (bacBus v4r1, single M.2).
+ * I2C1: ADS1113 (0x48), TMP1075 (0x49).
+ * I2C2: INA219 x3 (0x40 3V3, 0x42 battery, 0x45 5V).
+ * External watchdog: TPS3813K33, WDI on PC13.
+ * Console via USB CDC (no USART).
+ *
+ * Source: bac-hardware eps-v2 branch (CubeMX + KiCad, synced 2026-04-15).
+ */
+
+/dts-v1/;
+#include <st/f4/stm32f405Xg.dtsi>
+#include <st/f4/stm32f405rgtx-pinctrl.dtsi>
+#include "eps_stm32f405-pinctrl.dtsi"
+
+/ {
+	model = "BAC CubeSat EPS Board (STM32F405RGT6)";
+	compatible = "bac,eps-stm32f405";
+
+	chosen {
+		zephyr,console = &cdc_acm_uart0;
+		zephyr,shell-uart = &cdc_acm_uart0;
+		zephyr,sram = &sram0;
+		zephyr,flash = &flash0;
+		zephyr,ccm = &ccm0;
+		zephyr,canbus = &can1;
+	};
+
+	leds {
+		compatible = "gpio-leds";
+		led0: led_0 {
+			gpios = <&gpioa 15 GPIO_ACTIVE_HIGH>;
+			label = "EPS Status LED (PA15)";
+		};
+	};
+
+	/*
+	 * EPS input signals.
+	 *
+	 * Reused gpio-keys binding as a lightweight container for input GPIOs.
+	 * No bias configured here; the pull resistors live in the hardware
+	 * schematic. zephyr,code values are arbitrary unique identifiers.
+	 */
+	gpio_keys {
+		compatible = "gpio-keys";
+
+		sync_pulse_in: sync-pulse-in {
+			gpios = <&gpioc 4 GPIO_ACTIVE_HIGH>;
+			label = "SYNC_PULSE (PC4)";
+			zephyr,code = <20>;
+		};
+
+		safe_mode_in: safe-mode-in {
+			gpios = <&gpioc 5 GPIO_ACTIVE_HIGH>;
+			label = "SAFE_MODE (PC5)";
+			zephyr,code = <21>;
+		};
+
+		vreg1_pgood: vreg1-pgood {
+			gpios = <&gpioc 2 GPIO_ACTIVE_HIGH>;
+			label = "VREG_1_PGOOD (PC2)";
+			zephyr,code = <22>;
+		};
+
+		vreg2_pgood: vreg2-pgood {
+			gpios = <&gpioc 1 GPIO_ACTIVE_HIGH>;
+			label = "VREG_2_PGOOD (PC1)";
+			zephyr,code = <23>;
+		};
+
+		chg_stat: chg-stat {
+			gpios = <&gpioa 0 GPIO_ACTIVE_HIGH>;
+			label = "CHG_STAT (PA0)";
+			zephyr,code = <24>;
+		};
+
+		usb_mux_stat: usb-mux-stat {
+			gpios = <&gpioa 10 GPIO_ACTIVE_HIGH>;
+			label = "USB_MUX_STAT (PA10)";
+			zephyr,code = <25>;
+		};
+	};
+
+	aliases {
+		led0 = &led0;
+		can-primary = &can1;
+		can-redundant = &can2;
+		/*
+		 * The TPS3813K33 external watchdog is refreshed by toggling
+		 * WDI_EXT (PC13) from application code. It has no Zephyr driver
+		 * node, so no watchdog0 alias is exposed here. The internal
+		 * STM32 IWDG is intentionally not used per hardware design.
+		 */
+	};
+
+	/*
+	 * TCAN334G transceiver control GPIOs.
+	 *
+	 * Both STB and SHDN are driven low to enable the transceiver, so
+	 * all four pins use GPIO_ACTIVE_LOW (firmware "on" = hardware low).
+	 *
+	 * CAN1: STB (PB4) / SHDN (PB5) — board pulls down → enabled by default.
+	 * CAN2: STB (PB14) / SHDN (PB15) — board pulls up → standby by default,
+	 *       firmware must set these GPIOs active to bring the transceiver
+	 *       out of standby.
+	 *
+	 * The pull resistors live in the hardware schematic (see bac-hardware
+	 * eps-v2). gpio-leds has no bias property; the DTS does not try to
+	 * reproduce them.
+	 */
+	can1_stb: can1-stb {
+		compatible = "gpio-leds";
+		gpios = <&gpiob 4 GPIO_ACTIVE_LOW>;
+	};
+
+	can1_shdn: can1-shdn {
+		compatible = "gpio-leds";
+		gpios = <&gpiob 5 GPIO_ACTIVE_LOW>;
+	};
+
+	can2_stb: can2-stb {
+		compatible = "gpio-leds";
+		gpios = <&gpiob 14 GPIO_ACTIVE_LOW>;
+	};
+
+	can2_shdn: can2-shdn {
+		compatible = "gpio-leds";
+		gpios = <&gpiob 15 GPIO_ACTIVE_LOW>;
+	};
+
+	/*
+	 * EPS control GPIOs.
+	 *
+	 * These are exposed as gpio-leds for simple output control
+	 * from application code via the GPIO API.
+	 */
+	eps_ctrl {
+		compatible = "gpio-leds";
+
+		eps_ok: eps-ok {
+			gpios = <&gpioa 7 GPIO_ACTIVE_HIGH>;
+			label = "EPS_OK (PA7)";
+		};
+
+		vreg1_en: vreg1-en {
+			gpios = <&gpioc 0 GPIO_ACTIVE_HIGH>;
+			label = "VREG_1_EN (PC0)";
+		};
+
+		vreg2_en: vreg2-en {
+			gpios = <&gpioc 3 GPIO_ACTIVE_HIGH>;
+			label = "VREG_2_EN (PC3)";
+		};
+
+		aux_3v3_en: aux-3v3-en {
+			gpios = <&gpiob 0 GPIO_ACTIVE_HIGH>;
+			label = "3V3_AUX_EN (PB0)";
+		};
+
+		hdrm_en: hdrm-en {
+			gpios = <&gpiob 1 GPIO_ACTIVE_HIGH>;
+			label = "HDRM_EN (PB1)";
+		};
+
+		rf_en: rf-en {
+			gpios = <&gpiob 2 GPIO_ACTIVE_HIGH>;
+			label = "RF_EN (PB2)";
+		};
+
+		payload_en: payload-en {
+			gpios = <&gpiod 2 GPIO_ACTIVE_HIGH>;
+			label = "PAYLOAD_EN (PD2)";
+		};
+
+		chg_stb: chg-stb {
+			gpios = <&gpioa 1 GPIO_ACTIVE_HIGH>;
+			label = "CHG_STB (PA1)";
+		};
+
+		lsw_dia_en: lsw-dia-en {
+			gpios = <&gpioa 2 GPIO_ACTIVE_HIGH>;
+			label = "LSW_DIA_EN (PA2)";
+		};
+
+		lsw_sel: lsw-sel {
+			gpios = <&gpioa 3 GPIO_ACTIVE_HIGH>;
+			label = "LSW_SEL (PA3)";
+		};
+
+		wdi_ext: wdi-ext {
+			gpios = <&gpioc 13 GPIO_ACTIVE_HIGH>;
+			label = "WDI_EXT (PC13)";
+		};
+	};
+};
+
+/*
+ * Clock tree: HSE 20 MHz → PLL → 72 MHz SYSCLK
+ *
+ * Follows the CubeMX configuration on bac-hardware eps-v2 (updated
+ * 2026-04-15). 72 MHz trades off peak CPU throughput for lower dynamic
+ * power and reduced thermal load on the EPS board, which is acceptable
+ * for the node workload (2x CAN @ 500 kbps, 2x I2C @ 400 kHz, USB CDC
+ * console, periodic sensor reads, GPIO watchdog refresh). USB still
+ * clocks at 48 MHz via PLLQ=3 from the 144 MHz VCO.
+ */
+
+&clk_hse {
+	clock-frequency = <DT_FREQ_M(20)>;
+	status = "okay";
+};
+
+&pll {
+	div-m = <10>;
+	mul-n = <72>;
+	div-p = <2>;
+	div-q = <3>;
+	clocks = <&clk_hse>;
+	status = "okay";
+};
+
+&rcc {
+	clocks = <&pll>;
+	clock-frequency = <DT_FREQ_M(72)>;
+	ahb-prescaler = <1>;
+	apb1-prescaler = <2>;
+	apb2-prescaler = <1>;
+};
+
+&clk_lsi {
+	status = "okay";
+};
+
+&rtc {
+	status = "okay";
+};
+
+/* ── USB OTG FS: Console via CDC ACM ── */
+
+&usbotg_fs {
+	pinctrl-0 = <&usb_otg_fs_vbus_pa9 &usb_otg_fs_dm_pa11 &usb_otg_fs_dp_pa12>;
+	pinctrl-names = "default";
+	status = "okay";
+
+	cdc_acm_uart0: cdc_acm_uart0 {
+		compatible = "zephyr,cdc-acm-uart";
+	};
+};
+
+/* ── CAN1: Primary bus — 500 kbps via TCAN334G #1 ── */
+
+&can1 {
+	pinctrl-0 = <&can1_rx_pb8 &can1_tx_pb9>;
+	pinctrl-names = "default";
+	bitrate = <500000>;
+	sample-point = <875>;
+	status = "okay";
+};
+
+/* ── CAN2: Redundant bus — 500 kbps via TCAN334G #2 ── */
+
+&can2 {
+	pinctrl-0 = <&can2_rx_pb12 &can2_tx_pb13>;
+	pinctrl-names = "default";
+	bitrate = <500000>;
+	sample-point = <875>;
+	status = "okay";
+};
+
+/* ── I2C1: ADS1113 + TMP1075 (400 kHz) ── */
+
+&i2c1 {
+	pinctrl-0 = <&i2c1_scl_pb6 &i2c1_sda_pb7>;
+	pinctrl-names = "default";
+	clock-frequency = <I2C_BITRATE_FAST>;
+	status = "okay";
+
+	ads1113: ads1113@48 {
+		compatible = "ti,ads1113";
+		reg = <0x48>;
+		#io-channel-cells = <1>;
+	};
+
+	tmp1075: tmp1075@49 {
+		compatible = "ti,tmp112";
+		reg = <0x49>;
+	};
+};
+
+/* ── I2C2: 3x INA219 power monitors (400 kHz) ── */
+
+&i2c2 {
+	pinctrl-0 = <&i2c2_scl_pb10 &i2c2_sda_pb11>;
+	pinctrl-names = "default";
+	clock-frequency = <I2C_BITRATE_FAST>;
+	status = "okay";
+
+	ina219_3v3: ina219@40 {
+		compatible = "ti,ina219";
+		reg = <0x40>;
+		shunt-milliohm = <2>;
+		lsb-microamp = <100>;
+	};
+
+	ina219_bat: ina219@42 {
+		compatible = "ti,ina219";
+		reg = <0x42>;
+		shunt-milliohm = <2>;
+		lsb-microamp = <100>;
+	};
+
+	ina219_5v: ina219@45 {
+		compatible = "ti,ina219";
+		reg = <0x45>;
+		shunt-milliohm = <2>;
+		lsb-microamp = <100>;
+	};
+};

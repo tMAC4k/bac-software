@@ -1,0 +1,6 @@
+if BOARD_EPS_STM32F405
+
+config BOARD
+	default "eps_stm32f405"
+
+endif # BOARD_EPS_STM32F405

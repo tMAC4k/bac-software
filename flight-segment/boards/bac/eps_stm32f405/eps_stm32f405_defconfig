@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: Apache-2.0
+
+# Clock: HSE 20 MHz -> PLL -> 72 MHz SYSCLK (per bac-hardware eps-v2 CubeMX)
+CONFIG_CLOCK_CONTROL=y
+CONFIG_SYS_CLOCK_HW_CYCLES_PER_SEC=72000000
+
+# Console via USB CDC (no USART on this board)
+CONFIG_USB_DEVICE_STACK=y
+CONFIG_USB_DEVICE_INITIALIZE_AT_BOOT=y
+CONFIG_USB_CDC_ACM=y
+CONFIG_SERIAL=y
+CONFIG_CONSOLE=y
+CONFIG_UART_CONSOLE=y
+CONFIG_UART_LINE_CTRL=y
+
+# GPIO
+CONFIG_GPIO=y
+
+# Pin control (required by CAN, I2C drivers)
+CONFIG_PINCTRL=y
+
+# Dual CAN (CAN1 primary, CAN2 redundant via TCAN334G)
+CONFIG_CAN=y
+
+# I2C (two buses: I2C1 for ADS1113+TMP1075, I2C2 for 3x INA219)
+CONFIG_I2C=y
+
+# Sensors: INA219 power monitors, TMP1075 (via tmp112 compatible)
+CONFIG_SENSOR=y
+
+# ADC: ADS1113 via I2C
+CONFIG_ADC=y
+
+# Watchdog (TPS3813K33 external on PC13)
+CONFIG_WATCHDOG=y
+
+# ARM MPU
+CONFIG_ARM_MPU=y
+CONFIG_HW_STACK_PROTECTION=y
+
+# Flash
+CONFIG_FLASH=y
+CONFIG_FLASH_MAP=y
+
+# Logging
+CONFIG_LOG=y
