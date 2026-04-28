@@ -11,16 +11,15 @@
 
 LOG_MODULE_REGISTER(ina219, CONFIG_LOG_DEFAULT_LEVEL);
 
-#if !DT_NODE_EXISTS(DT_NODELABEL(ina219_3v3)) || \
-    !DT_NODE_EXISTS(DT_NODELABEL(ina219_bat)) || \
-    !DT_NODE_EXISTS(DT_NODELABEL(ina219_5v))
+#if !DT_NODE_EXISTS(DT_NODELABEL(ina219_3v3)) || !DT_NODE_EXISTS(DT_NODELABEL(ina219_bat)) ||      \
+	!DT_NODE_EXISTS(DT_NODELABEL(ina219_5v))
 #error "CONFIG_BAC_SENSOR_INA219 requires ina219_3v3, ina219_bat and ina219_5v node labels in the board devicetree"
 #endif
 
 static const struct device *const rail_dev[BAC_RAIL_COUNT] = {
 	[BAC_RAIL_3V3] = DEVICE_DT_GET(DT_NODELABEL(ina219_3v3)),
 	[BAC_RAIL_BAT] = DEVICE_DT_GET(DT_NODELABEL(ina219_bat)),
-	[BAC_RAIL_5V]  = DEVICE_DT_GET(DT_NODELABEL(ina219_5v)),
+	[BAC_RAIL_5V] = DEVICE_DT_GET(DT_NODELABEL(ina219_5v)),
 };
 
 int bac_ina219_read(enum bac_ina219_rail rail, struct bac_ina219_reading *out)
@@ -68,9 +67,9 @@ int bac_ina219_read(enum bac_ina219_rail rail, struct bac_ina219_reading *out)
 	ma = sensor_value_to_milli(&v_cur);
 	mw = sensor_value_to_milli(&v_pwr);
 
-	out->bus_mV     = (uint16_t)(mv < 0 ? 0 : (mv > UINT16_MAX ? UINT16_MAX : mv));
+	out->bus_mV = (uint16_t)(mv < 0 ? 0 : (mv > UINT16_MAX ? UINT16_MAX : mv));
 	out->current_mA = (int16_t)(ma < INT16_MIN ? INT16_MIN : (ma > INT16_MAX ? INT16_MAX : ma));
-	out->power_mW   = (uint16_t)(mw < 0 ? 0 : (mw > UINT16_MAX ? UINT16_MAX : mw));
+	out->power_mW = (uint16_t)(mw < 0 ? 0 : (mw > UINT16_MAX ? UINT16_MAX : mw));
 
 	return 0;
 }

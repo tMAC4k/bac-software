@@ -17,7 +17,7 @@
 enum bac_ina219_rail {
 	BAC_RAIL_3V3 = 0,
 	BAC_RAIL_BAT = 1,
-	BAC_RAIL_5V  = 2,
+	BAC_RAIL_5V = 2,
 	BAC_RAIL_COUNT
 };
 
@@ -30,9 +30,9 @@ enum bac_ina219_rail {
  * on this hardware, so unsigned is sufficient.
  */
 struct bac_ina219_reading {
-	uint16_t bus_mV;      /**< Bus voltage in millivolts                */
-	int16_t  current_mA;  /**< Current in milliamps (sign = direction)  */
-	uint16_t power_mW;    /**< Power in milliwatts                      */
+	uint16_t bus_mV;    /**< Bus voltage in millivolts                */
+	int16_t current_mA; /**< Current in milliamps (sign = direction)  */
+	uint16_t power_mW;  /**< Power in milliwatts                      */
 };
 
 /**
