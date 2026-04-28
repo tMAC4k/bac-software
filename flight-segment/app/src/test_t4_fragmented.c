@@ -98,7 +98,7 @@ static void t4_client(void)
 		}
 
 		/* Verify packet */
-		bac_hk_fill_mock(&expected);
+		bac_hk_fill(&expected);
 
 		bool match = (fabsf(received.mcu_temp - expected.mcu_temp) < 1e-5f) &&
 			     (received.node_state == expected.node_state) &&

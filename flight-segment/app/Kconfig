@@ -87,4 +87,16 @@ config BAC_HEARTBEAT_MISS_THRESHOLD
 	  Number of consecutive missed heartbeats before declaring
 	  a node as lost. At 500 ms interval, 3 misses = 1.5 s.
 
+config BAC_SENSOR_TMP1075
+	bool "On-board TMP1075 temperature sensor"
+	depends on SENSOR && I2C
+	default y if DT_HAS_TI_TMP112_ENABLED
+	help
+	  Enable the application-level TMP1075 temperature sensor wrapper.
+	  Requires a `tmp1075` node label in the board devicetree (using
+	  the `ti,tmp112` compatible as an upstream-compatible workaround).
+
+	  When enabled, the housekeeping module reads the board temperature
+	  from the TMP1075 instead of using a mock value.
+
 source "Kconfig.zephyr"

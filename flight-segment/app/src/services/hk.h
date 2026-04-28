@@ -54,11 +54,17 @@ struct bac_hk_packet {
 _Static_assert(sizeof(struct bac_hk_packet) == 64, "HK packet must be exactly 64 bytes");
 
 /**
- * Fill an HK packet with mock sensor data.
+ * Fill an HK packet with sensor data.
+ *
+ * Reads real sensors where the corresponding Kconfig is enabled
+ * (e.g. CONFIG_BAC_SENSOR_TMP1075 for mcu_temp). Fields without a
+ * driver yet are populated with placeholder values. On a sensor
+ * read failure the corresponding field is set to NaN so the ground
+ * software can distinguish a missing reading from a valid value.
  *
  * @param pkt Pointer to HK packet to fill.
  */
-void bac_hk_fill_mock(struct bac_hk_packet *pkt);
+void bac_hk_fill(struct bac_hk_packet *pkt);
 
 /**
  * Start HK server — listens for requests on BAC_PORT_HK

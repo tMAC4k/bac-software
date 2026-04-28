@@ -27,6 +27,7 @@ target_compile_options(app PRIVATE
 # ── Shared BAC headers (node_ids, csp_ports, msg_defs) ────────────
 target_include_directories(app PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../../shared/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
 target_sources(app PRIVATE
@@ -34,6 +35,7 @@ target_sources(app PRIVATE
 )
 
 target_sources_ifdef(CONFIG_LIBCSP app PRIVATE src/csp_setup.c)
+target_sources_ifdef(CONFIG_BAC_SENSOR_TMP1075 app PRIVATE src/sensors/tmp1075.c)
 
 target_sources_ifdef(CONFIG_BAC_TEST_T1 app PRIVATE src/test_t1_can_raw.c)
 target_sources_ifdef(CONFIG_BAC_TEST_T2 app PRIVATE src/test_t2_csp_ping.c)

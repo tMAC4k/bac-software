@@ -446,7 +446,7 @@ sequenceDiagram
     loop Infinite HK request/response
         C->>BUS: 1 CAN frame [HK request, 1 byte]
         BUS->>S: csp_read() → request received
-        S->>S: bac_hk_fill_mock() → 64-byte packet
+        S->>S: bac_hk_fill() → 64-byte packet
         S->>BUS: CAN frame 1/9 [BEGIN]
         S->>BUS: CAN frame 2/9 [CONT]
         S->>BUS: ...
