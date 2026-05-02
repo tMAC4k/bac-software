@@ -4,67 +4,40 @@
 #define BAC_SERVICES_HK_H
 
 #include <stdint.h>
-#include <zephyr/toolchain.h>
 
 #include <bac/csp_ports.h>
 #include <bac/msg_defs.h>
 
 /**
- * MCU housekeeping packet — mock of SDD-001 Appendix A MCU-1 params.
+ * Housekeeping service for the BAC flight segment.
  *
- * Total size: 64 bytes (forces CSP fragmentation over CAN).
- * Fields ordered by descending alignment to avoid unaligned access.
+ * The on-the-wire HK packet is `struct bac_mcu_hk_pkt` defined in
+ * `shared/include/bac/msg_defs.h`. That struct uses integer fixed-point
+ * (mV / mA / mC / udeg / mm / Q14) so it has a single byte-exact layout
+ * shared between the MCU firmware and the SBC F Prime bridge.
  *
- * Fields:
- *   gnss_lat       f64   8   GNSS latitude (degrees) — mock
- *   gnss_lon       f64   8   GNSS longitude (degrees) — mock
- *   mcu_temp       f32   4   MCU temperature (deg C)
- *   uptime         u32   4   System uptime (seconds)
- *   gnss_alt       f32   4   GNSS altitude (m) — mock
- *   bus_voltage    f32   4   Bus voltage INA219 (V)
- *   bus_current    f32   4   Bus current INA219 (A)
- *   rtc_time       u32   4   RTC time (UNIX epoch)
- *   imu_quat       4xf32 16  IMU quaternion (w,x,y,z)
- *   can_errors     u16   2   CAN bus error count
- *   fram_usage     u16   2   FRAM usage (bytes)
- *   node_state     u8    1   Operating mode enum
- *   gnss_fix       u8    1   GNSS fix status enum
- *   _pad           u8[2] 2   Padding to 64 bytes
- *   ---
- *   Total:               64
+ * Sensor read failures are not signalled in the HK packet itself; they
+ * are reported via `bac_fdir_alert` on `BAC_PORT_FDIR`. A per-field
+ * trustworthiness block (stale + out-of-range bits) is tracked
+ * separately in #27 / status block proposal.
  */
-struct bac_hk_packet {
-	double gnss_lat;
-	double gnss_lon;
-	float mcu_temp;
-	uint32_t uptime;
-	float gnss_alt;
-	float bus_voltage;
-	float bus_current;
-	uint32_t rtc_time;
-	float imu_quat[4];
-	uint16_t can_errors;
-	uint16_t fram_usage;
-	uint8_t node_state;
-	uint8_t gnss_fix;
-	uint8_t _pad[2];
-} __packed;
-
-/* Compile-time size check */
-_Static_assert(sizeof(struct bac_hk_packet) == 64, "HK packet must be exactly 64 bytes");
 
 /**
  * Fill an HK packet with sensor data.
  *
- * Reads real sensors where the corresponding Kconfig is enabled
- * (e.g. CONFIG_BAC_SENSOR_TMP1075 for mcu_temp). Fields without a
- * driver yet are populated with placeholder values. On a sensor
- * read failure the corresponding field is set to NaN so the ground
- * software can distinguish a missing reading from a valid value.
+ * Reads real sensors where the corresponding Kconfig is enabled (e.g.
+ * `CONFIG_BAC_SENSOR_TMP1075` for `mcu_temp_mC`, `CONFIG_BAC_SENSOR_INA219`
+ * for the 3.3 V rail). Fields without a driver yet (GNSS, IMU, etc.) are
+ * populated with deterministic placeholder values until the corresponding
+ * driver lands.
+ *
+ * Sensor read failures keep the previous in-packet value (zero on the first
+ * fill) and emit a LOG_WRN. The status-block bits proposed in #27 will give
+ * an in-band stale/OOR signal once that lands.
  *
  * @param pkt Pointer to HK packet to fill.
  */
-void bac_hk_fill(struct bac_hk_packet *pkt);
+void bac_hk_fill(struct bac_mcu_hk_pkt *pkt);
 
 /**
  * Start HK server — listens for requests on BAC_PORT_HK
@@ -80,6 +53,6 @@ void bac_hk_server_start(void);
  * @param timeout_ms Timeout in milliseconds.
  * @return 0 on success, negative errno on failure.
  */
-int bac_hk_request(uint8_t peer_addr, struct bac_hk_packet *out, uint32_t timeout_ms);
+int bac_hk_request(uint8_t peer_addr, struct bac_mcu_hk_pkt *out, uint32_t timeout_ms);
 
 #endif /* BAC_SERVICES_HK_H */

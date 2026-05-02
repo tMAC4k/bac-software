@@ -3,7 +3,6 @@
 #include "hk.h"
 #include "heartbeat.h"
 
-#include <math.h>
 #include <string.h>
 
 #include <zephyr/kernel.h>
@@ -26,51 +25,66 @@ LOG_MODULE_REGISTER(hk, CONFIG_LOG_DEFAULT_LEVEL);
 static K_THREAD_STACK_DEFINE(hk_server_stack, HK_SERVER_STACK_SIZE);
 static struct k_thread hk_server_thread;
 
-void bac_hk_fill(struct bac_hk_packet *pkt)
+/* Q14 fixed-point: 1.0 == (1 << 14) == 16384. */
+#define BAC_Q14_ONE 16384
+
+/* Mock GNSS / RTC values used until the respective drivers land.
+ * GNSS fields are integer fixed-point in udeg / mm per msg_defs.h. */
+#define MOCK_GNSS_LAT_UDEG 51493400  /* 51.4934° N */
+#define MOCK_GNSS_LON_UDEG (-9800)   /* 0.0098° W   */
+#define MOCK_GNSS_ALT_MM   400000000 /* 400 km LEO  */
+#define MOCK_RTC_EPOCH     1740700000U
+
+void bac_hk_fill(struct bac_mcu_hk_pkt *pkt)
 {
 	memset(pkt, 0, sizeof(*pkt));
+
+	pkt->uptime_s = k_uptime_get_32() / 1000U;
+	pkt->rtc_epoch = MOCK_RTC_EPOCH;
+	pkt->node_state = BAC_STATE_NOMINAL;
+	pkt->gnss_fix = BAC_GNSS_FIX_3D;
+	pkt->gnss_lat_udeg = MOCK_GNSS_LAT_UDEG;
+	pkt->gnss_lon_udeg = MOCK_GNSS_LON_UDEG;
+	pkt->gnss_alt_mm = MOCK_GNSS_ALT_MM;
+	pkt->imu_quat_w = BAC_Q14_ONE; /* identity quaternion */
+	pkt->fram_usage = 128;
 
 #ifdef CONFIG_BAC_SENSOR_TMP1075
 	{
 		int32_t temp_mC = 0;
 		if (bac_tmp1075_read_mC(&temp_mC) == 0) {
-			pkt->mcu_temp = (float)temp_mC / 1000.0f;
+			if (temp_mC > INT16_MAX) {
+				temp_mC = INT16_MAX;
+			} else if (temp_mC < INT16_MIN) {
+				temp_mC = INT16_MIN;
+			}
+			pkt->mcu_temp_mC = (int16_t)temp_mC;
 		} else {
-			/* NaN signals an invalid reading — 0.0 C is a plausible LEO temp */
-			pkt->mcu_temp = NAN;
+			LOG_WRN("TMP1075 read failed; mcu_temp_mC stale (in-band stale flag "
+				"pending #27)");
 		}
 	}
 #else
-	pkt->mcu_temp = 25.5f;
+	pkt->mcu_temp_mC = 25500; /* 25.5 °C placeholder */
 #endif
-	pkt->uptime = k_uptime_get_32() / 1000;
-	pkt->node_state = BAC_STATE_NOMINAL;
-	pkt->can_errors = 0;
-	pkt->gnss_fix = BAC_GNSS_FIX_3D;
-	pkt->gnss_lat = 51.4934; /* Mock: London */
-	pkt->gnss_lon = -0.0098;
-	pkt->gnss_alt = 400000.0f; /* 400 km LEO */
+
 #ifdef CONFIG_BAC_SENSOR_INA219
 	{
 		struct bac_ina219_reading r;
 		if (bac_ina219_read(BAC_RAIL_3V3, &r) == 0) {
-			pkt->bus_voltage = (float)r.bus_mV / 1000.0f;
-			pkt->bus_current = (float)r.current_mA / 1000.0f;
+			pkt->vbus_mV = r.bus_mV;
+			pkt->ibus_mA = r.current_mA;
+			pkt->power_mW = r.power_mW;
 		} else {
-			pkt->bus_voltage = 0.0f;
-			pkt->bus_current = 0.0f;
+			LOG_WRN("INA219 3V3 read failed; vbus/ibus/power stale (in-band stale flag "
+				"pending #27)");
 		}
 	}
 #else
-	pkt->bus_voltage = 3.3f;
-	pkt->bus_current = 0.15f;
+	pkt->vbus_mV = 3300; /* 3.3 V placeholder  */
+	pkt->ibus_mA = 150;  /* 150 mA placeholder */
+	pkt->power_mW = 495; /* 3.3 V × 150 mA     */
 #endif
-	pkt->rtc_time = 1740700000; /* Mock epoch */
-	pkt->fram_usage = 128;
-	pkt->imu_quat[0] = 1.0f; /* w — identity quaternion */
-	pkt->imu_quat[1] = 0.0f; /* x */
-	pkt->imu_quat[2] = 0.0f; /* y */
-	pkt->imu_quat[3] = 0.0f; /* z */
 }
 
 static void hk_server_task(void *p1, void *p2, void *p3)
@@ -108,12 +122,12 @@ static void hk_server_task(void *p1, void *p2, void *p3)
 		}
 
 		/* Send HK response */
-		resp = csp_buffer_get(sizeof(struct bac_hk_packet));
+		resp = csp_buffer_get(sizeof(struct bac_mcu_hk_pkt));
 		if (resp != NULL) {
-			bac_hk_fill((struct bac_hk_packet *)resp->data);
-			resp->length = sizeof(struct bac_hk_packet);
+			bac_hk_fill((struct bac_mcu_hk_pkt *)resp->data);
+			resp->length = sizeof(struct bac_mcu_hk_pkt);
 			csp_send(conn, resp);
-			LOG_DBG("HK response sent (%zu bytes)", sizeof(struct bac_hk_packet));
+			LOG_DBG("HK response sent (%zu bytes)", sizeof(struct bac_mcu_hk_pkt));
 		} else {
 			LOG_WRN("HK server: buffer alloc failed");
 		}
@@ -129,7 +143,7 @@ void bac_hk_server_start(void)
 	k_thread_name_set(&hk_server_thread, "hk_server");
 }
 
-int bac_hk_request(uint8_t peer_addr, struct bac_hk_packet *out, uint32_t timeout_ms)
+int bac_hk_request(uint8_t peer_addr, struct bac_mcu_hk_pkt *out, uint32_t timeout_ms)
 {
 	csp_conn_t *conn;
 	csp_packet_t *req;
@@ -159,15 +173,15 @@ int bac_hk_request(uint8_t peer_addr, struct bac_hk_packet *out, uint32_t timeou
 		return -ETIMEDOUT;
 	}
 
-	if (resp->length < sizeof(struct bac_hk_packet)) {
+	if (resp->length < sizeof(struct bac_mcu_hk_pkt)) {
 		LOG_ERR("HK request: short response (%u < %zu)", resp->length,
-			sizeof(struct bac_hk_packet));
+			sizeof(struct bac_mcu_hk_pkt));
 		csp_buffer_free(resp);
 		csp_close(conn);
 		return -EMSGSIZE;
 	}
 
-	memcpy(out, resp->data, sizeof(struct bac_hk_packet));
+	memcpy(out, resp->data, sizeof(struct bac_mcu_hk_pkt));
 	csp_buffer_free(resp);
 	csp_close(conn);
 
