@@ -460,17 +460,29 @@ sequenceDiagram
 
 #### HK Packet (64 bytes, forcing fragmentation)
 
+The on-the-wire HK packet is `struct bac_mcu_hk_pkt` defined in
+`shared/include/bac/msg_defs.h`. It uses integer fixed-point throughout
+(mV / mA / mC / udeg / mm / Q14) so the layout is byte-exact between the
+MCU firmware and the SBC F Prime bridge. See #36 for the rationale and
+the migration from the previous float-based `bac_hk_packet`.
+
 ```c
-struct bac_hk_packet {
-    double   gnss_lat, gnss_lon;     // 16 bytes
-    float    mcu_temp, gnss_alt;     // 8 bytes
-    float    bus_voltage, bus_current;// 8 bytes
-    uint32_t uptime, rtc_time;       // 8 bytes
-    float    imu_quat[4];           // 16 bytes (quaternion w,x,y,z)
-    uint16_t can_errors, fram_usage; // 4 bytes
-    uint8_t  node_state, gnss_fix;   // 2 bytes
-    uint8_t  _pad[2];               // 2 bytes
-} __packed;                          // Total: 64 bytes
+struct __attribute__((packed)) bac_mcu_hk_pkt {
+    uint32_t uptime_s;       uint32_t rtc_epoch;       /*  8 bytes */
+    uint16_t vbus_mV;        int16_t  ibus_mA;         /*  4 bytes */
+    uint16_t power_mW;                                 /*  2 bytes */
+    int16_t  mcu_temp_mC;    int16_t  imu_temp_mC;     /*  4 bytes */
+    int32_t  gnss_lat_udeg;  int32_t  gnss_lon_udeg;
+    int32_t  gnss_alt_mm;                              /* 12 bytes */
+    int16_t  imu_quat_w;     int16_t  imu_quat_x;
+    int16_t  imu_quat_y;     int16_t  imu_quat_z;      /*  8 bytes (Q14) */
+    uint32_t can_tx_count;   uint32_t can_rx_count;
+    uint16_t can_err_count;                            /* 10 bytes */
+    uint16_t error_count;    uint16_t fram_usage;
+    uint8_t  node_state;     uint8_t  gnss_fix;
+    uint16_t seq;                                      /*  8 bytes */
+    uint8_t  _reserved[8];                             /*  8 bytes */
+};                                                     /* Total: 64 bytes */
 ```
 
 #### CAN Frames on Bus (per request/response)
@@ -487,11 +499,11 @@ Each frame: 29-bit extended CAN ID + 8 bytes data
 
 | Field | Expected | Verified |
 |---|---|---|
-| `mcu_temp` | 25.5 °C | Match |
+| `mcu_temp_mC` | 25500 (25.5 °C) | Match |
 | `node_state` | BAC_STATE_NOMINAL | Match |
 | `gnss_fix` | BAC_GNSS_FIX_3D | Match |
-| `bus_voltage` | 3.3 V | Match |
-| `imu_quat[0]` | 1.0 (identity) | Match |
+| `vbus_mV` | 3300 (3.3 V) | Match |
+| `imu_quat_w` | 16384 (Q14 = 1.0, identity) | Match |
 
 #### Result
 
