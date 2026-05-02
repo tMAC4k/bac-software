@@ -121,7 +121,7 @@ struct __attribute__((packed)) bac_mcu_hk_pkt {
 	uint32_t uptime_s;      /**< Seconds since boot                       */
 	uint32_t rtc_epoch;     /**< UNIX epoch from RTC                      */
 
-	/* Power — INA260 (6 bytes) */
+	/* Power — INA219 (6 bytes) */
 	uint16_t vbus_mV;       /**< Bus voltage in millivolts                */
 	uint16_t ibus_mA;       /**< Bus current in milliamps                 */
 	uint16_t power_mW;      /**< Bus power in milliwatts                  */

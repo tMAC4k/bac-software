@@ -21,8 +21,8 @@
  *   mcu_temp       f32   4   MCU temperature (deg C)
  *   uptime         u32   4   System uptime (seconds)
  *   gnss_alt       f32   4   GNSS altitude (m) — mock
- *   bus_voltage    f32   4   Bus voltage INA260 (V)
- *   bus_current    f32   4   Bus current INA260 (A)
+ *   bus_voltage    f32   4   Bus voltage INA219 (V)
+ *   bus_current    f32   4   Bus current INA219 (A)
  *   rtc_time       u32   4   RTC time (UNIX epoch)
  *   imu_quat       4xf32 16  IMU quaternion (w,x,y,z)
  *   can_errors     u16   2   CAN bus error count
