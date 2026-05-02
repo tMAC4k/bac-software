@@ -123,7 +123,7 @@ struct __attribute__((packed)) bac_mcu_hk_pkt {
 
 	/* Power — INA219 (6 bytes) */
 	uint16_t vbus_mV;       /**< Bus voltage in millivolts                */
-	uint16_t ibus_mA;       /**< Bus current in milliamps                 */
+	int16_t  ibus_mA;       /**< Bus current in milliamps (signed: reverse current on charging) */
 	uint16_t power_mW;      /**< Bus power in milliwatts                  */
 
 	/* Temperature (4 bytes) */
@@ -156,6 +156,8 @@ struct __attribute__((packed)) bac_mcu_hk_pkt {
 	/* Padding (8 bytes) */
 	uint8_t  _reserved[8];  /**< Reserved for future use — pad to 64      */
 };
+
+_Static_assert(sizeof(struct bac_mcu_hk_pkt) == 64, "bac_mcu_hk_pkt must be exactly 64 bytes (forces CSP fragmentation over CAN)");
 
 /* ------------------------------------------------------------------ */
 /*  FDIR alert (BAC_PORT_FDIR — 12 bytes)                             */
