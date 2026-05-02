@@ -14,6 +14,9 @@
 #ifdef CONFIG_BAC_SENSOR_TMP1075
 #include "sensors/tmp1075.h"
 #endif
+#ifdef CONFIG_BAC_SENSOR_INA219
+#include "sensors/ina219.h"
+#endif
 
 LOG_MODULE_REGISTER(hk, CONFIG_LOG_DEFAULT_LEVEL);
 
@@ -47,8 +50,21 @@ void bac_hk_fill(struct bac_hk_packet *pkt)
 	pkt->gnss_lat = 51.4934; /* Mock: London */
 	pkt->gnss_lon = -0.0098;
 	pkt->gnss_alt = 400000.0f; /* 400 km LEO */
+#ifdef CONFIG_BAC_SENSOR_INA219
+	{
+		struct bac_ina219_reading r;
+		if (bac_ina219_read(BAC_RAIL_3V3, &r) == 0) {
+			pkt->bus_voltage = (float)r.bus_mV / 1000.0f;
+			pkt->bus_current = (float)r.current_mA / 1000.0f;
+		} else {
+			pkt->bus_voltage = 0.0f;
+			pkt->bus_current = 0.0f;
+		}
+	}
+#else
 	pkt->bus_voltage = 3.3f;
 	pkt->bus_current = 0.15f;
+#endif
 	pkt->rtc_time = 1740700000; /* Mock epoch */
 	pkt->fram_usage = 128;
 	pkt->imu_quat[0] = 1.0f; /* w — identity quaternion */
