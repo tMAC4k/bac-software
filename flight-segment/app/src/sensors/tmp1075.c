@@ -11,6 +11,9 @@
 
 LOG_MODULE_REGISTER(tmp1075, CONFIG_LOG_DEFAULT_LEVEL);
 
+/* cppcheck-suppress syntaxError ; DT_NODELABEL is a Zephyr build-time macro
+ * (resolved by the devicetree generator), opaque to cppcheck. The Zephyr
+ * compile path validates this reference during build. */
 #if !DT_NODE_EXISTS(DT_NODELABEL(tmp1075))
 #error "CONFIG_BAC_SENSOR_TMP1075 requires a `tmp1075` node label in the board devicetree"
 #endif
