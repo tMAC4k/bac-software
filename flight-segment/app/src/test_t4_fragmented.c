@@ -3,7 +3,6 @@
 #include "test_t4_fragmented.h"
 #include "services/hk.h"
 
-#include <math.h>
 #include <string.h>
 
 #include <zephyr/kernel.h>
@@ -66,8 +65,8 @@ static void t4_server(void)
 
 static void t4_client(void)
 {
-	struct bac_hk_packet received;
-	struct bac_hk_packet expected;
+	struct bac_mcu_hk_pkt received;
+	struct bac_mcu_hk_pkt expected;
 	uint32_t round = 0;
 	uint32_t success = 0;
 	uint32_t fail = 0;
@@ -97,14 +96,16 @@ static void t4_client(void)
 			goto update;
 		}
 
-		/* Verify packet */
+		/* Verify packet. All fields are integer fixed-point now, so equality
+		 * is exact. uptime_s drifts between server fill and client compare,
+		 * so it's intentionally excluded from the match. */
 		bac_hk_fill(&expected);
 
-		bool match = (fabsf(received.mcu_temp - expected.mcu_temp) < 1e-5f) &&
+		bool match = (received.mcu_temp_mC == expected.mcu_temp_mC) &&
 			     (received.node_state == expected.node_state) &&
 			     (received.gnss_fix == expected.gnss_fix) &&
-			     (fabsf(received.bus_voltage - expected.bus_voltage) < 1e-5f) &&
-			     (fabsf(received.imu_quat[0] - expected.imu_quat[0]) < 1e-5f);
+			     (received.vbus_mV == expected.vbus_mV) &&
+			     (received.imu_quat_w == expected.imu_quat_w);
 
 		if (match) {
 			success++;
@@ -116,8 +117,8 @@ static void t4_client(void)
 		}
 
 		if ((round % 5) == 0) {
-			LOG_INF("T4: round=%u ok=%u fail=%u temp=%.1f V=%.2f", round, success, fail,
-				(double)received.mcu_temp, (double)received.bus_voltage);
+			LOG_INF("T4: round=%u ok=%u fail=%u temp_mC=%d vbus_mV=%u", round, success,
+				fail, received.mcu_temp_mC, received.vbus_mV);
 		}
 
 	update:
