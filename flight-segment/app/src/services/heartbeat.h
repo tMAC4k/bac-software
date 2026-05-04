@@ -4,18 +4,18 @@
 #define BAC_SERVICES_HEARTBEAT_H
 
 #include <stdint.h>
-#include <zephyr/toolchain.h>
 
 #include <bac/csp_ports.h>
 #include <bac/msg_defs.h>
 
-/** Heartbeat payload — broadcast periodically by each node. */
-struct bac_heartbeat {
-	uint8_t node_state;   /* enum bac_node_state */
-	uint16_t error_count; /* Cumulative error counter */
-	uint32_t uptime_ms;   /* Milliseconds since boot */
-	uint32_t seq;         /* Sequence number */
-} __packed;
+/*
+ * Heartbeat payload is `struct bac_heartbeat_msg` defined in
+ * `shared/include/bac/msg_defs.h`. It is the single source of truth
+ * shared between the MCU firmware and the SBC F Prime bridge; the
+ * previous local `struct bac_heartbeat` (which carried `uptime_ms`)
+ * was retired in #41 to remove the wire-level drift with the shared
+ * `uptime_s` field. Uptime is now reported in seconds.
+ */
 
 /**
  * Callback invoked when a peer node is detected as lost.
