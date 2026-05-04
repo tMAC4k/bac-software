@@ -38,7 +38,13 @@ static void wdi_kick_task(void *p1, void *p2, void *p3)
 
 	LOG_INF("WDI kick thread started, period=%d ms", WDI_KICK_PERIOD_MS);
 	while (1) {
-		(void)gpio_pin_toggle_dt(&wdi_ext);
+		int ret = gpio_pin_toggle_dt(&wdi_ext);
+		if (ret != 0) {
+			/* A toggle failure means the supervisor is no longer being
+			 * fed; the TPS3813K33 will assert RESET within 2.5 s. Log
+			 * loudly so the operator has context before the reset hits. */
+			LOG_ERR("WDI_EXT toggle failed: %d (TPS3813K33 RESET in <2.5 s)", ret);
+		}
 		k_sleep(K_MSEC(WDI_KICK_PERIOD_MS));
 	}
 }
