@@ -32,7 +32,11 @@ CONFIG_SENSOR=y
 CONFIG_ADC=y
 
 # Watchdog (TPS3813K33 external on PC13)
+# CONFIG_WATCHDOG covers the Zephyr watchdog subsystem; CONFIG_BAC_WATCHDOG_EXT
+# enables our application-level kick service since the TPS3813K33 has no
+# upstream Zephyr watchdog driver and is fed via plain GPIO toggle.
 CONFIG_WATCHDOG=y
+CONFIG_BAC_WATCHDOG_EXT=y
 
 # ARM MPU
 CONFIG_ARM_MPU=y
