@@ -37,6 +37,11 @@ static struct k_thread hk_server_thread;
 
 void bac_hk_fill(struct bac_mcu_hk_pkt *pkt)
 {
+	if (pkt == NULL) {
+		LOG_ERR("bac_hk_fill called with NULL pkt");
+		return;
+	}
+
 	memset(pkt, 0, sizeof(*pkt));
 
 	pkt->uptime_s = k_uptime_get_32() / 1000U;
@@ -148,6 +153,10 @@ int bac_hk_request(uint8_t peer_addr, struct bac_mcu_hk_pkt *out, uint32_t timeo
 	csp_conn_t *conn;
 	csp_packet_t *req;
 	csp_packet_t *resp;
+
+	if (out == NULL) {
+		return -EINVAL;
+	}
 
 	conn = csp_connect(CSP_PRIO_NORM, peer_addr, BAC_PORT_HK, timeout_ms, CSP_O_NONE);
 	if (conn == NULL) {
