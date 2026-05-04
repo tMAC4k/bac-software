@@ -14,6 +14,10 @@
 #include "csp_setup.h"
 #endif
 
+#ifdef CONFIG_BAC_WATCHDOG_EXT
+#include "services/watchdog.h"
+#endif
+
 #ifdef CONFIG_BAC_TEST_T1
 #include "test_t1_can_raw.h"
 #endif
@@ -76,6 +80,12 @@ int main(void)
 	LOG_INF("Peer address: %d", CONFIG_BAC_PEER_ADDRESS);
 	LOG_INF("Role: %s", IS_ENABLED(CONFIG_BAC_NODE_ROLE_SERVER) ? "SERVER" : "CLIENT");
 	LOG_INF("========================================");
+
+	/* External watchdog kick must start before any long-running init so
+	 * the first WDI edge lands inside the TPS3813K33 2.5 s timeout. */
+#ifdef CONFIG_BAC_WATCHDOG_EXT
+	bac_watchdog_start();
+#endif
 
 	/* LED blink thread started automatically by K_THREAD_DEFINE */
 
