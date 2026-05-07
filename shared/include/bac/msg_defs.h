@@ -82,6 +82,8 @@ struct __attribute__((packed)) bac_heartbeat_msg {
 	uint32_t seq;          /**< Monotonic sequence number                  */
 };
 
+_Static_assert(sizeof(struct bac_heartbeat_msg) == 11, "bac_heartbeat_msg must be exactly 11 bytes (TN-001 §5.3.2 wire format)");
+
 /* ------------------------------------------------------------------ */
 /*  Housekeeping — basic (BAC_PORT_HK — 24 bytes)                     */
 /* ------------------------------------------------------------------ */

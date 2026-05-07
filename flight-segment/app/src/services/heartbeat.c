@@ -46,7 +46,7 @@ static void hb_tx_task(void *p1, void *p2, void *p3)
 			continue;
 		}
 
-		pkt = csp_buffer_get(sizeof(struct bac_heartbeat));
+		pkt = csp_buffer_get(sizeof(struct bac_heartbeat_msg));
 		if (pkt == NULL) {
 			LOG_WRN("HB TX: buffer alloc failed");
 			csp_close(conn);
@@ -54,14 +54,16 @@ static void hb_tx_task(void *p1, void *p2, void *p3)
 			continue;
 		}
 
-		struct bac_heartbeat *hb = (struct bac_heartbeat *)pkt->data;
+		struct bac_heartbeat_msg *hb = (struct bac_heartbeat_msg *)pkt->data;
 		hb->node_state = BAC_STATE_NOMINAL;
 		hb->error_count = 0;
-		/* k_uptime_get_32() wraps at ~49.7 days — acceptable for PoC */
-		hb->uptime_ms = k_uptime_get_32();
+		/* uptime_s on the wire (TN-001 §5.3.2). k_uptime_get_32() returns
+		 * milliseconds and wraps at ~49.7 days; dividing by 1000U narrows
+		 * to seconds within the same uint32_t domain. */
+		hb->uptime_s = k_uptime_get_32() / 1000U;
 		hb->seq = (uint32_t)atomic_inc(&tx_seq);
 
-		pkt->length = sizeof(struct bac_heartbeat);
+		pkt->length = sizeof(struct bac_heartbeat_msg);
 
 		csp_send(conn, pkt);
 		csp_close(conn);
@@ -117,15 +119,15 @@ static void hb_rx_task(void *p1, void *p2, void *p3)
 
 		pkt = csp_read(conn, 100);
 		if (pkt != NULL) {
-			if (pkt->length < sizeof(struct bac_heartbeat)) {
+			if (pkt->length < sizeof(struct bac_heartbeat_msg)) {
 				LOG_WRN("HB RX: short packet (%u < %zu)", pkt->length,
-					sizeof(struct bac_heartbeat));
+					sizeof(struct bac_heartbeat_msg));
 				csp_buffer_free(pkt);
 				csp_close(conn);
 				continue;
 			}
 
-			struct bac_heartbeat *hb = (struct bac_heartbeat *)pkt->data;
+			struct bac_heartbeat_msg *hb = (struct bac_heartbeat_msg *)pkt->data;
 
 			/* Detect peer restart (seq wrapped far backwards) */
 			if (last_seq != UINT32_MAX && hb->seq < last_seq &&
@@ -150,8 +152,8 @@ static void hb_rx_task(void *p1, void *p2, void *p3)
 				rx_callback(hb->seq);
 			}
 
-			LOG_DBG("HB RX: seq=%u state=%u uptime=%u ms", hb->seq, hb->node_state,
-				hb->uptime_ms);
+			LOG_DBG("HB RX: seq=%u state=%u uptime=%u s", hb->seq, hb->node_state,
+				hb->uptime_s);
 
 			csp_buffer_free(pkt);
 		}
