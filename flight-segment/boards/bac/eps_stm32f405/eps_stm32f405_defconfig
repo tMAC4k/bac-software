@@ -38,6 +38,11 @@ CONFIG_ADC=y
 CONFIG_WATCHDOG=y
 CONFIG_BAC_WATCHDOG_EXT=y
 
+# FDIR alert helper (BAC_PORT_FDIR notifications to the SBC).
+# Always enabled on the EPS board so any driver / service can call
+# bac_fdir_send() without needing per-overlay opt-in.
+CONFIG_BAC_FDIR=y
+
 # ARM MPU
 CONFIG_ARM_MPU=y
 CONFIG_HW_STACK_PROTECTION=y
