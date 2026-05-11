@@ -25,9 +25,9 @@
  * `csp_buffer_get` / `csp_connect` / `csp_send`. Safe to call from
  * any application thread, ISR-unsafe (uses CSP which sleeps).
  *
- * Compiled in only when `CONFIG_BAC_FDIR` is enabled. With CSP
- * disabled the symbol is not defined and call sites guarded by
- * `IS_ENABLED(CONFIG_BAC_FDIR)` collapse to a no-op at compile time.
+ * When `CONFIG_BAC_FDIR` is disabled the helper resolves to a
+ * `static inline` no-op at compile time, so callers do not need
+ * their own `#ifdef` guard around the call site.
  *
  * @param severity   Alert level (enum bac_fdir_severity).
  * @param subsystem  Originating subsystem identifier. Per-subsystem
@@ -37,7 +37,18 @@
  * @param context    Error-specific context value (rail id, register
  *                   address, last error code from the driver, etc.).
  */
+#ifdef CONFIG_BAC_FDIR
 void bac_fdir_send(enum bac_fdir_severity severity, uint8_t subsystem, uint16_t error_code,
 		   uint32_t context);
+#else
+static inline void bac_fdir_send(enum bac_fdir_severity severity, uint8_t subsystem,
+				 uint16_t error_code, uint32_t context)
+{
+	(void)severity;
+	(void)subsystem;
+	(void)error_code;
+	(void)context;
+}
+#endif
 
 #endif /* BAC_SERVICES_FDIR_H */

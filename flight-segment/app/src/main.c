@@ -14,9 +14,9 @@
 #include "csp_setup.h"
 #endif
 
-#ifdef CONFIG_BAC_WATCHDOG_EXT
+/* Watchdog header resolves to a no-op static inline when the Kconfig
+ * symbol is off, so no #ifdef guard around the include or the call. */
 #include "services/watchdog.h"
-#endif
 
 #ifdef CONFIG_BAC_TEST_T1
 #include "test_t1_can_raw.h"
@@ -82,10 +82,9 @@ int main(void)
 	LOG_INF("========================================");
 
 	/* External watchdog kick must start before any long-running init so
-	 * the first WDI edge lands inside the TPS3813K33 2.5 s timeout. */
-#ifdef CONFIG_BAC_WATCHDOG_EXT
+	 * the first WDI edge lands inside the TPS3813K33 2.5 s timeout.
+	 * Resolves to a no-op when CONFIG_BAC_WATCHDOG_EXT is disabled. */
 	bac_watchdog_start();
-#endif
 
 	/* LED blink thread started automatically by K_THREAD_DEFINE */
 
