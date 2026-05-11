@@ -128,4 +128,20 @@ config BAC_WATCHDOG_EXT
 	  Without this, an EPS board with the external watchdog enabled
 	  will reset every 2.5 s.
 
+config BAC_FDIR
+	bool "FDIR send helper (BAC_PORT_FDIR alerts to SBC)"
+	depends on LIBCSP
+	help
+	  Enable the application-level `bac_fdir_send()` helper. It wraps
+	  `bac_fdir_alert` (defined in shared/include/bac/msg_defs.h) and
+	  delivers a 12-byte anomaly notification to the SBC node on
+	  CSP port 17 (BAC_PORT_FDIR).
+
+	  Non-blocking: a failed connect or send is logged and dropped,
+	  never retried, since FDIR is diagnostic rather than transactional.
+
+	  Default `n` so test/PoC builds without CSP are unaffected; EPS
+	  and Dev Kit configs that need it opt in via overlay or board
+	  defconfig.
+
 source "Kconfig.zephyr"

@@ -17,10 +17,18 @@
  * any potentially long-running initialisation, so the first WDI
  * edge lands within the watchdog timeout window.
  *
- * Compiled in only when `CONFIG_BAC_WATCHDOG_EXT` is enabled. On
- * boards without a `wdi_ext` node label the build fails at
- * compile time.
+ * When `CONFIG_BAC_WATCHDOG_EXT` is disabled the helper resolves
+ * to a `static inline` no-op at compile time, so callers (e.g.
+ * main.c) do not need their own `#ifdef` guard around the call
+ * site. On boards without a `wdi_ext` node label the build fails
+ * at compile time when the symbol is enabled.
  */
+#ifdef CONFIG_BAC_WATCHDOG_EXT
 void bac_watchdog_start(void);
+#else
+static inline void bac_watchdog_start(void)
+{
+}
+#endif
 
 #endif /* BAC_SERVICES_WATCHDOG_H */
