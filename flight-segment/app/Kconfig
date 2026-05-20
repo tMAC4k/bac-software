@@ -112,6 +112,21 @@ config BAC_SENSOR_INA219
 	  When enabled, the housekeeping module reports bus voltage and
 	  current from the 3.3 V rail instead of using mock values.
 
+config BAC_SENSOR_ADS1113
+	bool "On-board ADS1113 16-bit ADC"
+	depends on ADC && I2C
+	default y if DT_HAS_TI_ADS1113_ENABLED
+	help
+	  Enable the application-level ADS1113 ADC wrapper. Requires an
+	  `ads1113` node label in the board devicetree (EPS I2C1 @ 0x48).
+
+	  The wrapper configures the ±2.048 V FSR (gain = 1) on the fixed
+	  AIN0-AIN1 differential input and exposes raw 16-bit counts plus
+	  the exact LSB constant (62.5 µV). Engineering-unit conversion to
+	  battery voltage / current is deferred pending confirmation of
+	  the analog front-end mapping against the EPS schematic (issue
+	  #25 in bac-software).
+
 config BAC_WATCHDOG_EXT
 	bool "External hardware watchdog kick service"
 	depends on GPIO
