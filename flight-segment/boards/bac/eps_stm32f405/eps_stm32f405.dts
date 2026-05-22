@@ -84,6 +84,30 @@
 			label = "USB_MUX_STAT (PA10)";
 			zephyr,code = <25>;
 		};
+
+		/*
+		 * HDRM_EN, RF_EN and PAYLOAD_EN are inputs in the EPS role
+		 * per bac-hardware/eps/main-board/README.md §8 (Dir column),
+		 * driven by the OBC across bacBus. Pull-down resistors live
+		 * on the schematic, so no bias property here.
+		 */
+		hdrm_en_in: hdrm-en-in {
+			gpios = <&gpiob 1 GPIO_ACTIVE_HIGH>;
+			label = "HDRM_EN (PB1)";
+			zephyr,code = <26>;
+		};
+
+		rf_en_in: rf-en-in {
+			gpios = <&gpiob 2 GPIO_ACTIVE_HIGH>;
+			label = "RF_EN (PB2)";
+			zephyr,code = <27>;
+		};
+
+		payload_en_in: payload-en-in {
+			gpios = <&gpiod 2 GPIO_ACTIVE_HIGH>;
+			label = "PAYLOAD_EN (PD2)";
+			zephyr,code = <28>;
+		};
 	};
 
 	aliases {
@@ -160,21 +184,6 @@
 		aux_3v3_en: aux-3v3-en {
 			gpios = <&gpiob 0 GPIO_ACTIVE_HIGH>;
 			label = "3V3_AUX_EN (PB0)";
-		};
-
-		hdrm_en: hdrm-en {
-			gpios = <&gpiob 1 GPIO_ACTIVE_HIGH>;
-			label = "HDRM_EN (PB1)";
-		};
-
-		rf_en: rf-en {
-			gpios = <&gpiob 2 GPIO_ACTIVE_HIGH>;
-			label = "RF_EN (PB2)";
-		};
-
-		payload_en: payload-en {
-			gpios = <&gpiod 2 GPIO_ACTIVE_HIGH>;
-			label = "PAYLOAD_EN (PD2)";
 		};
 
 		chg_stb: chg-stb {
