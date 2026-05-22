@@ -36,16 +36,6 @@ static const struct adc_channel_cfg ads1113_ch_cfg = {
 	.input_negative = ADS1113_INPUT_NEGATIVE,
 };
 
-static int16_t adc_sample;
-
-static const struct adc_sequence ads1113_seq = {
-	.channels = BIT(0),
-	.buffer = &adc_sample,
-	.buffer_size = sizeof(adc_sample),
-	.resolution = 16,
-	.calibrate = false,
-};
-
 int bac_ads1113_init(void)
 {
 	int ret;
@@ -67,6 +57,13 @@ int bac_ads1113_init(void)
 
 int bac_ads1113_read_raw(int16_t *out_raw)
 {
+	int16_t sample;
+	struct adc_sequence seq = {
+		.channels = BIT(0),
+		.buffer = &sample,
+		.buffer_size = sizeof(sample),
+		.resolution = 16,
+	};
 	int ret;
 
 	if (out_raw == NULL) {
@@ -76,13 +73,13 @@ int bac_ads1113_read_raw(int16_t *out_raw)
 		return -ENODEV;
 	}
 
-	ret = adc_read(ads1113_dev, &ads1113_seq);
+	ret = adc_read(ads1113_dev, &seq);
 	if (ret != 0) {
 		LOG_WRN("adc_read failed: %d", ret);
 		return ret;
 	}
 
-	*out_raw = adc_sample;
+	*out_raw = sample;
 	return 0;
 }
 

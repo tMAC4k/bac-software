@@ -57,7 +57,7 @@ enum bac_pwr_alert_type {
 	BAC_PWR_OVER_TEMP     = 3,
 };
 
-/** Power rail identifiers (bacBus v4r1). */
+/** Power rail identifiers (bacBus v4r2). */
 enum bac_pwr_rail {
 	BAC_RAIL_3V3_MAIN = 0,  /**< Regulated 3.3 V (pins 24–29)       */
 	BAC_RAIL_3V3_AUX  = 1,  /**< Always-on auxiliary 3.3 V (pin 35)  */

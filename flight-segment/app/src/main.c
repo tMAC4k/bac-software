@@ -15,12 +15,10 @@
 #endif
 
 /* Watchdog header resolves to a no-op static inline when the Kconfig
- * symbol is off, so no #ifdef guard around the include or the call. */
+ * symbol is off, so no #ifdef guard around the include or the call.
+ * Same pattern for the ADS1113 sensor wrapper. */
 #include "services/watchdog.h"
-
-#ifdef CONFIG_BAC_SENSOR_ADS1113
 #include "sensors/ads1113.h"
-#endif
 
 #ifdef CONFIG_BAC_TEST_T1
 #include "test_t1_can_raw.h"
@@ -90,14 +88,17 @@ int main(void)
 	 * Resolves to a no-op when CONFIG_BAC_WATCHDOG_EXT is disabled. */
 	bac_watchdog_start();
 
-#ifdef CONFIG_BAC_SENSOR_ADS1113
+	/* ADS1113 channel setup. Resolves to a no-op returning 0 when
+	 * CONFIG_BAC_SENSOR_ADS1113 is disabled. */
 	{
 		int adc_ret = bac_ads1113_init();
+		/* cppcheck-suppress knownConditionTrueFalse ; the disabled-Kconfig
+		 * stub makes this trivially false, but under the enabled build the
+		 * function can fail and the warning is meaningful. */
 		if (adc_ret != 0) {
 			LOG_WRN("ADS1113 init failed: %d (raw reads will fail)", adc_ret);
 		}
 	}
-#endif
 
 	/* LED blink thread started automatically by K_THREAD_DEFINE */
 
