@@ -30,6 +30,7 @@ CONFIG_SENSOR=y
 
 # ADC: ADS1113 via I2C
 CONFIG_ADC=y
+CONFIG_BAC_SENSOR_ADS1113=y
 
 # Watchdog (TPS3813K33 external on PC13)
 # CONFIG_WATCHDOG covers the Zephyr watchdog subsystem; CONFIG_BAC_WATCHDOG_EXT
