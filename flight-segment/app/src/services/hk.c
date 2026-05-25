@@ -3,6 +3,7 @@
 #include "hk.h"
 #include "heartbeat.h"
 
+#include <errno.h>
 #include <string.h>
 
 #include <zephyr/kernel.h>
@@ -10,12 +11,12 @@
 
 #include <csp/csp.h>
 
-#ifdef CONFIG_BAC_SENSOR_TMP1075
+/* The sensor headers expose static-inline no-op stubs returning -ENODEV
+ * when their respective CONFIG_BAC_SENSOR_* symbols are disabled, so no
+ * `#ifdef` guard is needed around these includes. The -ENODEV branch
+ * below drives the placeholder fallback. */
 #include "sensors/tmp1075.h"
-#endif
-#ifdef CONFIG_BAC_SENSOR_INA219
 #include "sensors/ina219.h"
-#endif
 
 LOG_MODULE_REGISTER(hk, CONFIG_LOG_DEFAULT_LEVEL);
 
@@ -54,42 +55,44 @@ void bac_hk_fill(struct bac_mcu_hk_pkt *pkt)
 	pkt->imu_quat_w = BAC_Q14_ONE; /* identity quaternion */
 	pkt->fram_usage = 128;
 
-#ifdef CONFIG_BAC_SENSOR_TMP1075
 	{
 		int32_t temp_mC = 0;
-		if (bac_tmp1075_read_mC(&temp_mC) == 0) {
+		int ret = bac_tmp1075_read_mC(&temp_mC);
+		if (ret == 0) {
 			if (temp_mC > INT16_MAX) {
 				temp_mC = INT16_MAX;
 			} else if (temp_mC < INT16_MIN) {
 				temp_mC = INT16_MIN;
 			}
 			pkt->mcu_temp_mC = (int16_t)temp_mC;
+		} else if (ret == -ENODEV) {
+			/* Disabled stub (or device not ready): use placeholder so
+			 * the field is visibly synthetic rather than zero. */
+			pkt->mcu_temp_mC = 25500; /* 25.5 °C placeholder */
 		} else {
-			LOG_WRN("TMP1075 read failed; mcu_temp_mC stale (in-band stale flag "
-				"pending #27)");
+			LOG_WRN("TMP1075 read failed (ret=%d); mcu_temp_mC stale "
+				"(in-band stale flag pending #27)",
+				ret);
 		}
 	}
-#else
-	pkt->mcu_temp_mC = 25500; /* 25.5 °C placeholder */
-#endif
 
-#ifdef CONFIG_BAC_SENSOR_INA219
 	{
 		struct bac_ina219_reading r;
-		if (bac_ina219_read(BAC_RAIL_3V3, &r) == 0) {
+		int ret = bac_ina219_read(BAC_RAIL_3V3, &r);
+		if (ret == 0) {
 			pkt->vbus_mV = r.bus_mV;
 			pkt->ibus_mA = r.current_mA;
 			pkt->power_mW = r.power_mW;
+		} else if (ret == -ENODEV) {
+			pkt->vbus_mV = 3300; /* 3.3 V placeholder  */
+			pkt->ibus_mA = 150;  /* 150 mA placeholder */
+			pkt->power_mW = 495; /* 3.3 V × 150 mA     */
 		} else {
-			LOG_WRN("INA219 3V3 read failed; vbus/ibus/power stale (in-band stale flag "
-				"pending #27)");
+			LOG_WRN("INA219 3V3 read failed (ret=%d); vbus/ibus/power stale "
+				"(in-band stale flag pending #27)",
+				ret);
 		}
 	}
-#else
-	pkt->vbus_mV = 3300; /* 3.3 V placeholder  */
-	pkt->ibus_mA = 150;  /* 150 mA placeholder */
-	pkt->power_mW = 495; /* 3.3 V × 150 mA     */
-#endif
 }
 
 static void hk_server_task(void *p1, void *p2, void *p3)
