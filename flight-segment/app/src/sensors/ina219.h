@@ -23,15 +23,15 @@
  *
  * The enum order must match the `rail_dev[]` lookup table in ina219.c.
  * Each rail corresponds to a distinct INA219 instance on I2C2:
- *   - BAC_RAIL_3V3 at 0x40 (regulated 3.3 V main)
- *   - BAC_RAIL_BAT at 0x42 (raw battery voltage)
- *   - BAC_RAIL_5V  at 0x45 (regulated 5 V main)
+ *   - BAC_INA219_RAIL_3V3 at 0x40 (regulated 3.3 V main)
+ *   - BAC_INA219_RAIL_BAT at 0x42 (raw battery voltage)
+ *   - BAC_INA219_RAIL_5V  at 0x45 (regulated 5 V main)
  */
 enum bac_ina219_rail {
-	BAC_RAIL_3V3 = 0,
-	BAC_RAIL_BAT = 1,
-	BAC_RAIL_5V = 2,
-	BAC_RAIL_COUNT
+	BAC_INA219_RAIL_3V3 = 0,
+	BAC_INA219_RAIL_BAT = 1,
+	BAC_INA219_RAIL_5V = 2,
+	BAC_INA219_RAIL_COUNT
 };
 
 /**
