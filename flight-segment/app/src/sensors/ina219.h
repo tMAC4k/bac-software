@@ -3,7 +3,20 @@
 #ifndef BAC_SENSORS_INA219_H
 #define BAC_SENSORS_INA219_H
 
+#include <errno.h>
 #include <stdint.h>
+
+/**
+ * On-board INA219 power-rail monitor wrappers (EPS I2C2).
+ *
+ * When `CONFIG_BAC_SENSOR_INA219` is disabled the read helper resolves
+ * to a `static inline` no-op returning `-ENODEV` at compile time, so
+ * callers (e.g. hk.c) do not need their own `#ifdef` guard around the
+ * call site. The enum, the reading struct and the BAC_INA219_OOR_*
+ * flags stay unconditional so headers that just need the types compile
+ * regardless of the Kconfig setting. This mirrors the pattern
+ * established by the watchdog, fdir and ADS1113 helpers.
+ */
 
 /**
  * Power rails monitored by the EPS INA219 sensors.
@@ -59,6 +72,8 @@ struct bac_ina219_reading {
 	uint8_t status_bits; /**< Out-of-range flags (BAC_INA219_OOR_*)    */
 };
 
+#ifdef CONFIG_BAC_SENSOR_INA219
+
 /**
  * Read all three INA219 channels (voltage, current, power) in a single
  * sample and return the result in integer fixed-point units.
@@ -71,5 +86,16 @@ struct bac_ina219_reading {
  *         returned by the Zephyr sensor API on fetch/get failure).
  */
 int bac_ina219_read(enum bac_ina219_rail rail, struct bac_ina219_reading *out);
+
+#else /* !CONFIG_BAC_SENSOR_INA219 */
+
+static inline int bac_ina219_read(enum bac_ina219_rail rail, struct bac_ina219_reading *out)
+{
+	(void)rail;
+	(void)out;
+	return -ENODEV;
+}
+
+#endif /* CONFIG_BAC_SENSOR_INA219 */
 
 #endif /* BAC_SENSORS_INA219_H */
