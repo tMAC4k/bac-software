@@ -261,6 +261,24 @@
 	};
 };
 
+/* ── UART4: Secondary debug console on J803 (115200 8N1) ── */
+
+/*
+ * J803 is a 1×4 pin header (unpopulated by default) on the EPS board
+ * carrying +3V3 / GND / UART_RX / UART_TX, wired to UART4 on PC10 (TX)
+ * and PC11 (RX). See bac-hardware/eps/main-board/README.md §5 and §8.
+ *
+ * Enabled here as a peripheral only; `zephyr,console` stays on the
+ * USB CDC ACM port (see chosen{} above). To reroute the console to
+ * UART4 instead, override `zephyr,console` in an overlay.
+ */
+&uart4 {
+	pinctrl-0 = <&uart4_tx_pc10 &uart4_rx_pc11>;
+	pinctrl-names = "default";
+	current-speed = <115200>;
+	status = "okay";
+};
+
 /* ── CAN1: Primary bus — 500 kbps via TCAN334G #1 ── */
 
 &can1 {
