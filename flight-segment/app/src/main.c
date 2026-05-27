@@ -38,6 +38,9 @@
 #ifdef CONFIG_BAC_TEST_T6
 #include "test_t6_failover.h"
 #endif
+#ifdef CONFIG_BAC_NODE_EPS
+#include "eps_node.h"
+#endif
 
 LOG_MODULE_REGISTER(main, CONFIG_LOG_DEFAULT_LEVEL);
 
@@ -49,9 +52,10 @@ static void led_blink_entry(void *p1, void *p2, void *p3)
 	ARG_UNUSED(p2);
 	ARG_UNUSED(p3);
 
-	/* T2+ tests control LED directly — don't touch it here */
+	/* T2+ tests and the EPS node app control LED directly — don't touch it here */
 	if (IS_ENABLED(CONFIG_BAC_TEST_T2) || IS_ENABLED(CONFIG_BAC_TEST_T3) ||
-	    IS_ENABLED(CONFIG_BAC_TEST_T4) || IS_ENABLED(CONFIG_BAC_TEST_T5)) {
+	    IS_ENABLED(CONFIG_BAC_TEST_T4) || IS_ENABLED(CONFIG_BAC_TEST_T5) ||
+	    IS_ENABLED(CONFIG_BAC_NODE_EPS)) {
 		return;
 	}
 
@@ -111,7 +115,7 @@ int main(void)
 	}
 #endif
 
-	/* Dispatch to selected test */
+	/* Dispatch to selected runtime mode */
 #ifdef CONFIG_BAC_TEST_T1
 	test_t1_run();
 #elif defined(CONFIG_BAC_TEST_T2)
@@ -124,8 +128,10 @@ int main(void)
 	test_t5_run();
 #elif defined(CONFIG_BAC_TEST_T6)
 	test_t6_run();
+#elif defined(CONFIG_BAC_NODE_EPS)
+	bac_eps_node_run();
 #else
-	LOG_WRN("No test selected — enable BAC_TEST_T1..T6 in Kconfig");
+	LOG_WRN("No runtime mode selected — enable BAC_TEST_T1..T6 or BAC_NODE_EPS in Kconfig");
 #endif
 
 	return 0;
