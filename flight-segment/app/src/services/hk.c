@@ -78,7 +78,7 @@ void bac_hk_fill(struct bac_mcu_hk_pkt *pkt)
 
 	{
 		struct bac_ina219_reading r;
-		int ret = bac_ina219_read(BAC_RAIL_3V3, &r);
+		int ret = bac_ina219_read(BAC_INA219_RAIL_3V3, &r);
 		if (ret == 0) {
 			pkt->vbus_mV = r.bus_mV;
 			pkt->ibus_mA = r.current_mA;

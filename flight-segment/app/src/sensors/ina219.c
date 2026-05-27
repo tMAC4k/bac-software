@@ -19,10 +19,10 @@ LOG_MODULE_REGISTER(ina219, CONFIG_LOG_DEFAULT_LEVEL);
 #error "CONFIG_BAC_SENSOR_INA219 requires ina219_3v3, ina219_bat and ina219_5v node labels in the board devicetree"
 #endif
 
-static const struct device *const rail_dev[BAC_RAIL_COUNT] = {
-	[BAC_RAIL_3V3] = DEVICE_DT_GET(DT_NODELABEL(ina219_3v3)),
-	[BAC_RAIL_BAT] = DEVICE_DT_GET(DT_NODELABEL(ina219_bat)),
-	[BAC_RAIL_5V] = DEVICE_DT_GET(DT_NODELABEL(ina219_5v)),
+static const struct device *const rail_dev[BAC_INA219_RAIL_COUNT] = {
+	[BAC_INA219_RAIL_3V3] = DEVICE_DT_GET(DT_NODELABEL(ina219_3v3)),
+	[BAC_INA219_RAIL_BAT] = DEVICE_DT_GET(DT_NODELABEL(ina219_bat)),
+	[BAC_INA219_RAIL_5V] = DEVICE_DT_GET(DT_NODELABEL(ina219_5v)),
 };
 
 int bac_ina219_read(enum bac_ina219_rail rail, struct bac_ina219_reading *out)
@@ -35,7 +35,7 @@ int bac_ina219_read(enum bac_ina219_rail rail, struct bac_ina219_reading *out)
 	if (out == NULL) {
 		return -EINVAL;
 	}
-	if (rail >= BAC_RAIL_COUNT) {
+	if (rail >= BAC_INA219_RAIL_COUNT) {
 		return -EINVAL;
 	}
 
