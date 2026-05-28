@@ -3,7 +3,7 @@
 mainmenu "BAC CubeSat PoC Configuration"
 
 choice BAC_TEST_MODE
-	prompt "Select PoC test to run"
+	prompt "Select runtime mode"
 	default BAC_TEST_T1
 
 config BAC_TEST_T1
@@ -46,6 +46,25 @@ config BAC_TEST_T6
 	help
 	  Placeholder for dual-CAN failover test.
 	  Requires bacBus v4r1 + dual ATA6571 hardware.
+
+config BAC_NODE_EPS
+	bool "EPS node application"
+	depends on LIBCSP
+	help
+	  Run the EPS node application instead of a PoC test. Brings up
+	  the dual-CAN transceivers, starts the heartbeat TX and HK
+	  responder services, and drives the user LED as a visual state
+	  indicator. Intended for the EPS Main Board v2 (board target
+	  `eps_stm32f405`).
+
+	  Companion symbols typically enabled alongside:
+	    CONFIG_BAC_WATCHDOG_EXT, CONFIG_BAC_FDIR,
+	    CONFIG_BAC_SENSOR_TMP1075, CONFIG_BAC_SENSOR_INA219,
+	    CONFIG_BAC_SENSOR_ADS1113
+
+	  Tracked in #27 (parent) and #55 (this skeleton). HK periodic
+	  publishing and EPS_OK / FDIR triggers land in follow-up PRs
+	  (#56 and #57).
 
 endchoice
 
