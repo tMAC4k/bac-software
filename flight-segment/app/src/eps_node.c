@@ -111,6 +111,7 @@ void bac_eps_node_run(void)
 
 	bac_heartbeat_tx_start();
 	bac_hk_server_start();
+	bac_hk_publish_start();
 
 	atomic_set(&nominal, 1);
 	LOG_INF("EPS node init complete");
