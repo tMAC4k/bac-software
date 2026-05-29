@@ -106,6 +106,23 @@ config BAC_HEARTBEAT_MISS_THRESHOLD
 	  Number of consecutive missed heartbeats before declaring
 	  a node as lost. At 500 ms interval, 3 misses = 1.5 s.
 
+config BAC_HK_PUBLISH_INTERVAL_MS
+	int "Periodic HK publish interval (ms)"
+	depends on LIBCSP
+	default 1000
+	range 0 60000
+	help
+	  Interval between unsolicited HK packets published to the SBC
+	  (BAC_NODE_SBC) on CSP port 11 (BAC_PORT_HK) by the HK publisher
+	  thread (`bac_hk_publish_start`). A value of 0 disables the
+	  publisher entirely; the HK responder is independent and still
+	  answers inbound HK requests when the publisher is off.
+
+	  At the 1000 ms default the EPS node emits one 64-byte
+	  bac_mcu_hk_pkt per second, which fragments to ~9 CAN frames at
+	  the 8-byte MTU. Range capped at 60 s so the SBC always sees
+	  fresh telemetry within one minute. Tracked in #56.
+
 config BAC_SENSOR_TMP1075
 	bool "On-board TMP1075 temperature sensor"
 	depends on SENSOR && I2C

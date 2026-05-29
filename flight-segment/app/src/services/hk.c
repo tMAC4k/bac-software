@@ -11,6 +11,8 @@
 
 #include <csp/csp.h>
 
+#include <bac/node_ids.h>
+
 /* The sensor headers expose static-inline no-op stubs returning -ENODEV
  * when their respective CONFIG_BAC_SENSOR_* symbols are disabled, so no
  * `#ifdef` guard is needed around these includes. The -ENODEV branch
@@ -21,11 +23,15 @@
 
 LOG_MODULE_REGISTER(hk, CONFIG_LOG_DEFAULT_LEVEL);
 
-#define HK_SERVER_STACK_SIZE 1536
-#define HK_SERVER_PRIORITY   9
+#define HK_SERVER_STACK_SIZE  1536
+#define HK_SERVER_PRIORITY    9
+#define HK_PUBLISH_STACK_SIZE 1536
+#define HK_PUBLISH_PRIORITY   10
 
 static K_THREAD_STACK_DEFINE(hk_server_stack, HK_SERVER_STACK_SIZE);
 static struct k_thread hk_server_thread;
+static K_THREAD_STACK_DEFINE(hk_publish_stack, HK_PUBLISH_STACK_SIZE);
+static struct k_thread hk_publish_thread;
 
 /* Q14 fixed-point: 1.0 == (1 << 14) == 16384. */
 #define BAC_Q14_ONE 16384
@@ -206,6 +212,57 @@ void bac_hk_server_start(void)
 	k_thread_create(&hk_server_thread, hk_server_stack, K_THREAD_STACK_SIZEOF(hk_server_stack),
 			hk_server_task, NULL, NULL, NULL, HK_SERVER_PRIORITY, 0, K_NO_WAIT);
 	k_thread_name_set(&hk_server_thread, "hk_server");
+}
+
+static void hk_publish_task(void *p1, void *p2, void *p3)
+{
+	ARG_UNUSED(p1);
+	ARG_UNUSED(p2);
+	ARG_UNUSED(p3);
+
+	LOG_INF("HK publish started — interval %d ms, dst %d, port %d",
+		CONFIG_BAC_HK_PUBLISH_INTERVAL_MS, BAC_NODE_SBC, BAC_PORT_HK);
+
+	while (1) {
+		csp_conn_t *conn =
+			csp_connect(CSP_PRIO_NORM, BAC_NODE_SBC, BAC_PORT_HK, 0, CSP_O_NONE);
+		if (conn == NULL) {
+			LOG_WRN("HK publish: connect to node %d failed", BAC_NODE_SBC);
+			k_sleep(K_MSEC(CONFIG_BAC_HK_PUBLISH_INTERVAL_MS));
+			continue;
+		}
+
+		csp_packet_t *pkt = csp_buffer_get(sizeof(struct bac_mcu_hk_pkt));
+		if (pkt == NULL) {
+			LOG_WRN("HK publish: buffer alloc failed");
+			csp_close(conn);
+			k_sleep(K_MSEC(CONFIG_BAC_HK_PUBLISH_INTERVAL_MS));
+			continue;
+		}
+
+		bac_hk_fill((struct bac_mcu_hk_pkt *)pkt->data);
+		pkt->length = sizeof(struct bac_mcu_hk_pkt);
+
+		csp_send(conn, pkt);
+		csp_close(conn);
+
+		LOG_DBG("HK publish: sent %zu bytes", sizeof(struct bac_mcu_hk_pkt));
+
+		k_sleep(K_MSEC(CONFIG_BAC_HK_PUBLISH_INTERVAL_MS));
+	}
+}
+
+void bac_hk_publish_start(void)
+{
+	if (CONFIG_BAC_HK_PUBLISH_INTERVAL_MS == 0) {
+		LOG_INF("HK publisher disabled (BAC_HK_PUBLISH_INTERVAL_MS=0)");
+		return;
+	}
+
+	k_thread_create(&hk_publish_thread, hk_publish_stack,
+			K_THREAD_STACK_SIZEOF(hk_publish_stack), hk_publish_task, NULL, NULL, NULL,
+			HK_PUBLISH_PRIORITY, 0, K_NO_WAIT);
+	k_thread_name_set(&hk_publish_thread, "hk_publish");
 }
 
 int bac_hk_request(uint8_t peer_addr, struct bac_mcu_hk_pkt *out, uint32_t timeout_ms)
