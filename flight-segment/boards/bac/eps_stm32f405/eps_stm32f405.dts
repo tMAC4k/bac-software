@@ -135,28 +135,40 @@
 	 *       firmware must set these GPIOs active to bring the transceiver
 	 *       out of standby.
 	 *
+	 * Wrapped in a `gpio-leds` parent container with each line as a
+	 * child node, mirroring the `eps_ctrl` block. The `gpio-leds`
+	 * binding requires child nodes carrying the `gpios` property; a
+	 * top-level node with `compatible = "gpio-leds"` and a direct
+	 * `gpios` does not generate the device handles, which silently
+	 * broke `GPIO_DT_SPEC_GET(DT_NODELABEL(can2_stb), gpios)` in
+	 * eps_node.c.
+	 *
 	 * The pull resistors live in the hardware schematic (see bac-hardware
 	 * eps-v2). gpio-leds has no bias property; the DTS does not try to
 	 * reproduce them.
 	 */
-	can1_stb: can1-stb {
+	can_ctrl {
 		compatible = "gpio-leds";
-		gpios = <&gpiob 4 GPIO_ACTIVE_LOW>;
-	};
 
-	can1_shdn: can1-shdn {
-		compatible = "gpio-leds";
-		gpios = <&gpiob 5 GPIO_ACTIVE_LOW>;
-	};
+		can1_stb: can1-stb {
+			gpios = <&gpiob 4 GPIO_ACTIVE_LOW>;
+			label = "CAN1_STB (PB4)";
+		};
 
-	can2_stb: can2-stb {
-		compatible = "gpio-leds";
-		gpios = <&gpiob 14 GPIO_ACTIVE_LOW>;
-	};
+		can1_shdn: can1-shdn {
+			gpios = <&gpiob 5 GPIO_ACTIVE_LOW>;
+			label = "CAN1_SHDN (PB5)";
+		};
 
-	can2_shdn: can2-shdn {
-		compatible = "gpio-leds";
-		gpios = <&gpiob 15 GPIO_ACTIVE_LOW>;
+		can2_stb: can2-stb {
+			gpios = <&gpiob 14 GPIO_ACTIVE_LOW>;
+			label = "CAN2_STB (PB14)";
+		};
+
+		can2_shdn: can2-shdn {
+			gpios = <&gpiob 15 GPIO_ACTIVE_LOW>;
+			label = "CAN2_SHDN (PB15)";
+		};
 	};
 
 	/*
