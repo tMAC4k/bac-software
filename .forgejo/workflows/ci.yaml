@@ -103,6 +103,16 @@ jobs:
           - weact_t5_a.conf
           - weact_t5_b.conf
           - weact_test.conf
+        # The EPS Main Board has its own board target and dedicated
+        # overlays. The Zephyr board name is not compatible with the
+        # WeAct/SparkFun overlays above, so it is added via `include`
+        # to pair it only with its own configs rather than going through
+        # the matrix's cartesian product.
+        include:
+          - board: eps_stm32f405
+            overlay: eps_node.conf
+          - board: eps_stm32f405
+            overlay: eps_t4.conf
 
     steps:
       - name: Checkout
