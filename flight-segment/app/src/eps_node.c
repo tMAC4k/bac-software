@@ -4,6 +4,7 @@
 
 #include <zephyr/kernel.h>
 #include <zephyr/devicetree.h>
+#include <zephyr/drivers/can.h>
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/sys/atomic.h>
@@ -61,9 +62,20 @@ static atomic_t led_state;
  *   BAC_FDIR_SS_EPS_RAIL — subsystem id used for the regulator rails.
  *   BAC_FDIR_ERR_RAIL_LOST — PGOOD edge from high to low.
  *   `context` carries the rail id (1 = VREG_1, 2 = VREG_2).
+ *
+ *   BAC_FDIR_SS_EPS_CAN — subsystem id used for CAN bus health.
+ *   BAC_FDIR_ERR_CAN_DEGRADED — `can_get_state()` left ERROR_ACTIVE
+ *                               (ERROR_WARNING or ERROR_PASSIVE).
+ *   BAC_FDIR_ERR_CAN_BUS_OFF — `can_get_state()` reached BUS_OFF.
+ *   `context` carries the raw enum value of the new state.
  */
-#define BAC_FDIR_SS_EPS_RAIL   0x10
-#define BAC_FDIR_ERR_RAIL_LOST 0x0001
+#define BAC_FDIR_SS_EPS_RAIL      0x10
+#define BAC_FDIR_ERR_RAIL_LOST    0x0001
+#define BAC_FDIR_SS_EPS_CAN       0x11
+#define BAC_FDIR_ERR_CAN_DEGRADED 0x0001
+#define BAC_FDIR_ERR_CAN_BUS_OFF  0x0002
+
+static const struct device *const canbus_dev = DEVICE_DT_GET(DT_CHOSEN(zephyr_canbus));
 
 #define LED_STACK_SIZE 384
 #define LED_PRIORITY   14
@@ -170,6 +182,57 @@ static int rail_monitor_init(void)
 	return 0;
 }
 
+static void can_state_check(enum can_state *prev_state)
+{
+	enum can_state state;
+	struct can_bus_err_cnt err_cnt;
+	int ret;
+
+	if (!device_is_ready(canbus_dev)) {
+		return;
+	}
+
+	ret = can_get_state(canbus_dev, &state, &err_cnt);
+	if (ret != 0) {
+		return;
+	}
+
+	if (state == *prev_state) {
+		return;
+	}
+
+	/* Edge transition only. We map the Zephyr CAN state hierarchy onto
+	 * BAC FDIR severity: ERROR_WARNING / ERROR_PASSIVE are warnings,
+	 * BUS_OFF is an error (the controller is no longer transmitting
+	 * frames). Recovery back to ERROR_ACTIVE logs only. STOPPED is
+	 * treated as a transient state and ignored. */
+	switch (state) {
+	case CAN_STATE_ERROR_WARNING:
+	case CAN_STATE_ERROR_PASSIVE:
+		LOG_WRN("CAN state degraded: %d (tx_err=%u rx_err=%u)", (int)state,
+			err_cnt.tx_err_cnt, err_cnt.rx_err_cnt);
+		bac_fdir_send(BAC_FDIR_WARNING, BAC_FDIR_SS_EPS_CAN, BAC_FDIR_ERR_CAN_DEGRADED,
+			      (uint32_t)state);
+		break;
+	case CAN_STATE_BUS_OFF:
+		LOG_ERR("CAN state BUS_OFF (tx_err=%u rx_err=%u)", err_cnt.tx_err_cnt,
+			err_cnt.rx_err_cnt);
+		bac_fdir_send(BAC_FDIR_ERROR, BAC_FDIR_SS_EPS_CAN, BAC_FDIR_ERR_CAN_BUS_OFF,
+			      (uint32_t)state);
+		break;
+	case CAN_STATE_ERROR_ACTIVE:
+		if (*prev_state != CAN_STATE_STOPPED) {
+			LOG_INF("CAN state recovered to ERROR_ACTIVE");
+		}
+		break;
+	case CAN_STATE_STOPPED:
+	default:
+		break;
+	}
+
+	*prev_state = state;
+}
+
 static void rail_monitor_task(void *p1, void *p2, void *p3)
 {
 	ARG_UNUSED(p1);
@@ -181,6 +244,7 @@ static void rail_monitor_task(void *p1, void *p2, void *p3)
 	 * down transition produces an alert. */
 	bool prev_pg1 = true;
 	bool prev_pg2 = true;
+	enum can_state prev_can_state = CAN_STATE_ERROR_ACTIVE;
 
 	if (rail_monitor_init() != 0) {
 		LOG_WRN("Rail monitor disabled (init failed)");
@@ -209,6 +273,8 @@ static void rail_monitor_task(void *p1, void *p2, void *p3)
 		}
 		prev_pg1 = pg1;
 		prev_pg2 = pg2;
+
+		can_state_check(&prev_can_state);
 
 		const bool ok = pg1 && pg2;
 		(void)gpio_pin_set_dt(&eps_ok, ok ? 1 : 0);
