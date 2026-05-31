@@ -183,9 +183,9 @@ graph TD
 | SBC (Dev Kit v1) | Raspberry Pi CM5 | CM5 Carrier v1r1 | MCP251863T-H/SS (SPI CAN FD) | Linux | Released (known issues) |
 | MCU-1 | STM32F405RGT6 (MicroMod) | MCU-1 Carrier (redesign pending) | bxCAN (native) + ATA6571 transceiver | Zephyr RTOS | Archived — redesign in progress |
 | MCU-2 | STM32F405RGT6 (MicroMod) | MCU-2 Carrier (redesign pending) | bxCAN (native) + ATA6571 transceiver | Zephyr RTOS | Archived — redesign in progress |
-| EPS | STM32 (TBD) | EPS Main Board + controller | bxCAN (native) + ATA6571 transceiver | Zephyr RTOS | Planned — no MCU on current board |
+| EPS | STM32F405RGT7 | EPS Main Board v2r3 | bxCAN (native) + 2× TCAN334G transceivers (CAN_1 + CAN_2) | Zephyr RTOS | In development — sample boards being tested |
 
-> **Note:** MCU-1 and MCU-2 are separate carrier boards, each hosting a single SparkFun MicroMod processor slot. The MCU Carrier Board v1r1 (which hosted two slots on a single PCB) has been archived and is under redesign as separate boards. The EPS Main Board (v1r1) is a passive power distribution board with no microcontroller. An STM32-based EPS controller is planned but not yet designed. This document describes the target architecture.
+> **Note:** MCU-1 and MCU-2 are separate carrier boards, each hosting a single SparkFun MicroMod processor slot. The MCU Carrier Board v1r1 (which hosted two slots on a single PCB) has been archived and is under redesign as separate boards. The EPS Main Board v2r3 (released 2026-05-20) integrates an STM32F405RGT7 controller, USB-C PD, a charger module, a buck regulator module, external watchdog (TPS3813K33), and on-board sensors (TMP1075 on I2C1; INA219 ×3 on I2C2 for charger/3V3/5V; ADS1113 ADC on I2C1 for battery voltage). The firmware target is `eps_stm32f405` and the application overlay is `eps_node.conf`. Sample boards are being characterised; flight qualification is not yet in scope. The previous EPS Main Board v1r1 was a passive power distribution board with no microcontroller and is superseded by v2r3.
 
 ### 2.3 Interconnect Topology
 
