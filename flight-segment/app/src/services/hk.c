@@ -214,6 +214,36 @@ void bac_hk_server_start(void)
 	k_thread_name_set(&hk_server_thread, "hk_server");
 }
 
+/*
+ * One pass of the publish cycle. Split from `hk_publish_task` so that
+ * every error path and the happy path share a single `k_sleep` at the
+ * bottom of the loop — future error branches inherit the sleep instead
+ * of having to remember it.
+ */
+static void hk_publish_once(void)
+{
+	csp_conn_t *conn = csp_connect(CSP_PRIO_NORM, BAC_NODE_SBC, BAC_PORT_HK, 0, CSP_O_NONE);
+	if (conn == NULL) {
+		LOG_WRN("HK publish: connect to node %d failed", BAC_NODE_SBC);
+		return;
+	}
+
+	csp_packet_t *pkt = csp_buffer_get(sizeof(struct bac_mcu_hk_pkt));
+	if (pkt == NULL) {
+		LOG_WRN("HK publish: buffer alloc failed");
+		csp_close(conn);
+		return;
+	}
+
+	bac_hk_fill((struct bac_mcu_hk_pkt *)pkt->data);
+	pkt->length = sizeof(struct bac_mcu_hk_pkt);
+
+	csp_send(conn, pkt);
+	csp_close(conn);
+
+	LOG_DBG("HK publish: sent %zu bytes", sizeof(struct bac_mcu_hk_pkt));
+}
+
 static void hk_publish_task(void *p1, void *p2, void *p3)
 {
 	ARG_UNUSED(p1);
@@ -224,30 +254,7 @@ static void hk_publish_task(void *p1, void *p2, void *p3)
 		CONFIG_BAC_HK_PUBLISH_INTERVAL_MS, BAC_NODE_SBC, BAC_PORT_HK);
 
 	while (1) {
-		csp_conn_t *conn =
-			csp_connect(CSP_PRIO_NORM, BAC_NODE_SBC, BAC_PORT_HK, 0, CSP_O_NONE);
-		if (conn == NULL) {
-			LOG_WRN("HK publish: connect to node %d failed", BAC_NODE_SBC);
-			k_sleep(K_MSEC(CONFIG_BAC_HK_PUBLISH_INTERVAL_MS));
-			continue;
-		}
-
-		csp_packet_t *pkt = csp_buffer_get(sizeof(struct bac_mcu_hk_pkt));
-		if (pkt == NULL) {
-			LOG_WRN("HK publish: buffer alloc failed");
-			csp_close(conn);
-			k_sleep(K_MSEC(CONFIG_BAC_HK_PUBLISH_INTERVAL_MS));
-			continue;
-		}
-
-		bac_hk_fill((struct bac_mcu_hk_pkt *)pkt->data);
-		pkt->length = sizeof(struct bac_mcu_hk_pkt);
-
-		csp_send(conn, pkt);
-		csp_close(conn);
-
-		LOG_DBG("HK publish: sent %zu bytes", sizeof(struct bac_mcu_hk_pkt));
-
+		hk_publish_once();
 		k_sleep(K_MSEC(CONFIG_BAC_HK_PUBLISH_INTERVAL_MS));
 	}
 }

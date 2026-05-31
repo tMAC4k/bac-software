@@ -142,8 +142,8 @@ config BAC_SENSOR_INA219
 	help
 	  Enable the application-level INA219 current/voltage sensor
 	  wrapper. Requires three node labels in the board devicetree:
-	  `ina219_3v3` (3.3 V rail), `ina219_bat` (battery rail), and
-	  `ina219_5v` (5 V rail).
+	  `ina219_3v3` (3.3 V regulator rail), `ina219_chg` (charger
+	  module current sensor) and `ina219_5v` (5 V regulator rail).
 
 	  When enabled, the housekeeping module reports bus voltage and
 	  current from the 3.3 V rail instead of using mock values.
