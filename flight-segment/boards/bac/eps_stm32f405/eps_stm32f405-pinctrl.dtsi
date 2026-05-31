@@ -1,7 +1,7 @@
 /*
  * SPDX-License-Identifier: Apache-2.0
  *
- * Pin control for BAC EPS Board (STM32F405RGT6).
+ * Pin control for BAC EPS Board (STM32F405RGT7).
  *
  * Uses pin definitions from the HAL-generated pinctrl
  * (st/f4/stm32f405rgtx-pinctrl.dtsi). This file only needs to

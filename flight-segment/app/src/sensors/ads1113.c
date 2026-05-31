@@ -88,3 +88,35 @@ int32_t bac_ads1113_raw_to_uV(int16_t raw)
 	/* LSB = 62.5 µV. Keep integer math: 62.5 = 125/2. */
 	return ((int32_t)raw * 125) / 2;
 }
+
+int32_t bac_ads1113_raw_to_battery_mV(int16_t raw)
+{
+	/* V_BAT_mV = raw * LSB_uV  * (R_TOP + R_BOT) / (R_BOT * 1000)
+	 *          = raw * 62.5    * (90k  + 16k)    / (16k   * 1000)
+	 *          = raw * (125/2) * 106k            / 16000k
+	 *          = raw * 6625    / 16000
+	 *
+	 * The numerator constant 6625 collapses 62.5 * 106 to one multiply,
+	 * preserving sub-mV resolution with a single integer division. Max
+	 * product |raw| * 6625 = 32767 * 6625 = 2.17e8, well inside int32.
+	 */
+	return ((int32_t)raw * 6625) / 16000;
+}
+
+int bac_ads1113_read_battery_mV(int32_t *out_mV)
+{
+	int16_t raw;
+	int ret;
+
+	if (out_mV == NULL) {
+		return -EINVAL;
+	}
+
+	ret = bac_ads1113_read_raw(&raw);
+	if (ret != 0) {
+		return ret;
+	}
+
+	*out_mV = bac_ads1113_raw_to_battery_mV(raw);
+	return 0;
+}

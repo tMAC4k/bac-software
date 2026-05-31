@@ -14,14 +14,14 @@ LOG_MODULE_REGISTER(ina219, CONFIG_LOG_DEFAULT_LEVEL);
 /* cppcheck-suppress syntaxError ; DT_NODELABEL is a Zephyr build-time macro
  * (resolved by the devicetree generator), opaque to cppcheck. The Zephyr
  * compile path validates these references during build. */
-#if !DT_NODE_EXISTS(DT_NODELABEL(ina219_3v3)) || !DT_NODE_EXISTS(DT_NODELABEL(ina219_bat)) ||      \
+#if !DT_NODE_EXISTS(DT_NODELABEL(ina219_3v3)) || !DT_NODE_EXISTS(DT_NODELABEL(ina219_chg)) ||      \
 	!DT_NODE_EXISTS(DT_NODELABEL(ina219_5v))
-#error "CONFIG_BAC_SENSOR_INA219 requires ina219_3v3, ina219_bat and ina219_5v node labels in the board devicetree"
+#error "CONFIG_BAC_SENSOR_INA219 requires ina219_3v3, ina219_chg and ina219_5v node labels in the board devicetree"
 #endif
 
 static const struct device *const rail_dev[BAC_INA219_RAIL_COUNT] = {
 	[BAC_INA219_RAIL_3V3] = DEVICE_DT_GET(DT_NODELABEL(ina219_3v3)),
-	[BAC_INA219_RAIL_BAT] = DEVICE_DT_GET(DT_NODELABEL(ina219_bat)),
+	[BAC_INA219_RAIL_CHG] = DEVICE_DT_GET(DT_NODELABEL(ina219_chg)),
 	[BAC_INA219_RAIL_5V] = DEVICE_DT_GET(DT_NODELABEL(ina219_5v)),
 };
 

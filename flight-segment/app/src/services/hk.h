@@ -46,6 +46,30 @@ void bac_hk_fill(struct bac_mcu_hk_pkt *pkt);
 void bac_hk_server_start(void);
 
 /**
+ * Start the periodic HK publisher.
+ *
+ * Spawns a low-priority thread that periodically fills a
+ * `bac_mcu_hk_pkt` via `bac_hk_fill()` and sends it to `BAC_NODE_SBC`
+ * on `BAC_PORT_HK` using `CSP_PRIO_NORM`. Heartbeat (`CSP_PRIO_HIGH`)
+ * and FDIR alerts therefore keep priority on the bus.
+ *
+ * The interval is set at build time via
+ * `CONFIG_BAC_HK_PUBLISH_INTERVAL_MS`. A value of 0 disables the
+ * publisher; the function logs and returns without spawning a thread.
+ * The HK responder (`bac_hk_server_start`) is independent: when the
+ * publisher is disabled the SBC can still poll on demand.
+ *
+ * Pre-condition: `bac_csp_init()` must have completed. Failure modes
+ * inside the publish loop (CSP connect failure, buffer exhaustion) are
+ * logged at LOG_WRN and the iteration is skipped — HK is best-effort
+ * telemetry, consistent with the FDIR convention.
+ *
+ * Idempotent at the API level only — calling twice spawns two threads.
+ * Each node should call this at most once during bring-up.
+ */
+void bac_hk_publish_start(void);
+
+/**
  * Request HK data from a peer node.
  *
  * @param peer_addr CSP address of the peer.

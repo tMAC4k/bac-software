@@ -23,13 +23,19 @@
  *
  * The enum order must match the `rail_dev[]` lookup table in ina219.c.
  * Each rail corresponds to a distinct INA219 instance on I2C2:
- *   - BAC_INA219_RAIL_3V3 at 0x40 (regulated 3.3 V main)
- *   - BAC_INA219_RAIL_BAT at 0x42 (raw battery voltage)
- *   - BAC_INA219_RAIL_5V  at 0x45 (regulated 5 V main)
+ *   - BAC_INA219_RAIL_3V3 at 0x40 (regulator module, 3.3 V main)
+ *   - BAC_INA219_RAIL_CHG at 0x42 (charger module input current)
+ *   - BAC_INA219_RAIL_5V  at 0x45 (regulator module, 5 V main)
+ *
+ * Note: the 0x42 INA219 (U401) lives on the charger module and senses
+ * the current flowing from the charger into VBAT, not the raw battery
+ * voltage. Battery voltage is measured via the ADS1113 (I2C1 @ 0x48)
+ * with the R207/R208 divider on the battery-pack sheet — see the
+ * EPS Main Board README §10.2 and §11.2.
  */
 enum bac_ina219_rail {
 	BAC_INA219_RAIL_3V3 = 0,
-	BAC_INA219_RAIL_BAT = 1,
+	BAC_INA219_RAIL_CHG = 1,
 	BAC_INA219_RAIL_5V = 2,
 	BAC_INA219_RAIL_COUNT
 };

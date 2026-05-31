@@ -11,20 +11,27 @@
 
 #include <csp/csp.h>
 
+#include <bac/node_ids.h>
+
 /* The sensor headers expose static-inline no-op stubs returning -ENODEV
  * when their respective CONFIG_BAC_SENSOR_* symbols are disabled, so no
  * `#ifdef` guard is needed around these includes. The -ENODEV branch
  * below drives the placeholder fallback. */
 #include "sensors/tmp1075.h"
 #include "sensors/ina219.h"
+#include "sensors/ads1113.h"
 
 LOG_MODULE_REGISTER(hk, CONFIG_LOG_DEFAULT_LEVEL);
 
-#define HK_SERVER_STACK_SIZE 1536
-#define HK_SERVER_PRIORITY   9
+#define HK_SERVER_STACK_SIZE  1536
+#define HK_SERVER_PRIORITY    9
+#define HK_PUBLISH_STACK_SIZE 1536
+#define HK_PUBLISH_PRIORITY   10
 
 static K_THREAD_STACK_DEFINE(hk_server_stack, HK_SERVER_STACK_SIZE);
 static struct k_thread hk_server_thread;
+static K_THREAD_STACK_DEFINE(hk_publish_stack, HK_PUBLISH_STACK_SIZE);
+static struct k_thread hk_publish_thread;
 
 /* Q14 fixed-point: 1.0 == (1 << 14) == 16384. */
 #define BAC_Q14_ONE 16384
@@ -76,21 +83,77 @@ void bac_hk_fill(struct bac_mcu_hk_pkt *pkt)
 		}
 	}
 
+	/* Battery voltage from the ADS1113 differential channel through the
+	 * R207/R208 divider (see ads1113.h). Single-ended interpretation is
+	 * assumed pending the #25 confirmation; if the front-end turns out
+	 * to be differential across the load switch, this becomes a load
+	 * current measurement and the field mapping needs to be revisited.
+	 */
+	{
+		int32_t bat_mV = 0;
+		int ret = bac_ads1113_read_battery_mV(&bat_mV);
+		if (ret == 0) {
+			if (bat_mV < 0) {
+				bat_mV = 0; /* battery voltage is physically non-negative */
+			} else if (bat_mV > UINT16_MAX) {
+				bat_mV = UINT16_MAX;
+			}
+			pkt->vbus_mV = (uint16_t)bat_mV;
+		} else if (ret == -ENODEV) {
+			pkt->vbus_mV = 7400; /* 2s2p nominal placeholder */
+		} else {
+			LOG_WRN("ADS1113 battery read failed (ret=%d); vbus_mV stale "
+				"(in-band stale flag pending #27)",
+				ret);
+		}
+	}
+
+	/* Charger module INA219 (I2C2 @ 0x42, U401) measures current and
+	 * voltage at the charger output, i.e. what the charger is delivering
+	 * into VBAT. Used here for ibus_mA / power_mW so the HK packet
+	 * reflects the *battery side* of the power chain, complementing the
+	 * battery voltage read from the ADS1113 above. The 3V3 and 5V rail
+	 * INA219s are read separately below for the log path; they will get
+	 * dedicated HK fields when the packet schema gains per-rail slots
+	 * (tracked alongside #57 and the #27 status block).
+	 */
+	{
+		struct bac_ina219_reading r;
+		int ret = bac_ina219_read(BAC_INA219_RAIL_CHG, &r);
+		if (ret == 0) {
+			pkt->ibus_mA = r.current_mA;
+			pkt->power_mW = r.power_mW;
+		} else if (ret == -ENODEV) {
+			pkt->ibus_mA = 0; /* idle charger placeholder */
+			pkt->power_mW = 0;
+		} else {
+			LOG_WRN("INA219 charger read failed (ret=%d); ibus/power stale "
+				"(in-band stale flag pending #27)",
+				ret);
+		}
+	}
+
+	/* Regulator-rail telemetry: not packed into the HK struct yet (no
+	 * per-rail fields), logged at DEBUG so it surfaces during bring-up
+	 * and field debug without flooding the nominal log stream.
+	 */
 	{
 		struct bac_ina219_reading r;
 		int ret = bac_ina219_read(BAC_INA219_RAIL_3V3, &r);
 		if (ret == 0) {
-			pkt->vbus_mV = r.bus_mV;
-			pkt->ibus_mA = r.current_mA;
-			pkt->power_mW = r.power_mW;
-		} else if (ret == -ENODEV) {
-			pkt->vbus_mV = 3300; /* 3.3 V placeholder  */
-			pkt->ibus_mA = 150;  /* 150 mA placeholder */
-			pkt->power_mW = 495; /* 3.3 V × 150 mA     */
-		} else {
-			LOG_WRN("INA219 3V3 read failed (ret=%d); vbus/ibus/power stale "
-				"(in-band stale flag pending #27)",
-				ret);
+			LOG_DBG("rail 3V3: %u mV, %d mA, %u mW", r.bus_mV, r.current_mA,
+				r.power_mW);
+		} else if (ret != -ENODEV) {
+			LOG_WRN("INA219 3V3 read failed (ret=%d)", ret);
+		}
+	}
+	{
+		struct bac_ina219_reading r;
+		int ret = bac_ina219_read(BAC_INA219_RAIL_5V, &r);
+		if (ret == 0) {
+			LOG_DBG("rail 5V: %u mV, %d mA, %u mW", r.bus_mV, r.current_mA, r.power_mW);
+		} else if (ret != -ENODEV) {
+			LOG_WRN("INA219 5V read failed (ret=%d)", ret);
 		}
 	}
 }
@@ -149,6 +212,64 @@ void bac_hk_server_start(void)
 	k_thread_create(&hk_server_thread, hk_server_stack, K_THREAD_STACK_SIZEOF(hk_server_stack),
 			hk_server_task, NULL, NULL, NULL, HK_SERVER_PRIORITY, 0, K_NO_WAIT);
 	k_thread_name_set(&hk_server_thread, "hk_server");
+}
+
+/*
+ * One pass of the publish cycle. Split from `hk_publish_task` so that
+ * every error path and the happy path share a single `k_sleep` at the
+ * bottom of the loop — future error branches inherit the sleep instead
+ * of having to remember it.
+ */
+static void hk_publish_once(void)
+{
+	csp_conn_t *conn = csp_connect(CSP_PRIO_NORM, BAC_NODE_SBC, BAC_PORT_HK, 0, CSP_O_NONE);
+	if (conn == NULL) {
+		LOG_WRN("HK publish: connect to node %d failed", BAC_NODE_SBC);
+		return;
+	}
+
+	csp_packet_t *pkt = csp_buffer_get(sizeof(struct bac_mcu_hk_pkt));
+	if (pkt == NULL) {
+		LOG_WRN("HK publish: buffer alloc failed");
+		csp_close(conn);
+		return;
+	}
+
+	bac_hk_fill((struct bac_mcu_hk_pkt *)pkt->data);
+	pkt->length = sizeof(struct bac_mcu_hk_pkt);
+
+	csp_send(conn, pkt);
+	csp_close(conn);
+
+	LOG_DBG("HK publish: sent %zu bytes", sizeof(struct bac_mcu_hk_pkt));
+}
+
+static void hk_publish_task(void *p1, void *p2, void *p3)
+{
+	ARG_UNUSED(p1);
+	ARG_UNUSED(p2);
+	ARG_UNUSED(p3);
+
+	LOG_INF("HK publish started — interval %d ms, dst %d, port %d",
+		CONFIG_BAC_HK_PUBLISH_INTERVAL_MS, BAC_NODE_SBC, BAC_PORT_HK);
+
+	while (1) {
+		hk_publish_once();
+		k_sleep(K_MSEC(CONFIG_BAC_HK_PUBLISH_INTERVAL_MS));
+	}
+}
+
+void bac_hk_publish_start(void)
+{
+	if (CONFIG_BAC_HK_PUBLISH_INTERVAL_MS == 0) {
+		LOG_INF("HK publisher disabled (BAC_HK_PUBLISH_INTERVAL_MS=0)");
+		return;
+	}
+
+	k_thread_create(&hk_publish_thread, hk_publish_stack,
+			K_THREAD_STACK_SIZEOF(hk_publish_stack), hk_publish_task, NULL, NULL, NULL,
+			HK_PUBLISH_PRIORITY, 0, K_NO_WAIT);
+	k_thread_name_set(&hk_publish_thread, "hk_publish");
 }
 
 int bac_hk_request(uint8_t peer_addr, struct bac_mcu_hk_pkt *out, uint32_t timeout_ms)
