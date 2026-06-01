@@ -8,10 +8,13 @@
 
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/sys/atomic.h>
 
 #include <csp/csp.h>
 
 #include <bac/node_ids.h>
+
+#include "fdir.h"
 
 /* The sensor headers expose static-inline no-op stubs returning -ENODEV
  * when their respective CONFIG_BAC_SENSOR_* symbols are disabled, so no
@@ -22,6 +25,57 @@
 #include "sensors/ads1113.h"
 
 LOG_MODULE_REGISTER(hk, CONFIG_LOG_DEFAULT_LEVEL);
+
+/*
+ * FDIR subsystem / error-code constants used by this module. Per the
+ * `bac_fdir_send` contract (no central enum), each call site picks its
+ * own integers; the comments below document the mapping the SBC bridge
+ * can use to translate to F Prime EVRs.
+ *
+ *   BAC_FDIR_SS_HK_SENSOR — subsystem id for housekeeping sensor reads.
+ *   BAC_FDIR_ERR_*_READ   — per-sensor identifier; `context` carries
+ *                           the negative errno returned by the driver.
+ *
+ * The atomic `*_last_ok` flags below edge-trigger the alert so a stuck
+ * sensor fires FDIR once per failure run instead of once per fill
+ * (publisher + responder fill ≥ 1 Hz combined).
+ */
+#define BAC_FDIR_SS_HK_SENSOR        0x20
+#define BAC_FDIR_ERR_TMP1075_READ    0x0001
+#define BAC_FDIR_ERR_INA219_CHG_READ 0x0002
+#define BAC_FDIR_ERR_INA219_3V3_READ 0x0003
+#define BAC_FDIR_ERR_INA219_5V_READ  0x0004
+#define BAC_FDIR_ERR_ADS1113_READ    0x0005
+
+static atomic_t tmp1075_last_ok = ATOMIC_INIT(1);
+static atomic_t ads1113_last_ok = ATOMIC_INIT(1);
+static atomic_t ina219_chg_last_ok = ATOMIC_INIT(1);
+static atomic_t ina219_3v3_last_ok = ATOMIC_INIT(1);
+static atomic_t ina219_5v_last_ok = ATOMIC_INIT(1);
+
+/*
+ * Mark a sensor as OK/FAIL, edge-trigger FDIR on the OK -> FAIL
+ * transition, and log a recovery on FAIL -> OK. `atomic_set` returns
+ * the previous value, so the read-modify-write is race-free across
+ * the publisher and responder threads.
+ */
+static void sensor_mark(atomic_t *flag, bool ok, uint16_t err_code, int ret)
+{
+	const atomic_val_t prev = atomic_set(flag, ok ? 1 : 0);
+
+	if (!ok && prev == 1) {
+		bac_fdir_send(BAC_FDIR_WARNING, BAC_FDIR_SS_HK_SENSOR, err_code, (uint32_t)ret);
+	}
+}
+
+static void sensor_mark_recovery(atomic_t *flag, const char *name)
+{
+	const atomic_val_t prev = atomic_set(flag, 1);
+
+	if (prev == 0) {
+		LOG_INF("%s recovered", name);
+	}
+}
 
 #define HK_SERVER_STACK_SIZE  1536
 #define HK_SERVER_PRIORITY    9
@@ -72,6 +126,7 @@ void bac_hk_fill(struct bac_mcu_hk_pkt *pkt)
 				temp_mC = INT16_MIN;
 			}
 			pkt->mcu_temp_mC = (int16_t)temp_mC;
+			sensor_mark_recovery(&tmp1075_last_ok, "TMP1075");
 		} else if (ret == -ENODEV) {
 			/* Disabled stub (or device not ready): use placeholder so
 			 * the field is visibly synthetic rather than zero. */
@@ -80,6 +135,7 @@ void bac_hk_fill(struct bac_mcu_hk_pkt *pkt)
 			LOG_WRN("TMP1075 read failed (ret=%d); mcu_temp_mC stale "
 				"(in-band stale flag pending #27)",
 				ret);
+			sensor_mark(&tmp1075_last_ok, false, BAC_FDIR_ERR_TMP1075_READ, ret);
 		}
 	}
 
@@ -99,12 +155,14 @@ void bac_hk_fill(struct bac_mcu_hk_pkt *pkt)
 				bat_mV = UINT16_MAX;
 			}
 			pkt->vbus_mV = (uint16_t)bat_mV;
+			sensor_mark_recovery(&ads1113_last_ok, "ADS1113");
 		} else if (ret == -ENODEV) {
 			pkt->vbus_mV = 7400; /* 2s2p nominal placeholder */
 		} else {
 			LOG_WRN("ADS1113 battery read failed (ret=%d); vbus_mV stale "
 				"(in-band stale flag pending #27)",
 				ret);
+			sensor_mark(&ads1113_last_ok, false, BAC_FDIR_ERR_ADS1113_READ, ret);
 		}
 	}
 
@@ -123,6 +181,7 @@ void bac_hk_fill(struct bac_mcu_hk_pkt *pkt)
 		if (ret == 0) {
 			pkt->ibus_mA = r.current_mA;
 			pkt->power_mW = r.power_mW;
+			sensor_mark_recovery(&ina219_chg_last_ok, "INA219_CHG");
 		} else if (ret == -ENODEV) {
 			pkt->ibus_mA = 0; /* idle charger placeholder */
 			pkt->power_mW = 0;
@@ -130,6 +189,7 @@ void bac_hk_fill(struct bac_mcu_hk_pkt *pkt)
 			LOG_WRN("INA219 charger read failed (ret=%d); ibus/power stale "
 				"(in-band stale flag pending #27)",
 				ret);
+			sensor_mark(&ina219_chg_last_ok, false, BAC_FDIR_ERR_INA219_CHG_READ, ret);
 		}
 	}
 
@@ -143,8 +203,10 @@ void bac_hk_fill(struct bac_mcu_hk_pkt *pkt)
 		if (ret == 0) {
 			LOG_DBG("rail 3V3: %u mV, %d mA, %u mW", r.bus_mV, r.current_mA,
 				r.power_mW);
+			sensor_mark_recovery(&ina219_3v3_last_ok, "INA219_3V3");
 		} else if (ret != -ENODEV) {
 			LOG_WRN("INA219 3V3 read failed (ret=%d)", ret);
+			sensor_mark(&ina219_3v3_last_ok, false, BAC_FDIR_ERR_INA219_3V3_READ, ret);
 		}
 	}
 	{
@@ -152,8 +214,10 @@ void bac_hk_fill(struct bac_mcu_hk_pkt *pkt)
 		int ret = bac_ina219_read(BAC_INA219_RAIL_5V, &r);
 		if (ret == 0) {
 			LOG_DBG("rail 5V: %u mV, %d mA, %u mW", r.bus_mV, r.current_mA, r.power_mW);
+			sensor_mark_recovery(&ina219_5v_last_ok, "INA219_5V");
 		} else if (ret != -ENODEV) {
 			LOG_WRN("INA219 5V read failed (ret=%d)", ret);
+			sensor_mark(&ina219_5v_last_ok, false, BAC_FDIR_ERR_INA219_5V_READ, ret);
 		}
 	}
 }
