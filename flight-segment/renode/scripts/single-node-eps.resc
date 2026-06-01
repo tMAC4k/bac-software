@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# BAC CubeSat — EPS Main Board single-node simulation
+#
+# Convenience launcher that wires the EPS platform definition to a
+# zephyr.elf built from the `eps_stm32f405` board target. Mirrors
+# `single-node.resc` but defaults to the EPS-specific build output
+# and platform .repl.
+#
+# Usage (from flight-segment/):
+#   renode renode/scripts/single-node-eps.resc
+#
+# Variables (set before including, or use defaults):
+#   $bin      — path to zephyr.elf (default: eps_node.conf build output)
+#   $platform — path to platform .repl file
+#
+# To override the firmware build (e.g. the eps_t4.conf overlay), run
+# Renode with:
+#   renode -e "set bin @app/build_eps_t4/zephyr/zephyr.elf" renode/scripts/single-node-eps.resc
+
+using sysbus
+
+# Default paths (relative to flight-segment/)
+$bin      ?= @app/build_eps_node/zephyr/zephyr.elf
+$platform ?= @renode/platforms/eps_stm32f405.repl
+
+mach create "eps"
+machine LoadPlatformDescription $platform
+
+# The EPS firmware uses USB CDC ACM as `zephyr,console`, not USART1.
+# The UART4 PC10/PC11 peripheral remains available as a secondary
+# debug console (matches the J803 1x4 header on the v2r3 board) and
+# is shown here so log output during bring-up is visible without
+# routing USB through Renode.
+showAnalyzer uart4
+
+# Load firmware
+sysbus LoadELF $bin
+
+# Set CPU performance (72 MHz target matches the EPS DTS clock config)
+cpu PerformanceInMips 72
+
+echo "=== BAC CubeSat — EPS Main Board v2r3 (single node) ==="
+echo "Firmware: $bin"
+echo "Console: uart4 (115200 baud, J803 debug header)"
+echo "Clock:   72 MHz SYSCLK (per eps_stm32f405.dts)"
+echo ""
+echo "Commands:"
+echo "  start        — begin simulation"
+echo "  pause        — pause simulation"
+echo "  quit         — exit Renode"
+echo ""

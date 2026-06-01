@@ -72,6 +72,30 @@ renode renode/scripts/dual-node.resc
 # (monitor) start
 ```
 
+### EPS Main Board bring-up
+
+```bash
+# From bac-software/ root, build the EPS node app
+west build -b eps_stm32f405 flight-segment/app \
+    -d flight-segment/app/build_eps_node \
+    -- -DOVERLAY_CONFIG=eps_node.conf -DPython3_EXECUTABLE=$(which python3.11)
+
+# Launch the EPS single-node simulation (uart4 = J803 debug console)
+cd flight-segment
+renode renode/scripts/single-node-eps.resc
+# (monitor) start
+```
+
+The simulation does not model the off-board sensors (TMP1075, INA219 x3,
+ADS1113), so the firmware will report `-ENODEV` and fall back to the
+placeholder values from `bac_hk_fill`. CSP and CAN1 init still run; the
+rail-health monitor reads the PGOOD inputs at their Renode default
+level (low), which exercises the PGOOD-loss FDIR path once on first
+poll and then leaves `EPS_OK` low / LED in `SAFE` (fast blink). For a
+nominal trace the PGOOD pins can be forced high in the Renode monitor
+with `sysbus.gpioPortC WritePin 1 true; sysbus.gpioPortC WritePin 2 true`
+before `start`.
+
 ### Automated tests
 
 ```bash
@@ -85,9 +109,11 @@ renode-test renode/tests/t1_can_raw.robot
 renode/
 ├── README.md
 ├── platforms/
-│   └── micromod_stm32f405.repl       Extends stm32f4.repl (CCM RAM, Cortex-M4F, 168 MHz)
+│   ├── micromod_stm32f405.repl       Extends stm32f4.repl (CCM RAM, Cortex-M4F, 168 MHz)
+│   └── eps_stm32f405.repl            Extends stm32f4.repl (CCM RAM, Cortex-M4F, 72 MHz)
 ├── scripts/
-│   ├── single-node.resc              1 MCU — debug and unit testing
+│   ├── single-node.resc              1 MCU (MicroMod) — debug and unit testing
+│   ├── single-node-eps.resc          1 MCU (EPS Main Board v2r3) — EPS node app
 │   ├── dual-node.resc                2 MCUs via virtual CAN bus (GUI mode)
 │   ├── dual-node-headless.resc       2 MCUs headless — UART via TCP sockets
 │   └── dual-node-socketcan.resc      2 MCUs + SocketCAN bridge to host
@@ -105,10 +131,11 @@ renode/
 
 | Script | Nodes | CAN | UART | Use case |
 |--------|-------|-----|------|----------|
-| `single-node.resc` | 1 | No | GUI | Debug, unit tests, GDB attach |
-| `dual-node.resc` | 2 | CANHub | GUI (showAnalyzer) | PoC tests T1–T5 with GUI |
-| `dual-node-headless.resc` | 2 | CANHub | TCP sockets (3457/3458) | Headless CI/WSL testing |
-| `dual-node-socketcan.resc` | 2 | CANHub + vcan0 | GUI | SBC integration, Wireshark |
+| `single-node.resc` | 1 (MicroMod, 168 MHz) | No | GUI (usart1) | Debug, unit tests, GDB attach |
+| `single-node-eps.resc` | 1 (EPS, 72 MHz) | No (libcsp+can1 init still runs) | GUI (uart4 J803) | EPS node app boot, sensor bring-up |
+| `dual-node.resc` | 2 (MicroMod) | CANHub | GUI (showAnalyzer) | PoC tests T1–T5 with GUI |
+| `dual-node-headless.resc` | 2 (MicroMod) | CANHub | TCP sockets (3457/3458) | Headless CI/WSL testing |
+| `dual-node-socketcan.resc` | 2 (MicroMod) | CANHub + vcan0 | GUI | SBC integration, Wireshark |
 
 ### Headless mode
 
@@ -124,10 +151,17 @@ Diagnostic macros are available in the Renode monitor:
 | `candiag` | Pause and dump CAN registers (IER, FA1R, RF0R, filter banks) |
 | `canfix` | Force-configure CAN filter (pass-all) and enable RX interrupt |
 
-## Platform
+## Platforms
 
-The `micromod_stm32f405.repl` extends Renode's official `stm32f4.repl` with
-STM32F405-specific overrides:
+Two platform descriptions live in `platforms/`, both extending Renode's
+official `stm32f4.repl` with STM32F405-specific overrides. They differ
+only on the systick frequency, which mirrors the per-board DTS clock
+configuration.
+
+### `micromod_stm32f405.repl` (and shared with `stm32f405_core`)
+
+Dev-kit class boards used during the PoC validation (T1–T5). Same
+silicon (F405RGT6), 168 MHz SYSCLK.
 
 | Override | Value | Notes |
 |----------|-------|-------|
@@ -137,8 +171,33 @@ STM32F405-specific overrides:
 | SRAM | 128 KB | F405 has 128 KB (default is 256 KB) |
 | CCM RAM | 64 KB @ 0x10000000 | Not in default stm32f4.repl |
 
-Peripherals inherited from stm32f4.repl: CAN1, CAN2, USART1-3, UART4-5,
-SPI1-3, I2C1-3, DMA1-2, GPIO A-F, RTC, RCC, IWDG, RNG, EXTI, timers.
+### `eps_stm32f405.repl`
+
+EPS Main Board v2r3 production target. Same silicon family (F405RGT7
+vs RGT6, functionally compatible). The platform definition matches
+the dev-kit overrides except for the systick frequency, which follows
+the EPS DTS clock config (HSE 20 MHz → PLL → 72 MHz SYSCLK, traded for
+lower dynamic power and reduced thermal load on the EPS board).
+
+| Override | Value | Notes |
+|----------|-------|-------|
+| CPU | `cortex-m4f` | F405 has hardware FPU |
+| Systick | 72 MHz | EPS DTS clock target (div-m=10, mul-n=72, div-p=2) |
+| Flash | 1 MB | F405 has 1 MB |
+| SRAM | 128 KB | F405 has 128 KB |
+| CCM RAM | 64 KB @ 0x10000000 | Not in default stm32f4.repl |
+
+External devices on the EPS board (TMP1075, INA219 x3, ADS1113,
+TCAN334G x2, TPS3813K33 watchdog, TPS1HB08 load switch) are not
+modelled in the .repl — they are off-chip peripherals reached through
+the STM32 I2C / CAN / GPIO controllers that the upstream stm32f4.repl
+already provides. The simulation boots fine; sensor reads return errors
+which the firmware's `-ENODEV` fallbacks tolerate.
+
+### Peripherals inherited from `stm32f4.repl`
+
+CAN1, CAN2, USART1-3, UART4-5, SPI1-3, I2C1-3, DMA1-2, GPIO A-F, RTC,
+RCC, IWDG, RNG, EXTI, timers.
 
 ## Automated Tests
 
