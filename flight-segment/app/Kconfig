@@ -166,20 +166,39 @@ config BAC_SENSOR_INA219
 	  When enabled, the housekeeping module reports bus voltage and
 	  current from the 3.3 V rail instead of using mock values.
 
-config BAC_SENSOR_ADS1113
-	bool "On-board ADS1113 16-bit ADC"
+config BAC_SENSOR_ADS1115
+	bool "On-board ADS1115 16-bit ADC (replaces ADS1113)"
 	depends on ADC && I2C
-	default y if DT_HAS_TI_ADS1113_ENABLED
+	default y if DT_HAS_TI_ADS1115_ENABLED
 	help
-	  Enable the application-level ADS1113 ADC wrapper. Requires an
-	  `ads1113` node label in the board devicetree (EPS I2C1 @ 0x48).
+	  Enable the application-level ADS1115 ADC wrapper. Requires an
+	  `ads1115` node label in the board devicetree (EPS I2C1 @ 0x48).
 
-	  The wrapper configures the ±2.048 V FSR (gain = 1) on the fixed
-	  AIN0-AIN1 differential input and exposes raw 16-bit counts plus
-	  the exact LSB constant (62.5 µV). Engineering-unit conversion to
-	  battery voltage / current is deferred pending confirmation of
-	  the analog front-end mapping against the EPS schematic (issue
-	  #25 in bac-software).
+	  The wrapper configures ±2.048 V FSR (gain = 1) on all four
+	  AIN0–AIN3 single-ended channels and exposes raw 16-bit counts,
+	  the exact LSB constant (62.5 µV), and a battery-voltage helper
+	  that applies the v2r3 R207/R208 divider (90 kΩ / 16 kΩ).
+
+	  The ADS1115 replaces the ADS1113 originally specified on the
+	  EPS Main Board v2r3 (sample boards are manually reworked per
+	  bac-hardware#41; v2r4 specs ADS1115 directly). The two parts
+	  are pin-compatible; the ADS1115 adds the internal MUX that
+	  unlocks single-ended reads on all four AIN pins. Migration
+	  plan tracked in bac-software#25.
+
+config BAC_ADS1115_BAT_CHANNEL
+	int "ADS1115 AIN channel carrying the battery-voltage divider"
+	depends on BAC_SENSOR_ADS1115
+	default 0
+	range 0 3
+	help
+	  AIN pin (0–3) connected to the BAT_VSNS net through the
+	  R207/R208 divider. On v2r3 with the manual ADS1115 swap the
+	  BAT_VSNS divider lands on AIN0, so the default is 0.
+
+	  The knob exists so v2r4 (or any future routing change) can
+	  pick a different pin without code edits. ``bac_ads1115_read_
+	  battery_mV`` uses this channel internally.
 
 config BAC_WATCHDOG_EXT
 	bool "External hardware watchdog kick service"

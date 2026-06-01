@@ -22,7 +22,7 @@
  * below drives the placeholder fallback. */
 #include "sensors/tmp1075.h"
 #include "sensors/ina219.h"
-#include "sensors/ads1113.h"
+#include "sensors/ads1115.h"
 
 LOG_MODULE_REGISTER(hk, CONFIG_LOG_DEFAULT_LEVEL);
 
@@ -45,10 +45,10 @@ LOG_MODULE_REGISTER(hk, CONFIG_LOG_DEFAULT_LEVEL);
 #define BAC_FDIR_ERR_INA219_CHG_READ 0x0002
 #define BAC_FDIR_ERR_INA219_3V3_READ 0x0003
 #define BAC_FDIR_ERR_INA219_5V_READ  0x0004
-#define BAC_FDIR_ERR_ADS1113_READ    0x0005
+#define BAC_FDIR_ERR_ADS1115_READ    0x0005
 
 static atomic_t tmp1075_last_ok = ATOMIC_INIT(1);
-static atomic_t ads1113_last_ok = ATOMIC_INIT(1);
+static atomic_t ads1115_last_ok = ATOMIC_INIT(1);
 static atomic_t ina219_chg_last_ok = ATOMIC_INIT(1);
 static atomic_t ina219_3v3_last_ok = ATOMIC_INIT(1);
 static atomic_t ina219_5v_last_ok = ATOMIC_INIT(1);
@@ -139,15 +139,16 @@ void bac_hk_fill(struct bac_mcu_hk_pkt *pkt)
 		}
 	}
 
-	/* Battery voltage from the ADS1113 differential channel through the
-	 * R207/R208 divider (see ads1113.h). Single-ended interpretation is
-	 * assumed pending the #25 confirmation; if the front-end turns out
-	 * to be differential across the load switch, this becomes a load
-	 * current measurement and the field mapping needs to be revisited.
+	/* Battery voltage from the ADS1115 single-ended channel selected
+	 * by CONFIG_BAC_ADS1115_BAT_CHANNEL (default AIN0) through the
+	 * v2r3 R207/R208 divider (see ads1115.h). The ADS1115 replaces
+	 * the ADS1113 originally specified on v2r3 boards; the swap is
+	 * pin-compatible so the wrapper API is the only thing that
+	 * changed on the firmware side.
 	 */
 	{
 		int32_t bat_mV = 0;
-		int ret = bac_ads1113_read_battery_mV(&bat_mV);
+		int ret = bac_ads1115_read_battery_mV(&bat_mV);
 		if (ret == 0) {
 			if (bat_mV < 0) {
 				bat_mV = 0; /* battery voltage is physically non-negative */
@@ -155,14 +156,14 @@ void bac_hk_fill(struct bac_mcu_hk_pkt *pkt)
 				bat_mV = UINT16_MAX;
 			}
 			pkt->vbus_mV = (uint16_t)bat_mV;
-			sensor_mark_recovery(&ads1113_last_ok, "ADS1113");
+			sensor_mark_recovery(&ads1115_last_ok, "ADS1115");
 		} else if (ret == -ENODEV) {
 			pkt->vbus_mV = 7400; /* 2s2p nominal placeholder */
 		} else {
-			LOG_WRN("ADS1113 battery read failed (ret=%d); vbus_mV stale "
+			LOG_WRN("ADS1115 battery read failed (ret=%d); vbus_mV stale "
 				"(in-band stale flag pending #27)",
 				ret);
-			sensor_mark(&ads1113_last_ok, false, BAC_FDIR_ERR_ADS1113_READ, ret);
+			sensor_mark(&ads1115_last_ok, false, BAC_FDIR_ERR_ADS1115_READ, ret);
 		}
 	}
 
@@ -170,7 +171,7 @@ void bac_hk_fill(struct bac_mcu_hk_pkt *pkt)
 	 * voltage at the charger output, i.e. what the charger is delivering
 	 * into VBAT. Used here for ibus_mA / power_mW so the HK packet
 	 * reflects the *battery side* of the power chain, complementing the
-	 * battery voltage read from the ADS1113 above. The 3V3 and 5V rail
+	 * battery voltage read from the ADS1115 above. The 3V3 and 5V rail
 	 * INA219s are read separately below for the log path; they will get
 	 * dedicated HK fields when the packet schema gains per-rail slots
 	 * (tracked alongside #57 and the #27 status block).
