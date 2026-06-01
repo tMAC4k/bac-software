@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Renode platform description for BAC EPS Main Board v2r3 (STM32F405RGT7)
+//
+// Extends the official stm32f4.repl with EPS-specific settings:
+//   - Cortex-M4F (FPU enabled)
+//   - 72 MHz clock (vs 168 MHz on the WeAct / MicroMod dev kits)
+//   - CCM RAM at 0x10000000 (64 KB)
+//   - Adjusted SRAM size (128 KB for F405)
+//
+// The 72 MHz choice mirrors the EPS DTS clock config (HSE 20 MHz → PLL
+// with div-m=10 / mul-n=72 / div-p=2 → 72 MHz SYSCLK), traded against
+// peak CPU throughput for lower dynamic power and reduced thermal load.
+// USB FS is still clocked at 48 MHz via PLLQ=3 from the 144 MHz VCO.
+//
+// External devices on the EPS board (TMP1075, INA219 x3, ADS1113,
+// TCAN334G x2, TPS3813K33 watchdog, TPS1HB08 load switch, etc.) are
+// NOT modelled here — they are off-chip peripherals that the firmware
+// reaches through the STM32 I2C / CAN / GPIO controllers, which the
+// upstream stm32f4.repl already provides. The simulation boots and
+// the firmware reports the I2C / sensor errors as if the parts were
+// missing, which is correct behaviour for a bare-board Renode session.
+//
+// Reference:
+//   - flight-segment/boards/bac/eps_stm32f405/eps_stm32f405.dts
+//   - bac-hardware/eps/main-board/README.md §3, §8
+
+using "platforms/cpus/stm32f4.repl"
+
+// Override CPU to Cortex-M4F (F405 has hardware FPU)
+cpu:
+    cpuType: "cortex-m4f"
+
+// Override NVIC systick for 72 MHz (EPS DTS clock target)
+nvic:
+    systickFrequency: 72000000
+
+// Override SRAM size to 128 KB (F405 has 128 KB, not 256 KB)
+sram:
+    size: 0x20000
+
+// Override flash size to 1 MB (F405 has 1 MB)
+flash:
+    size: 0x100000
+
+// Core-Coupled Memory — 64 KB, not in generic stm32f4.repl
+ccm: Memory.MappedMemory @ sysbus 0x10000000
+    size: 0x10000
