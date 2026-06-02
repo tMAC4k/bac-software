@@ -5,10 +5,15 @@
  *
  * STM32F405RGT7 SoC (LQFP64), HSE 20 MHz, 1 MB flash, 192 KB SRAM.
  * Dual CAN via 2x TCAN334G transceivers (bacBus v4r1, single M.2).
- * I2C1: ADS1113 (0x48), TMP1075 (0x49).
+ * I2C1: ADS1115 (0x48), TMP1075 (0x49).
  * I2C2: INA219 x3 (0x40 regulator 3V3, 0x42 charger module, 0x45 regulator 5V).
- * Battery voltage is measured via ADS1113 differential AIN0-AIN1 with the
- * R207/R208 divider on the battery-pack sheet, not via an INA219.
+ * Battery voltage is measured via ADS1115 AIN0 (single-ended through GND)
+ * with the R207/R208 divider on the battery-pack sheet, not via an INA219.
+ *
+ * The U202 footprint takes either ADS1113 or ADS1115 (pin-compatible).
+ * v2r3 sample boards ship with manual ADS1115 swap per
+ * bac-hardware#41; v2r4 will spec ADS1115 directly. The Zephyr binding
+ * follows the chip actually fitted.
  * External watchdog: TPS3813K33, WDI on PC13.
  * Console via USB CDC (no USART).
  *
@@ -321,8 +326,8 @@
 	clock-frequency = <I2C_BITRATE_FAST>;
 	status = "okay";
 
-	ads1113: ads1113@48 {
-		compatible = "ti,ads1113";
+	ads1115: ads1115@48 {
+		compatible = "ti,ads1115";
 		reg = <0x48>;
 		#io-channel-cells = <1>;
 	};

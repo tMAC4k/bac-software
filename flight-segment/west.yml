@@ -1,3 +1,10 @@
+# Cache key bust 2026-06-01: forces the CI to rebuild the shared west
+# workspace so the cached `flight-segment/` snapshot picks up the
+# `eps_stm32f405` board added in PR #58 (and any board added since the
+# previous bust). The CI manifest hash hashes only this file, so any
+# edit here invalidates the cache and triggers a fresh
+# `cp -r flight-segment …` in the setup job.
+
 manifest:
   remotes:
     - name: zephyrproject-rtos

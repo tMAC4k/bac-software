@@ -131,18 +131,15 @@ jobs:
           MANIFEST_HASH=$(sha256sum flight-segment/west.yml | cut -d' ' -f1)
           WEST_CACHE="${WEST_CACHE_BASE}/${MANIFEST_HASH}"
 
-          # Explicit BOARD_ROOT pinned to the actions checkout so Zephyr
-          # always discovers the freshly checked-out boards, not the
-          # snapshot baked into the cached west workspace. The cached
-          # `flight-segment` module still registers its own `board_root: .`
-          # via `flight-segment/zephyr/module.yml`; pointing CMake at the
-          # checkout is the belt-and-braces fix for boards added after
-          # the cache was first populated (e.g. `eps_stm32f405`).
+          # Board discovery flows through the cached `flight-segment`
+          # Zephyr module (`board_root: .` in `flight-segment/zephyr/
+          # module.yml`). Adding a new board file requires a cache
+          # invalidation; the manifest-hash bust on `flight-segment/
+          # west.yml` is how we do that today.
           ZEPHYR_BASE="${WEST_CACHE}/zephyr" \
           uv run west -z "${WEST_CACHE}/zephyr" build -b ${{ matrix.board }} \
             flight-segment/app --pristine \
             -- -DOVERLAY_CONFIG=${{ matrix.overlay }} \
-            -DBOARD_ROOT="${PWD}/flight-segment" \
             -DEXTRA_CFLAGS="-Wno-conversion -Wno-sign-conversion"
 
   static_analysis:

@@ -22,15 +22,15 @@ CONFIG_PINCTRL=y
 # Dual CAN (CAN1 primary, CAN2 redundant via TCAN334G)
 CONFIG_CAN=y
 
-# I2C (two buses: I2C1 for ADS1113+TMP1075, I2C2 for 3x INA219)
+# I2C (two buses: I2C1 for ADS1115+TMP1075, I2C2 for 3x INA219)
 CONFIG_I2C=y
 
 # Sensors: INA219 power monitors, TMP1075 (via tmp112 compatible)
 CONFIG_SENSOR=y
 
-# ADC: ADS1113 via I2C
+# ADC: ADS1115 via I2C (replaces ADS1113 per bac-hardware#41 / bac-software#25)
 CONFIG_ADC=y
-CONFIG_BAC_SENSOR_ADS1113=y
+CONFIG_BAC_SENSOR_ADS1115=y
 
 # Watchdog (TPS3813K33 external on PC13)
 # CONFIG_WATCHDOG covers the Zephyr watchdog subsystem; CONFIG_BAC_WATCHDOG_EXT
