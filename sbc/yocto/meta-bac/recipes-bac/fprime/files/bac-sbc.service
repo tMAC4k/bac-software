@@ -1,0 +1,16 @@
+[Unit]
+Description=BAC CubeSat F Prime flight software (BacSbc)
+After=network-online.target systemd-networkd.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+# BacSbc is an F Prime TcpClient: it connects out to the Ground Data System.
+# For development the GDS runs on the TUF host (192.168.3.121:50000); change
+# the -a address to the GDS host as needed. It retries until reachable.
+ExecStart=/usr/bin/bac-sbc -a 192.168.3.121 -p 50000
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
