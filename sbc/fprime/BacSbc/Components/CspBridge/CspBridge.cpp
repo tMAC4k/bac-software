@@ -29,6 +29,7 @@ CspBridge ::CspBridge(const char* compName)
       m_errCount(0),
       m_lastRxNode(0),
       m_rxTask(),
+      m_routerTask(),
       m_running(false),
       m_cspInitialized(false) {
     std::memset(m_lastHeartbeatSeq, 0, sizeof(m_lastHeartbeatSeq));
@@ -54,14 +55,16 @@ void CspBridge ::configure(const char* canInterface) {
         return;
     }
 
-    // Start CSP router task
-    csp_route_start_task(500, 0);
-
     m_cspInitialized = true;
+    m_running = true;
+
+    // Start CSP router task. libcsp v2 has no csp_route_start_task(); a task
+    // must pump csp_route_work() so incoming frames are routed to sockets.
+    Os::Task::Arguments routerArgs(Fw::String("CspRouter"), routerTaskEntry, this);
+    m_routerTask.start(routerArgs);
 
     // Spawn RX child task
-    m_running = true;
-    Os::Task::Arguments args("CspBridgeRx", rxTaskEntry, this);
+    Os::Task::Arguments args(Fw::String("CspBridgeRx"), rxTaskEntry, this);
     m_rxTask.start(args);
 
     Fw::Logger::log("CspBridge: initialized (interface=%s, node=%d)\n", canInterface, BAC_NODE_SBC);
@@ -110,6 +113,19 @@ void CspBridge ::rxTaskLoop() {
         }
 
         csp_close(conn);
+    }
+#endif
+}
+
+void CspBridge ::routerTaskEntry(void* ptr) {
+    FW_ASSERT(ptr != nullptr);
+    static_cast<CspBridge*>(ptr)->routerTaskLoop();
+}
+
+void CspBridge ::routerTaskLoop() {
+#ifdef BAC_HAS_LIBCSP
+    while (m_running) {
+        (void)csp_route_work();
     }
 #endif
 }
@@ -224,14 +240,9 @@ bool CspBridge ::sendCspPacket(U8 dstNode, U8 dstPort, const U8* data, U32 size)
     std::memcpy(packet->data, data, size);
     packet->length = static_cast<uint16_t>(size);
 
-    int ret = csp_send(conn, packet);
-    if (ret != CSP_ERR_NONE) {
-        csp_buffer_free(packet);
-        csp_close(conn);
-        m_errCount++;
-        this->log_WARNING_HI_ERROR(Fw::String("CSP send failed"));
-        return false;
-    }
+    // csp_send() is void in libcsp v2 and takes ownership of the packet
+    // (frees it internally), so there is no return value to check.
+    csp_send(conn, packet);
 
     csp_close(conn);
     m_txCount++;

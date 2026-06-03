@@ -20,6 +20,36 @@ register_fprime_library(
 # Shared BAC headers (CSP ports, node IDs, msg defs, I2C addrs)
 target_include_directories(${FPRIME_CURRENT_MODULE} PUBLIC "${FPRIME_PROJECT_ROOT}/../../shared/include")
 
+# ----------------------------------------------------------------------
+# Real libcsp + SocketCAN — aarch64 (CM5) cross-build only.
+# Native (x86) builds stay in stub mode (BAC_HAS_LIBCSP undefined).
+# Gated on the cross compiler so the native build is unaffected.
+# ----------------------------------------------------------------------
+if(CMAKE_CXX_COMPILER MATCHES "aarch64")
+    set(BAC_LIBCSP_DIR "${FPRIME_PROJECT_ROOT}/lib/libcsp-aarch64")
+    set(BAC_LIBCSP_SRC "${FPRIME_PROJECT_ROOT}/../../modules/lib/libcsp")
+
+    target_compile_definitions(${FPRIME_CURRENT_MODULE} PRIVATE BAC_HAS_LIBCSP)
+    target_include_directories(${FPRIME_CURRENT_MODULE} PRIVATE
+        "${BAC_LIBCSP_DIR}/include"
+        "${CMAKE_CURRENT_LIST_DIR}/socketcan-shim"
+    )
+    # can_socketcan.c is excluded from libcsp.a (libsocketcan absent at libcsp
+    # build time). Compile it here with a no-op libsocketcan shim; can0 is
+    # configured by the OS (systemd-networkd).
+    target_sources(${FPRIME_CURRENT_MODULE} PRIVATE
+        "${BAC_LIBCSP_SRC}/src/drivers/can/can_socketcan.c"
+        "${CMAKE_CURRENT_LIST_DIR}/socketcan-shim/libsocketcan_stub.c"
+    )
+    # can_socketcan.c uses POSIX/BSD symbols (fd_set, struct ifreq, IFNAMSIZ,
+    # usleep, select) hidden under strict -std=c99; expose via _GNU_SOURCE.
+    set_source_files_properties(
+        "${BAC_LIBCSP_SRC}/src/drivers/can/can_socketcan.c"
+        PROPERTIES COMPILE_DEFINITIONS "_GNU_SOURCE"
+    )
+    target_link_libraries(${FPRIME_CURRENT_MODULE} PUBLIC "${BAC_LIBCSP_DIR}/lib/libcsp.a")
+endif()
+
 ### Unit Tests ###
 # register_fprime_ut(
 #     AUTOCODER_INPUTS
