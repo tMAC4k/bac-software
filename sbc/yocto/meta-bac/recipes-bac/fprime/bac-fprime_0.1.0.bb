@@ -23,6 +23,7 @@ BAC_FPRIME_BUILD ?= "${TOPDIR}/../../bac-software/sbc/fprime/build-artifacts/aar
 SRC_URI = " \
     file://bac-sbc.service \
     file://bac-fprime-dirs.conf \
+    file://bac-sbc.env.example \
 "
 
 inherit systemd
@@ -47,10 +48,13 @@ do_install() {
     install -d ${D}${bindir}
     install -m 0755 ${BAC_FPRIME_BUILD}/bin/BacSbc ${D}${bindir}/bac-sbc
 
-    install -d ${D}${sysconfdir}/fprime
-    if [ -f "${BAC_FPRIME_BUILD}/dict/BacSbcTopologyDictionary.json" ]; then
-        install -m 0644 ${BAC_FPRIME_BUILD}/dict/BacSbcTopologyDictionary.json ${D}${sysconfdir}/fprime/
+    # The GDS needs the topology dictionary; a missing one is as fatal as a
+    # missing binary, so fail the build instead of silently shipping without it.
+    if [ ! -f "${BAC_FPRIME_BUILD}/dict/BacSbcTopologyDictionary.json" ]; then
+        bbfatal "BacSbc topology dictionary not found at ${BAC_FPRIME_BUILD}/dict/BacSbcTopologyDictionary.json — cross-compile it first (fprime-util build aarch64-linux)."
     fi
+    install -d ${D}${sysconfdir}/fprime
+    install -m 0644 ${BAC_FPRIME_BUILD}/dict/BacSbcTopologyDictionary.json ${D}${sysconfdir}/fprime/
 
     install -d ${D}${systemd_system_unitdir}
     install -m 0644 ${WORKDIR}/bac-sbc.service ${D}${systemd_system_unitdir}/bac-sbc.service
@@ -58,6 +62,10 @@ do_install() {
     # /cf, /cf/images for F Prime data products (created at boot by systemd-tmpfiles)
     install -d ${D}${nonarch_libdir}/tmpfiles.d
     install -m 0644 ${WORKDIR}/bac-fprime-dirs.conf ${D}${nonarch_libdir}/tmpfiles.d/bac-fprime-dirs.conf
+
+    # GDS config template, seeded to /data/bac-sbc.env on first boot (tmpfiles).
+    install -d ${D}${datadir}/bac
+    install -m 0644 ${WORKDIR}/bac-sbc.env.example ${D}${datadir}/bac/bac-sbc.env.example
 }
 
 FILES:${PN} = " \
@@ -65,4 +73,5 @@ FILES:${PN} = " \
     ${sysconfdir}/fprime \
     ${systemd_system_unitdir}/bac-sbc.service \
     ${nonarch_libdir}/tmpfiles.d/bac-fprime-dirs.conf \
+    ${datadir}/bac/bac-sbc.env.example \
 "
