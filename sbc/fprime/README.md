@@ -11,34 +11,28 @@ The `CspBridge` component links CSP (libcsp v2) with the SocketCAN driver, but
 only for **aarch64 cross-builds**. Native (x86) builds stay in stub mode
 (`BAC_HAS_LIBCSP` undefined) and need none of the steps below.
 
-libcsp is not vendored in this repo. It comes from two gitignored trees that you
-populate once:
-
-1. **libcsp source** at `<repo>/modules/lib/libcsp`. It is a West module
-   (`flight-segment/west.yml`, shared with the Zephyr MCU build). Fetch it with:
-
-   ```sh
-   scripts/setup-workspace.sh        # runs `west init -l flight-segment && west update`
-   ```
-
-2. **Cross-built static lib** at `sbc/fprime/lib/libcsp-aarch64/`
-   (`libcsp.a` + headers), produced from that source by:
-
-   ```sh
-   ARM_TOOLS_PATH=/opt/toolchains sbc/fprime/scripts/build-libcsp-aarch64.sh
-   ```
-
-   `ARM_TOOLS_PATH` points at the ARM GNU A-profile toolchain
-   (`aarch64-none-linux-gnu`), the same one used for the BacSbc cross-build and
-   the `bac-fprime` Yocto recipe.
-
-Then cross-compile BacSbc:
+libcsp is not vendored in this repo. Its source is a West module at
+`<repo>/modules/lib/libcsp` (`flight-segment/west.yml`, shared with the Zephyr
+MCU build). Populate it once:
 
 ```sh
-export ARM_TOOLS_PATH=/opt/toolchains
+scripts/setup-workspace.sh        # runs `west init -l flight-segment && west update`
+```
+
+That is the only prerequisite. The CspBridge `CMakeLists.txt` builds libcsp from
+that source with the F Prime toolchain via `add_subdirectory` (no separate build
+step), so cross-compiling BacSbc is just:
+
+```sh
+export ARM_TOOLS_PATH=/opt/toolchains   # ARM GNU A-profile (aarch64-none-linux-gnu)
 fprime-util generate aarch64-linux
 fprime-util build aarch64-linux
 ```
 
 The resulting binary is packaged into the image by the `bac-fprime` Yocto
 recipe.
+
+> The SocketCAN driver (`can_socketcan.c`) is compiled inside CspBridge against a
+> no-op `libsocketcan` shim, because libcsp only builds that driver when it finds
+> `libsocketcan` and would otherwise try to bring the CAN interface up itself.
+> Here `can0` is configured by systemd-networkd. See `CspBridge/CMakeLists.txt`.

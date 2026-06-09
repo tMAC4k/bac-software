@@ -10,46 +10,64 @@
 #
 ####
 
+# ----------------------------------------------------------------------
+# libcsp (CSP v2) — aarch64 (CM5) target build only. Native (x86) builds stay
+# in stub mode (BAC_HAS_LIBCSP undefined). Gated on the target processor (set
+# by the aarch64-linux toolchain), not on the compiler path.
+#
+# Built from source with our toolchain via add_subdirectory (F Prime "integrate
+# external libraries", Approach 1). The source is a West module, not vendored;
+# populate it once with scripts/setup-workspace.sh. add_subdirectory must run
+# before register_fprime_library so the 'csp' target exists for linking.
+# See sbc/fprime/README.md, "Building for the CM5".
+# ----------------------------------------------------------------------
+set(CSPBRIDGE_DEPENDS "")
+if(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
+    set(BAC_LIBCSP_SRC "${FPRIME_PROJECT_ROOT}/../../modules/lib/libcsp")
+    if(NOT EXISTS "${BAC_LIBCSP_SRC}/CMakeLists.txt")
+        message(FATAL_ERROR
+            "libcsp source not found at ${BAC_LIBCSP_SRC}.\n"
+            "Run scripts/setup-workspace.sh first (West populates modules/lib/libcsp).\n"
+            "See sbc/fprime/README.md, section 'Building for the CM5 (aarch64)'.")
+    endif()
+    add_subdirectory("${BAC_LIBCSP_SRC}" "${CMAKE_BINARY_DIR}/libcsp")
+    # libcsp builds with -Werror; it is third-party and we do not control its
+    # warnings across toolchains, so do not let them fail our build.
+    if(TARGET csp)
+        target_compile_options(csp PRIVATE -Wno-error)
+    endif()
+
+    # Linked into CspBridge via register_fprime_library DEPENDS below.
+    list(APPEND CSPBRIDGE_DEPENDS csp)
+endif()
+
 register_fprime_library(
     AUTOCODER_INPUTS
         "${CMAKE_CURRENT_LIST_DIR}/CspBridge.fpp"
     SOURCES
         "${CMAKE_CURRENT_LIST_DIR}/CspBridge.cpp"
+    DEPENDS
+        ${CSPBRIDGE_DEPENDS}
 )
 
 # Shared BAC headers (CSP ports, node IDs, msg defs, I2C addrs)
 target_include_directories(${FPRIME_CURRENT_MODULE} PUBLIC "${FPRIME_PROJECT_ROOT}/../../shared/include")
 
 # ----------------------------------------------------------------------
-# Real libcsp + SocketCAN — aarch64 (CM5) cross-build only.
-# Native (x86) builds stay in stub mode (BAC_HAS_LIBCSP undefined).
-# Gated on the cross compiler so the native build is unaffected.
-#
-# libcsp is not vendored. Both trees below are gitignored and must be
-# populated first (see sbc/fprime/README.md, "Building for the CM5"):
-#   BAC_LIBCSP_SRC : libcsp source, a West module, via scripts/setup-workspace.sh
-#   BAC_LIBCSP_DIR : cross-built static lib, via scripts/build-libcsp-aarch64.sh
+# Wire libcsp and the SocketCAN driver into CspBridge (aarch64 only).
 # ----------------------------------------------------------------------
-if(CMAKE_CXX_COMPILER MATCHES "aarch64")
-    set(BAC_LIBCSP_DIR "${FPRIME_PROJECT_ROOT}/lib/libcsp-aarch64")
-    set(BAC_LIBCSP_SRC "${FPRIME_PROJECT_ROOT}/../../modules/lib/libcsp")
-
-    if(NOT EXISTS "${BAC_LIBCSP_DIR}/lib/libcsp.a" OR NOT EXISTS "${BAC_LIBCSP_SRC}/meson.build")
-        message(FATAL_ERROR
-            "libcsp not found for the aarch64 build.\n"
-            "  source: ${BAC_LIBCSP_SRC} (run scripts/setup-workspace.sh)\n"
-            "  lib:    ${BAC_LIBCSP_DIR} (run sbc/fprime/scripts/build-libcsp-aarch64.sh)\n"
-            "See sbc/fprime/README.md, section 'Building for the CM5 (aarch64)'.")
-    endif()
-
+if(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
     target_compile_definitions(${FPRIME_CURRENT_MODULE} PRIVATE BAC_HAS_LIBCSP)
+
+    # libcsp only compiles its SocketCAN driver when pkg-config finds
+    # libsocketcan: src/drivers/CMakeLists.txt gates can_socketcan.c on
+    # LIBSOCKETCAN_FOUND and links the real libsocketcan, whose can_do_start /
+    # can_set_bitrate bring the interface up. can0 is brought up by
+    # systemd-networkd and we do not want libsocketcan as a runtime dependency,
+    # so compile that one driver file here against a no-op libsocketcan shim.
     target_include_directories(${FPRIME_CURRENT_MODULE} PRIVATE
-        "${BAC_LIBCSP_DIR}/include"
         "${CMAKE_CURRENT_LIST_DIR}/socketcan-shim"
     )
-    # can_socketcan.c is excluded from libcsp.a (libsocketcan absent at libcsp
-    # build time). Compile it here with a no-op libsocketcan shim; can0 is
-    # configured by the OS (systemd-networkd).
     target_sources(${FPRIME_CURRENT_MODULE} PRIVATE
         "${BAC_LIBCSP_SRC}/src/drivers/can/can_socketcan.c"
         "${CMAKE_CURRENT_LIST_DIR}/socketcan-shim/libsocketcan_stub.c"
@@ -60,7 +78,9 @@ if(CMAKE_CXX_COMPILER MATCHES "aarch64")
         "${BAC_LIBCSP_SRC}/src/drivers/can/can_socketcan.c"
         PROPERTIES COMPILE_DEFINITIONS "_GNU_SOURCE"
     )
-    target_link_libraries(${FPRIME_CURRENT_MODULE} PUBLIC "${BAC_LIBCSP_DIR}/lib/libcsp.a")
+    # The 'csp' target is linked via register_fprime_library DEPENDS above; its
+    # PUBLIC include dirs (incl. the generated csp/autoconfig.h) propagate to
+    # these sources, so can_socketcan.c finds the libcsp headers.
 endif()
 
 ### Unit Tests ###
