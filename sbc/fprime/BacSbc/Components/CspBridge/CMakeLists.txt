@@ -30,6 +30,14 @@ if(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
             "Run scripts/setup-workspace.sh first (West populates modules/lib/libcsp).\n"
             "See sbc/fprime/README.md, section 'Building for the CM5 (aarch64)'.")
     endif()
+    # libcsp's CMakeLists calls option(BUILD_SHARED_LIBS ...). Left at its
+    # default it builds libcsp as a shared object AND leaks BUILD_SHARED_LIBS
+    # into this directory, which makes the CspBridge module link as a .so against
+    # the non-PIC static fprime archives and fails the aarch64 link
+    # (R_AARCH64_ADR_PREL_PG_HI21 / "recompile with -fPIC"). Force a static
+    # libcsp; CMP0077 (NEW) makes libcsp's option() honor this normal variable,
+    # and it keeps CspBridge itself static too.
+    set(BUILD_SHARED_LIBS OFF)
     add_subdirectory("${BAC_LIBCSP_SRC}" "${CMAKE_BINARY_DIR}/libcsp")
     # libcsp builds with -Werror; it is third-party and we do not control its
     # warnings across toolchains, so do not let them fail our build.
