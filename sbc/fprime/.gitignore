@@ -14,6 +14,3 @@ build-fprime-*
 /.vscode/
 .DS_Store
 *.gcov
-
-# cross-compiled libcsp install (build output)
-lib/libcsp-aarch64/
