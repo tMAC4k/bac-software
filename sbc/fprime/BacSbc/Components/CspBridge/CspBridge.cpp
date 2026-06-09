@@ -56,16 +56,32 @@ void CspBridge ::configure(const char* canInterface) {
     }
 
     m_cspInitialized = true;
+
+    // Set the run flag BEFORE starting the tasks: each task body loops on
+    // `while (m_running)`, so a task that gets scheduled before this assignment
+    // would otherwise see false and exit immediately.
     m_running = true;
 
     // Start CSP router task. libcsp v2 has no csp_route_start_task(); a task
     // must pump csp_route_work() so incoming frames are routed to sockets.
     Os::Task::Arguments routerArgs(Fw::String("CspRouter"), routerTaskEntry, this);
-    m_routerTask.start(routerArgs);
+    const Os::Task::Status routerStatus = m_routerTask.start(routerArgs);
 
-    // Spawn RX child task
+    // Spawn RX child task.
     Os::Task::Arguments args(Fw::String("CspBridgeRx"), rxTaskEntry, this);
-    m_rxTask.start(args);
+    const Os::Task::Status rxStatus = m_rxTask.start(args);
+
+    if (routerStatus != Os::Task::OP_OK || rxStatus != Os::Task::OP_OK) {
+        // A worker failed to start. Clear the run flag so any task that did
+        // start exits its loop, mark the bridge uninitialized so sendCspPacket()
+        // refuses TX, and report. Never leave m_running asserted with no task
+        // pumping the router/RX path.
+        m_running = false;
+        m_cspInitialized = false;
+        m_errCount++;
+        this->log_WARNING_HI_ERROR(Fw::String("Failed to start CSP worker task(s)"));
+        return;
+    }
 
     Fw::Logger::log("CspBridge: initialized (interface=%s, node=%d)\n", canInterface, BAC_NODE_SBC);
     this->log_ACTIVITY_HI_CONNECTED();
