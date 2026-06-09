@@ -1,0 +1,21 @@
+[Unit]
+Description=BAC CubeSat F Prime flight software (BacSbc)
+After=network-online.target systemd-networkd.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+# BacSbc is an F Prime TcpClient: it connects out to the Ground Data System.
+# The GDS host/port come from /data/bac-sbc.env (persistent across OTA updates),
+# seeded from bac-sbc.env.example on first boot, so each deployment sets its own
+# address without modifying the rootfs. The Environment= lines are the fallback
+# defaults used if that file is absent. BacSbc retries until the GDS is reachable.
+Environment=BAC_GDS_HOST=192.168.3.121
+Environment=BAC_GDS_PORT=50000
+EnvironmentFile=-/data/bac-sbc.env
+ExecStart=/usr/bin/bac-sbc -a ${BAC_GDS_HOST} -p ${BAC_GDS_PORT}
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
