@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# wpa_supplicant configuration TEMPLATE for wlan0.
+#
+# This file is seeded to /data/wpa_supplicant-wlan0.conf on first boot. Edit
+# THAT copy (on the persistent /data partition) with your network's SSID and
+# passphrase; it survives RAUC OTA updates and is never part of the rootfs or
+# git. Do NOT commit real credentials. Tip: a PSK hash from
+# `wpa_passphrase <ssid>` is preferable to a plaintext password.
+ctrl_interface=/run/wpa_supplicant
+update_config=1
+country=BR
+
+network={
+	ssid="YOUR_WIFI_SSID"
+	psk="YOUR_WIFI_PASSPHRASE"
+}
