@@ -79,17 +79,11 @@ class CspBridge final : public CspBridgeComponentBase {
     // CSP RX child task
     // ------------------------------------------------------------------
 
-    /// Static entry point for Os::Task.
+    /// Os::Task entry + RX loop: blocks on csp_accept(), routes packets by port.
     static void rxTaskEntry(void* ptr);
 
-    /// RX loop — blocks on csp_accept(), routes packets by port.
-    void rxTaskLoop();
-
-    /// Static entry point for the CSP router task.
+    /// Os::Task entry + router loop: pumps csp_route_work() so frames reach sockets.
     static void routerTaskEntry(void* ptr);
-
-    /// Router loop — pumps csp_route_work() so frames reach sockets.
-    void routerTaskLoop();
 
     // ------------------------------------------------------------------
     // Packet handlers (called from rxTaskLoop)

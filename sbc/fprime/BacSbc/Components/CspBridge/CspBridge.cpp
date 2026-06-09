@@ -64,11 +64,11 @@ void CspBridge ::configure(const char* canInterface) {
 
     // Start CSP router task. libcsp v2 has no csp_route_start_task(); a task
     // must pump csp_route_work() so incoming frames are routed to sockets.
-    Os::Task::Arguments routerArgs(Fw::String("CspRouter"), routerTaskEntry, this);
+    Os::Task::Arguments routerArgs(Os::TaskString("CspRouter"), routerTaskEntry, this);
     const Os::Task::Status routerStatus = m_routerTask.start(routerArgs);
 
     // Spawn RX child task.
-    Os::Task::Arguments args(Fw::String("CspBridgeRx"), rxTaskEntry, this);
+    Os::Task::Arguments args(Os::TaskString("CspBridgeRx"), rxTaskEntry, this);
     const Os::Task::Status rxStatus = m_rxTask.start(args);
 
     if (routerStatus != Os::Task::OP_OK || rxStatus != Os::Task::OP_OK) {
@@ -98,16 +98,14 @@ void CspBridge ::configure(const char* canInterface) {
 
 void CspBridge ::rxTaskEntry(void* ptr) {
     FW_ASSERT(ptr != nullptr);
-    static_cast<CspBridge*>(ptr)->rxTaskLoop();
-}
-
-void CspBridge ::rxTaskLoop() {
 #ifdef BAC_HAS_LIBCSP
+    CspBridge* self = static_cast<CspBridge*>(ptr);
+
     csp_socket_t sock;
     csp_bind(&sock, CSP_ANY);
     csp_listen(&sock, CSP_CONN_BACKLOG);
 
-    while (m_running) {
+    while (self->m_running) {
         csp_conn_t* conn = csp_accept(&sock, CSP_RX_TIMEOUT_MS);
         if (conn == nullptr) {
             continue;
@@ -119,11 +117,11 @@ void CspBridge ::rxTaskLoop() {
             const U8 dstPort = csp_conn_dport(conn);
             const U32 size = packet->length;
 
-            m_rxCount++;
-            m_lastRxNode = srcNode;
+            self->m_rxCount++;
+            self->m_lastRxNode = srcNode;
 
-            this->log_DIAGNOSTIC_PACKET_RX(srcNode, dstPort, size);
-            handleCspPacket(srcNode, dstPort, packet->data, size);
+            self->log_DIAGNOSTIC_PACKET_RX(srcNode, dstPort, size);
+            self->handleCspPacket(srcNode, dstPort, packet->data, size);
 
             csp_buffer_free(packet);
         }
@@ -135,12 +133,9 @@ void CspBridge ::rxTaskLoop() {
 
 void CspBridge ::routerTaskEntry(void* ptr) {
     FW_ASSERT(ptr != nullptr);
-    static_cast<CspBridge*>(ptr)->routerTaskLoop();
-}
-
-void CspBridge ::routerTaskLoop() {
 #ifdef BAC_HAS_LIBCSP
-    while (m_running) {
+    CspBridge* self = static_cast<CspBridge*>(ptr);
+    while (self->m_running) {
         (void)csp_route_work();
     }
 #endif
