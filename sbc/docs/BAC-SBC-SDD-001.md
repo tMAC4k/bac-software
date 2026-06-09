@@ -1,9 +1,9 @@
 # BAC-SBC-SDD-001 — SBC Software Design Description
 
 **Document ID:** BAC-SBC-SDD-001
-**Version:** 0.6.0 (Draft)
-**Date:** 2026-03-11
-**Status:** Draft — Phase 1 Complete (native build + fprime-gds validated)
+**Version:** 0.7.0 (Draft)
+**Date:** 2026-06-09
+**Status:** Draft — aarch64 Yocto image, networking, GDS and RAUC A/B OTA validated on CM5 hardware
 **License:** CC BY-SA 4.0
 
 ---
@@ -19,7 +19,8 @@
 7. [Data Flow](#7-data-flow)
 8. [Shared Headers](#8-shared-headers)
 9. [Ground Interface](#9-ground-interface)
-10. [Open Items](#10-open-items)
+10. [Platform, Boot and OTA (meta-bac)](#10-platform-boot-and-ota-meta-bac)
+11. [Open Items](#11-open-items)
 - [Appendix A — Revision History](#appendix-a--revision-history)
 
 ---
@@ -105,21 +106,30 @@ board-to-board communication in the BAC CubeSat stack. Version 4r1 (released
 ## 3. Software Stack
 
 ```
-┌─────────────────────────────────────┐
-│  BAC F' Components (CspBridge,      │
-│  HkCollector, CamCapture)           │
-├─────────────────────────────────────┤
-│  F Prime v4 Subtopologies           │
-│  (CdhCore, ComFprime, FileHandling) │
-├─────────────────────────────────────┤
-│  F Prime OS Layer (POSIX)           │
-├─────────────────────────────────────┤
-│  Yocto Linux 6.x (ARM64)            │
-│  SocketCAN │ libcamera │ I2C │ SPI  │
-├─────────────────────────────────────┤
-│  BCM2712 Hardware                    │
-└─────────────────────────────────────┘
+┌─────────────────────────────────────────────┐
+│  BAC F' Components (CspBridge,              │
+│  HkCollector, CamCapture)  [bac-fprime]     │
+├─────────────────────────────────────────────┤
+│  F Prime v4 Subtopologies                   │
+│  (CdhCore, ComFprime, FileHandling)         │
+├─────────────────────────────────────────────┤
+│  F Prime OS Layer (POSIX)                   │
+├─────────────────────────────────────────────┤
+│  systemd: bac-sbc.service, networkd         │
+│  [bac-fprime] [bac-net]                      │
+├─────────────────────────────────────────────┤
+│  Yocto Linux 6.x (ARM64) [meta-bac]         │
+│  SocketCAN │ libcamera │ I2C │ SPI │ WiFi   │
+│  RAUC A/B OTA (firmware/tryboot, no U-Boot) │
+├─────────────────────────────────────────────┤
+│  Raspberry Pi firmware bootloader           │
+├─────────────────────────────────────────────┤
+│  BCM2712 Hardware (CM5)                      │
+└─────────────────────────────────────────────┘
 ```
+
+The OS image, its boot path and the A/B OTA mechanism are described in
+[section 10](#10-platform-boot-and-ota-meta-bac).
 
 ## 4. F Prime Component Descriptions
 
@@ -250,17 +260,89 @@ connects to the deployment via the ComFprime subtopology components.
 The deployment uses `fprime` framing (not the default `space-packet-space-data-link`).
 Launch GDS with: `fprime-gds --framing-selection fprime`
 
-## 10. Open Items
+## 10. Platform, Boot and OTA (meta-bac)
 
-- [ ] BNO086 Linux driver selection (HID vs custom I2C via SH-2 protocol)
+The SBC runs a minimal Yocto Linux image (poky scarthgap, 5.0.x) built by the
+`meta-bac` layer for `MACHINE = bac-cm5-carrier`. F Prime runs on top as a
+systemd service. The whole platform is delivered and updated as an A/B image.
+
+### 10.1 Image and kernel (meta-bac)
+
+| Concern | Recipe / config | Notes |
+|---------|-----------------|-------|
+| Machine | `conf/machine/bac-cm5-carrier.conf` | derives `raspberrypi5.conf`; features, modules, DT overlays |
+| CAN | `bac-can.cfg` + `dtoverlay=mcp251xfd` | `mcp251xfd` driver for the MCP251863 on SPI0, INT GPIO25 |
+| Sensors | `bac-sensors.cfg` | `ina2xx` (INA260 ×2), I2C bus |
+| Camera | `bac-camera.cfg` | `bcm2835-unicam` (V4L2) for the dual CSI cameras |
+| SquashFS | `squashfs.cfg` | `CONFIG_SQUASHFS` so RAUC can mount plain bundles |
+| Flight SW | `bac-fprime` (#77) | packages the prebuilt aarch64 BacSbc binary, autostarts via `bac-sbc.service` |
+| Networking | `bac-net` (#78) | static IP on eth0, WiFi (wlan0, CYW43455/brcmfmac), can0 bring-up via systemd-networkd |
+
+> **IMU driver note:** the carrier IMU is a CEVA **BNO086** (SH-2). The machine
+> currently autoloads the Bosch `bno055` module, which is the wrong driver for
+> this part; a BNO08x (SH-2 / iio) driver is still an open item (see §11).
+
+### 10.2 Boot architecture (Raspberry Pi firmware, no U-Boot)
+
+U-Boot is **not** used on the CM5. On the BCM2712 it has no PCIe support (it
+stalls enumerating the carrier NVMe), its console is on UART10, and it hangs at
+the boot logo. Instead the Raspberry Pi firmware acts as the bootloader and
+selects the active slot directly:
+
+- `autoboot.txt` (`tryboot_a_b=1`) picks the boot partition; the one-shot
+  `tryboot` flag (set via `vcmailbox`) selects the alternate slot for one boot.
+- `config.txt` uses the `[boot_partition=N]` conditional to pick the per-slot
+  kernel cmdline (`cmdline-a.txt` → `root=p5`, `rauc.slot=A`; `cmdline-b.txt`
+  → `root=p6`, `rauc.slot=B`).
+
+### 10.3 RAUC A/B OTA and rollback (#84)
+
+Updates are delivered as RAUC bundles and installed into the inactive rootfs
+slot, with automatic rollback on a failed boot.
+
+Partition layout (`bac-cm5-rauc-fw.wks.in`):
+
+| Part | Mount | Role |
+|------|-------|------|
+| p1 | /boot | firmware, autoboot.txt, cmdline-a/b |
+| p2 / p3 | (fw_a / fw_b) | per-slot boot |
+| p5 / p6 | / | rootfs slot A / slot B |
+| p7 | /data | persistent state (survives updates) |
+
+RAUC uses a custom `bootloader=custom` backend that reads/writes `autoboot.txt`
+and arms the tryboot flag. Bundles are **plain** format (no dm-verity, which the
+image lacks); the kernel ships SquashFS to mount them. The update flow:
+
+```
+rauc install <bundle>   # writes the inactive slot, arms tryboot
+reboot                  # WARM reboot: firmware tryboots into the new slot
+rauc status             # confirm "Booted from rootfs.1 (B)"
+rauc status mark-good   # commit the slot; autoboot.txt flips permanently
+```
+
+On a successful boot `tryboot_a_b=1` makes the firmware commit the swap and the
+previous slot is preserved for rollback. Persistent data lives in `/data`, so it
+survives updates.
+
+> **Important:** the tryboot flag is volatile and is cleared by a **cold
+> power-cycle**. An update must be confirmed with a **warm reboot**, otherwise
+> the board boots the old slot. Full design: `recipes-bac/rauc-rpi/README.md`.
+
+The platform layer is split across PRs #76 (meta-bac + machine), #77 (bac-fprime
++ systemd), #78 (bac-net), #79 (reliable RTC-less boot) and #84 (RAUC OTA).
+
+## 11. Open Items
+
+- [ ] BNO086 (CEVA, SH-2) IMU driver: the machine currently autoloads `bno055` (Bosch — wrong part for this carrier), so the IMU is non-functional; a BNO08x SH-2/iio driver is needed
+- [ ] `can0` does not enumerate on the CM5 yet: the `mcp251xfd` overlay is deployed to /boot but the controller does not probe, so CAN end-to-end is blocked (#71)
 - [ ] Image format and compression strategy for CamCapture
 - [ ] FDIR behavior when CspBridge loses CAN connectivity (NODE_LOST event exists, autonomous safing TBD)
 - [ ] Watchdog timer configuration for F Prime process
 - [ ] fprime-gds transport selection (TCP vs serial for ground link)
 - [ ] INA260 and BNO086 I2C addresses — verify against carrier board schematic
 - [ ] CspBridge → HkCollector data forwarding (typed F Prime port for MCU HK packets)
-- [ ] Validate v4 subtopology names and accessor syntax (Svc.CdhCore, Svc.ComFprime, etc.)
-- [ ] Validate autocoded function API (configureTopology, setBaseIds, etc.)
+- [x] Validate v4 subtopology names and accessor syntax (Svc.CdhCore, Svc.ComFprime, etc.) — validated by the native and aarch64 builds
+- [x] Validate autocoded function API (configureTopology, setBaseIds, etc.) — validated by the builds
 - [ ] CAN_2 failover — not available (v1r1 has single MCP251863)
 - [ ] bacBus control signals (EPS_OK, SYNC_PULSE, SAFE_MODE, HDRM_EN, RF_EN, PAYLOAD_EN) — not routed to CM5 GPIO on v1r1
 - [ ] PAYLOAD_EN integration with CamCapture — blocked by missing GPIO routing
@@ -277,3 +359,4 @@ Launch GDS with: `fprime-gds --framing-selection fprime`
 | 0.4.0 | 2026-03-06 | Gui (community) | Migrated to F Prime v4 patterns — subtopologies, v4 component names, pattern specifiers |
 | 0.5.0 | 2026-03-07 | Gui (community) | Phase 1 validated (native build + fprime-gds, 12/12 tests). Added ToC, header fields, framing note, revision history |
 | 0.6.0 | 2026-03-11 | Gui (community) | bacBus v4r1 conformance: hardware context expanded (dual CAN, control signals, power rails), CSP port numbers aligned to TN-001, open items for CAN_2 and GPIO signals |
+| 0.7.0 | 2026-06-09 | Gui (community) | Added §10 Platform, Boot and OTA (meta-bac image, firmware/tryboot boot without U-Boot, RAUC A/B OTA + rollback); updated software-stack diagram; refreshed status and open items (BNO086 driver, can0 probe). Refs #76, #77, #78, #79, #84 |
