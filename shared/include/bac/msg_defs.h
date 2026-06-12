@@ -14,6 +14,7 @@
 #define BAC_MSG_DEFS_H
 
 #include <stdint.h>
+#include <assert.h>  /* static_assert: C11 macro / C++ keyword */
 
 /* ------------------------------------------------------------------ */
 /*  Enumerations                                                      */
@@ -82,7 +83,7 @@ struct __attribute__((packed)) bac_heartbeat_msg {
 	uint32_t seq;          /**< Monotonic sequence number                  */
 };
 
-_Static_assert(sizeof(struct bac_heartbeat_msg) == 11, "bac_heartbeat_msg must be exactly 11 bytes (TN-001 §5.3.2 wire format)");
+static_assert(sizeof(struct bac_heartbeat_msg) == 11, "bac_heartbeat_msg must be exactly 11 bytes (TN-001 §5.3.2 wire format)");
 
 /* ------------------------------------------------------------------ */
 /*  Housekeeping — basic (BAC_PORT_HK — 24 bytes)                     */
@@ -159,7 +160,7 @@ struct __attribute__((packed)) bac_mcu_hk_pkt {
 	uint8_t  _reserved[8];  /**< Reserved for future use — pad to 64      */
 };
 
-_Static_assert(sizeof(struct bac_mcu_hk_pkt) == 64, "bac_mcu_hk_pkt must be exactly 64 bytes (forces CSP fragmentation over CAN)");
+static_assert(sizeof(struct bac_mcu_hk_pkt) == 64, "bac_mcu_hk_pkt must be exactly 64 bytes (forces CSP fragmentation over CAN)");
 
 /* ------------------------------------------------------------------ */
 /*  FDIR alert (BAC_PORT_FDIR — 12 bytes)                             */

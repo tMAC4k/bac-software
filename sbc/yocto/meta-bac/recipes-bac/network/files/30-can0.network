@@ -1,0 +1,12 @@
+[Match]
+Name=can0
+
+# Bring up the CAN interface at 500 kbps (matches the MCU CAN configuration).
+# libcsp's SocketCAN driver opens this already-configured interface.
+[CAN]
+BitRate=500000
+
+# A CAN interface never reaches the "routable/online" state that
+# systemd-networkd-wait-online waits for, so it must not block boot.
+[Link]
+RequiredForOnline=no
