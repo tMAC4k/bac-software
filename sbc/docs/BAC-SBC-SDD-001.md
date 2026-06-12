@@ -53,6 +53,13 @@ the carrier board schematic (bac-hardware).
 > and a single MCP251863 CAN controller (CAN_1 only). CAN_2 failover is not
 > available on this hardware revision.
 
+> **Carrier v2r1 (planned):** the next carrier revision changes two of these
+> peripherals. The IMU moves from the BNO086 to a **BNO055 over UART** (PS1 high,
+> which avoids the RP1 I2C clock-stretching issue), and the current monitors move
+> from the INA260 to an **INA228 + 20 mΩ Kelvin shunt**. The MCP251863 CAN
+> controller is unchanged (IRQ GPIO25, SPI0; CS TBD). See bac-hardware #45 (IMU),
+> #44 (current sensing) and #46 (CAN hardening).
+
 ### 2.2 bacBus v4r1 Interconnect
 
 The bacBus is a custom M.2 Key-M interconnect standard used for all
@@ -155,7 +162,7 @@ Collects housekeeping telemetry from:
 Scheduled by the 1 Hz rate group. Publishes telemetry channels for downlink.
 
 - **INA260 reads**: Linux I2C userspace API (`/dev/i2c-N`), registers 0x01 (current, 1.25 mA/LSB), 0x02 (voltage, 1.25 mV/LSB), 0x03 (power, 10 mW/LSB)
-- **BNO086**: SH-2 protocol over I2C — driver selection is an open item (HID vs custom I2C)
+- **BNO086** (v1r1): SH-2 protocol over I2C — driver selection is an open item (HID vs custom I2C). The **v2r1 carrier switches to a BNO055 over UART** (mainline `bno055` serdev driver), which removes this SH-2 driver gap (bac-hardware #45)
 - **Conditional compilation**: `__linux__` guard for I2C syscalls
 - **FPP model**: commands (NOOP, RESET, POLL_SENSORS), telemetry (mainVoltage/Current/Power, auxVoltage/Current/Power, imuQuat[W/X/Y/Z], imuTemp, mcuHbCount), events (SENSOR_READ_OK, SENSOR_READ_FAIL, MCU_HEARTBEAT_RX), ports (schedIn, pingIn/pingOut)
 
@@ -272,15 +279,20 @@ systemd service. The whole platform is delivered and updated as an A/B image.
 |---------|-----------------|-------|
 | Machine | `conf/machine/bac-cm5-carrier.conf` | derives `raspberrypi5.conf`; features, modules, DT overlays |
 | CAN | `bac-can.cfg` + `dtoverlay=mcp251xfd` | `mcp251xfd` driver for the MCP251863 on SPI0, INT GPIO25 |
-| Sensors | `bac-sensors.cfg` | `ina2xx` (INA260 ×2), I2C bus |
+| Sensors | `bac-sensors.cfg` | `ina2xx` (INA260 ×2) on v1r1; v2r1 moves to INA228 + 20 mΩ shunt (bac-hardware #44) |
 | Camera | `bac-camera.cfg` | `bcm2835-unicam` (V4L2) for the dual CSI cameras |
 | SquashFS | `squashfs.cfg` | `CONFIG_SQUASHFS` so RAUC can mount plain bundles |
 | Flight SW | `bac-fprime` (#77) | packages the prebuilt aarch64 BacSbc binary, autostarts via `bac-sbc.service` |
 | Networking | `bac-net` (#78) | static IP on eth0, WiFi (wlan0, CYW43455/brcmfmac), can0 bring-up via systemd-networkd |
 
-> **IMU driver note:** the carrier IMU is a CEVA **BNO086** (SH-2). The machine
-> currently autoloads the Bosch `bno055` module, which is the wrong driver for
-> this part; a BNO08x (SH-2 / iio) driver is still an open item (see §11).
+> **IMU driver note:** the v1r1 carrier IMU is a CEVA **BNO086** (SH-2). The
+> machine currently autoloads the Bosch `bno055` module, which is the wrong
+> driver for that part, and a BNO08x (SH-2 / iio) driver is still missing.
+> Rather than carry an out-of-tree SH-2 stack, the **v2r1 carrier switches to a
+> BNO055 over UART** (PS1 high, avoiding the RP1 I2C clock-stretching issue),
+> which the mainline `bno055` serdev driver supports directly. The machine will
+> then load the serdev driver and drop the I2C autoload (see §11, bac-hardware
+> #45, tracked in #86).
 
 ### 10.2 Boot architecture (Raspberry Pi firmware, no U-Boot)
 
@@ -333,13 +345,13 @@ The platform layer is split across PRs #76 (meta-bac + machine), #77 (bac-fprime
 
 ## 11. Open Items
 
-- [ ] BNO086 (CEVA, SH-2) IMU driver: the machine currently autoloads `bno055` (Bosch — wrong part for this carrier), so the IMU is non-functional; a BNO08x SH-2/iio driver is needed
+- [ ] IMU driver: v1r1 ships a BNO086 (SH-2) but the machine autoloads the wrong `bno055` (Bosch) module, so the IMU is non-functional. Resolution: the **v2r1 carrier switches to a BNO055 over UART** (mainline `bno055` serdev driver); the machine must load the serdev driver and drop the I2C autoload (bac-hardware #45, tracked in #86)
 - [ ] `can0` does not enumerate on the CM5 yet: the `mcp251xfd` overlay is deployed to /boot but the controller does not probe, so CAN end-to-end is blocked (#71)
 - [ ] Image format and compression strategy for CamCapture
 - [ ] FDIR behavior when CspBridge loses CAN connectivity (NODE_LOST event exists, autonomous safing TBD)
 - [ ] Watchdog timer configuration for F Prime process
 - [ ] fprime-gds transport selection (TCP vs serial for ground link)
-- [ ] INA260 and BNO086 I2C addresses — verify against carrier board schematic
+- [ ] Sensor addresses: v2r1 moves current sensing to INA228 (2 of its 16 addresses, TBD pending the v2 I2C bus map) and the IMU to BNO055 over UART (no I2C address); refresh `i2c_addrs.h` and freeze the INA228 calibration constants once the bus map is assigned (bac-hardware #44)
 - [ ] CspBridge → HkCollector data forwarding (typed F Prime port for MCU HK packets)
 - [x] Validate v4 subtopology names and accessor syntax (Svc.CdhCore, Svc.ComFprime, etc.) — validated by the native and aarch64 builds
 - [x] Validate autocoded function API (configureTopology, setBaseIds, etc.) — validated by the builds
@@ -360,3 +372,4 @@ The platform layer is split across PRs #76 (meta-bac + machine), #77 (bac-fprime
 | 0.5.0 | 2026-03-07 | Gui (community) | Phase 1 validated (native build + fprime-gds, 12/12 tests). Added ToC, header fields, framing note, revision history |
 | 0.6.0 | 2026-03-11 | Gui (community) | bacBus v4r1 conformance: hardware context expanded (dual CAN, control signals, power rails), CSP port numbers aligned to TN-001, open items for CAN_2 and GPIO signals |
 | 0.7.0 | 2026-06-09 | Gui (community) | Added §10 Platform, Boot and OTA (meta-bac image, firmware/tryboot boot without U-Boot, RAUC A/B OTA + rollback); updated software-stack diagram; refreshed status and open items (BNO086 driver, can0 probe). Refs #76, #77, #78, #79, #84 |
+| 0.8.0 | 2026-06-12 | Gui (community) | Folded in the v2r1 carrier peripheral decisions: IMU BNO086 → BNO055 over UART (drops the SH-2 driver gap and the I2C clock-stretching risk), current sensing INA260 → INA228 + 20 mΩ shunt, MCP251863 CAN unchanged (v2 hardening). Updated §2.1, §4.2, §10.1 and §11. Refs bac-hardware #44, #45, #46 |
