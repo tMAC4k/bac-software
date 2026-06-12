@@ -21,9 +21,12 @@
 # (visible in the GUI Events tab and in logs/<timestamp>/event.log).
 set -e
 HERE=$(CDPATH= cd "$(dirname "$0")" && pwd)
-cd "$HERE"
-. fprime-venv/bin/activate
-DICT=build-artifacts/aarch64-linux/BacSbc/dict/BacSbcTopologyDictionary.json
+. "$HERE/fprime-venv/bin/activate"
+DICT="$HERE/build-artifacts/aarch64-linux/BacSbc/dict/BacSbcTopologyDictionary.json"
+# Launch from the deployment directory so fprime-gds picks up its
+# BacSbc/fprime-gds.yml (no-app, gui-addr). The remaining options are
+# fprime-gds defaults; only the build-specific dictionary stays explicit.
+cd "$HERE/BacSbc"
 echo "GDS GUI:  http://0.0.0.0:5000   (open from the LAN)"
 echo "FSW comm: 0.0.0.0:50000         (bac-sbc connects here)"
-exec fprime-gds --dictionary "$DICT" -n --gui html --gui-addr 0.0.0.0 --gui-port 5000
+exec fprime-gds --dictionary "$DICT"
