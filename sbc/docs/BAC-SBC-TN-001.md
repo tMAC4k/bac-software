@@ -1,9 +1,9 @@
 # SBC Software Platform Trade Study
 
 **Document ID:** BAC-SBC-TN-001
-**Version:** 0.2.1 (Draft)
-**Date:** 2026-03-07
-**Status:** Draft — Community Review
+**Version:** 0.3.0 (Draft)
+**Date:** 2026-06-09
+**Status:** Draft — decision implemented (F Prime on meta-bac Yocto, validated on CM5)
 **License:** CC BY-SA 4.0
 
 ---
@@ -58,6 +58,10 @@ The CM5 carrier board (v1r1) provides:
 | Current monitors | INA260 × 2 | I2C |
 | Cameras | Dual CSI (payload + star tracker) | MIPI CSI-2 |
 | Storage | eMMC / SD | — |
+
+> **v2r1 (planned):** the IMU moves to a BNO055 over UART (bac-hardware #45) and
+> the current monitors to an INA228 + 20 mΩ shunt (bac-hardware #44); the
+> MCP251863 CAN controller is unchanged (#46).
 
 ### 1.3 Applicable Documents
 
@@ -669,31 +673,45 @@ Port-to-component mapping is configured at compile time using FPP-modeled ports 
 
 ### 6.4 Yocto BSP Layer: meta-bac
 
-The `meta-bac` layer provides everything needed to build a bootable CM5 image with F Prime:
+The `meta-bac` layer provides everything needed to build a bootable, updatable
+CM5 image with F Prime:
 
 | Component | Recipe / Config | Purpose |
 |-----------|-----------------|---------|
 | Machine definition | `bac-cm5-carrier.conf` | Hardware features, kernel modules, DT overlays |
 | Kernel: CAN | `bac-can.cfg` | `CONFIG_CAN_MCP251XFD=m`, SocketCAN stack |
-| Kernel: sensors | `bac-sensors.cfg` | `CONFIG_SENSORS_INA2XX=m`, I2C bus |
+| Kernel: sensors | `bac-sensors.cfg` | `CONFIG_SENSORS_INA2XX=m` (INA260 on v1r1; v2r1 → INA228, bac-hardware #44), I2C bus |
 | Kernel: camera | `bac-camera.cfg` | `CONFIG_VIDEO_BCM2835_UNICAM=m`, V4L2 |
-| libcsp | `libcsp_git.bb` | Pinned to commit `aceef30a`, SocketCAN enabled |
-| F Prime | `bac-fprime_0.1.0.bb` | Builds BAC SBC F Prime deployment (BacSbc) |
+| Kernel: SquashFS | `squashfs.cfg` | `CONFIG_SQUASHFS`, so RAUC can mount plain bundles |
+| F Prime | `bac-fprime` (#77) | Packages the prebuilt aarch64 BacSbc binary, autostarts via `bac-sbc.service` |
+| Networking | `bac-net` (#78) | static IP (eth0), WiFi (wlan0), can0 bring-up via systemd-networkd |
+| OTA | `rauc-rpi` + `bac-update-bundle` (#84) | RAUC A/B OTA with a custom Raspberry Pi firmware/tryboot backend |
+
+> **libcsp:** no longer a Yocto recipe (the earlier `libcsp_git.bb` was removed
+> in #75). libcsp (CSP v2, pinned `aceef30a`) is now a West module at
+> `modules/lib/libcsp` and is cross-compiled and **statically linked** into the
+> BacSbc binary, which `bac-fprime` then packages. See SDD-001 §10 and
+> `sbc/fprime/README.md`.
+
+> **Boot / OTA:** the image boots via the Raspberry Pi firmware bootloader (U-Boot
+> does not work on the BCM2712/CM5) and updates A/B with RAUC + tryboot and
+> automatic rollback. Full design in SDD-001 §10 and `recipes-bac/rauc-rpi/README.md`.
 
 ---
 
 ## 7. Implementation Roadmap
 
-| Phase | Description | Dependencies |
-|-------|-------------|--------------|
+| Phase | Description | Status |
+|-------|-------------|--------|
 | **Phase 0** | F Prime scaffold — component FPP models, C++ scaffolds, project build | ✅ Complete |
 | **Phase 1** | Native F Prime build — compile and run on x86_64 host with fprime-gds | ✅ Complete (12/12 tests) |
-| **Phase 2** | CspBridge implementation — libcsp integration | libcsp installed on host |
-| **Phase 3** | Yocto image — boot CM5 with minimal Linux + F Prime | CM5 carrier board hardware |
-| **Phase 4** | End-to-end test — STM32 MCU ↔ CAN ↔ CM5 SBC | 2× WeAct STM32F405 + CM5 |
-| **Phase 5** | HkCollector — I2C sensor integration (INA260, BNO086) | CM5 carrier board |
-| **Phase 6** | CamCapture — CSI camera capture via libcamera | CM5 + CSI cameras |
-| **Phase 7** | fprime-gds integration — ground station telemetry and commanding | Phases 1-2 |
+| **Phase 2** | CspBridge — libcsp v2 (static) + SocketCAN | ✅ Complete (#75) |
+| **Phase 3** | Yocto image — aarch64 meta-bac image boots the CM5 | ✅ Complete (#76, #79) |
+| **Phase 4** | End-to-end test — STM32 MCU ↔ CAN ↔ CM5 SBC | ⏳ Blocked: `can0` does not probe on the CM5 yet (#71) |
+| **Phase 5** | HkCollector — local sensors (current monitor + IMU) | ⏳ Partial: INA260 via `ina2xx`; IMU pending the v1r1 BNO086 → **v2r1 BNO055/UART** switch (bac-hardware #45). v2r1 also moves current sensing to INA228 (#44) |
+| **Phase 6** | CamCapture — CSI camera capture via libcamera | ⏳ TBD |
+| **Phase 7** | fprime-gds — ground telemetry and commanding | ✅ Complete (#82) |
+| **Phase 8** | OTA — RAUC A/B rootfs + rollback (firmware/tryboot) | ✅ Complete (#84, validated on CM5) |
 
 ---
 
@@ -782,3 +800,5 @@ However, Yocto itself is **adopted** as the Linux distribution layer underneath 
 | 0.1.0 | 2026-03-04 | Gui (community) | Initial draft — platform evaluation and architecture selection |
 | 0.2.0 | 2026-03-04 | Gui (community) | Added F Prime (§3.4), changed recommendation from cFS to F Prime (§5), updated architecture decisions (§6), moved cFS to rejected alternatives (§B.1) |
 | 0.2.1 | 2026-03-07 | Gui (community) | Updated roadmap (Phase 0-1 complete), updated v4 component names in diagrams |
+| 0.3.0 | 2026-06-09 | Gui (community) | Decision implemented: updated §6.4 meta-bac (libcsp now a West module + static link per #75, added bac-net/bac-fprime/RAUC rows, boot/OTA note) and §7 roadmap (Phases 2-3/7 complete #75/#76/#79/#82, Phase 4 blocked on can0 #71, added Phase 8 RAUC OTA #84) |
+| 0.3.1 | 2026-06-12 | Gui (community) | Folded in the v2r1 carrier peripheral decisions: IMU BNO086 → BNO055 over UART (#45), current sensing INA260 → INA228 + 20 mΩ shunt (#44), MCP251863 CAN unchanged (#46). Updated §2 hardware table, §6.4 sensors and §7 Phase 5 |
