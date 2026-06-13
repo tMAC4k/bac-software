@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: MIT
 #
 # RAUC update bundle for the BAC CM5 (rootfs A/B OTA). The boot/firmware
 # partitions are static (config.txt [boot_partition] conditional selects the

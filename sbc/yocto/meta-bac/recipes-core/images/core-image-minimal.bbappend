@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: MIT
 #
 # Write a deterministic /etc/fstab at the very end of rootfs creation. This
 # overrides any stale or duplicate entries (e.g. /data on p5, /home on p6 from a

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: MIT
 #
 # Override the meta-rauc example rauc-conf with the BAC CM5 configuration:
 # our system.conf (firmware/tryboot A/B, bootloader=custom) and the dev keyring

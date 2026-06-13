@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: MIT
 #
 # Deploys autoboot.txt and the per-slot cmdline files so wic copies them onto
 # the FAT boot partitions. The RPi firmware reads autoboot.txt from p1 and boots

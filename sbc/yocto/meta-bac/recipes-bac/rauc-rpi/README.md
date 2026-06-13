@@ -54,6 +54,14 @@ successful boot `tryboot_a_b=1` makes the firmware commit the swap, and
 The bundle is **plain** format (not verity): the image has no device-mapper, and
 the kernel ships SQUASHFS so RAUC can mount the bundle.
 
+## Known limitations
+
+The bundle ships the **rootfs only** (`RAUC_BUNDLE_SLOTS = "rootfs"`); the boot
+and firmware partitions (p1/p2/p3) are static. So the kernel, `config.txt`,
+`autoboot.txt` and the per-slot cmdline files are **not** delivered over the
+air. Updating any of those still requires a reflash. Treat the firmware/boot
+layer as fixed once deployed, and keep OTA changes confined to the rootfs.
+
 ## Dev signing keys (run this before building)
 
 Signing keys are gitignored and never committed. Generate a local dev keypair
