@@ -1,0 +1,13 @@
+[Match]
+Name=eth0
+
+[Network]
+Address=192.168.3.165/24
+Gateway=192.168.3.1
+DNS=192.168.3.1
+
+# The SBC runs over WiFi; an Ethernet cable is optional. Don't let
+# systemd-networkd-wait-online block boot (network-online.target) waiting for
+# eth0 to gain carrier when no cable is attached.
+[Link]
+RequiredForOnline=no

@@ -1,0 +1,12 @@
+[Match]
+Name=wlan0
+
+[Network]
+Address=192.168.3.167/24
+DNS=192.168.3.1
+
+# No Gateway here on purpose: eth0 is the default route. Adding a second
+# default gateway on the same subnet would create a routing conflict.
+[Route]
+Gateway=192.168.3.1
+Metric=600
