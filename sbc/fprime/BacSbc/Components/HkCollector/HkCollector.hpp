@@ -52,6 +52,14 @@ class HkCollector final : public HkCollectorComponentBase {
     //! Read all local I2C sensors and write telemetry.
     void readSensors();
 
+    //! Read voltage/current/power from an INA260 over direct I2C.
+    //! @param addr  7-bit I2C address
+    //! @return true on success; outputs are left unchanged on failure
+    bool readIna260(U8 addr, U16& mV, I16& mA, U32& mW);
+
+    //! Read a 16-bit big-endian register from the current I2C slave.
+    bool readReg16(U8 reg, U16& raw);
+
   private:
     // ----------------------------------------------------------------------
     // Handler implementations for commands
@@ -95,8 +103,11 @@ class HkCollector final : public HkCollectorComponentBase {
     // MCU heartbeat tracking
     U32 m_mcuHbCount;
 
-    // Sensors initialized flag
+    // Sensors initialized flag (power monitors reachable on the I2C bus)
     bool m_sensorsReady;
+
+    // File descriptor for /dev/i2c-<bus>, or -1 if not open
+    int m_i2cFd;
 };
 
 }  // namespace BacSbc
