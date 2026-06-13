@@ -20,7 +20,7 @@ CMake/F Prime for the SBC, and Yocto for the SBC Linux image.
 bac-software/
 ├── flight-segment/          MCU firmware — Zephyr RTOS on STM32F405
 │   ├── app/                 Application source (CSP + CAN PoC)
-│   ├── boards/              Custom board definitions (MicroMod, WeAct)
+│   ├── boards/              Custom board definitions (BAC EPS, WeAct, SparkFun)
 │   ├── docs/                System-level engineering documents
 │   ├── west.yml             West manifest (Zephyr, libcsp, HALs)
 │   └── zephyr/              Zephyr module glue
@@ -65,14 +65,20 @@ They are kept in one repository because:
 
 ### [flight-segment/](flight-segment/)
 MCU firmware running Zephyr RTOS on STM32F405. Communicates over CAN 2.0B
-using libcsp (CubeSat Space Protocol). Built with West + CMake.
+using libcsp (CubeSat Space Protocol). Built with West + CMake. Includes the
+custom **EPS Main Board** target (`boards/bac/eps_stm32f405`) and its EPS node
+application (CSP address 4, heartbeat to the SBC, housekeeping responder,
+external watchdog kick, FDIR alerts).
 
 ### [sbc/](sbc/)
 SBC software running NASA F Prime (v4.1.1) on a minimal Yocto Linux image for
 the Raspberry Pi CM5 carrier board. Receives CSP messages from the MCUs via an
 MCP251863 SPI-to-CAN controller and bridges them into the F Prime component
 graph through a custom `CspBridge` component. Includes integrated ground
-station support via fprime-gds. *(Scaffold phase — not yet implemented.)*
+station support via fprime-gds. *(In progress: the systemd image boots
+standalone on the CM5 from eMMC, WiFi associates, and F Prime autostarts and
+links to the GDS with live telemetry. CAN, camera and sensors are the remaining
+items, tracked under the CM5-FPrime milestone. See [sbc/README.md](sbc/README.md).)*
 
 ### [shared/](shared/)
 Header files shared between MCU firmware and SBC software — CSP port
@@ -96,8 +102,8 @@ Contribution workflow and branch policy.
 The flight software is currently in PoC validation phase.
 
 - Communication protocol decided: **Hybrid CSP + SpaceCAN services** (see [TN-001](flight-segment/docs/BAC-FSW-TN-001.md)).
-- MCU firmware: CSP over CAN PoC in progress on STM32F405 (see [TP-001](flight-segment/docs/BAC-FSW-TP-001.md)).
-- SBC software: NASA F Prime on Yocto Linux for CM5 carrier board (scaffold phase).
+- MCU firmware: CSP over CAN PoC on STM32F405 (see [TP-001](flight-segment/docs/BAC-FSW-TP-001.md)), with a custom EPS Main Board (`eps_stm32f405`) and EPS node application in progress.
+- SBC software: NASA F Prime on a systemd Yocto image, booting standalone on the Raspberry Pi CM5 (eMMC) with WiFi and a live GDS link; CAN, camera and sensors in progress (CM5-FPrime milestone).
 - No stable flight release yet.
 - Interfaces and internal APIs are subject to change.
 
@@ -115,6 +121,7 @@ This repository should not be considered flight-ready.
 | [BAC-FSW-TR-001](flight-segment/docs/BAC-FSW-TR-001.md) | CSP over CAN PoC Test Report (T1-T5) |
 | [BAC-SBC-SDD-001](sbc/docs/BAC-SBC-SDD-001.md) | SBC Software Design Description |
 | [BAC-SBC-TN-001](sbc/docs/BAC-SBC-TN-001.md) | SBC Software Platform Trade Study |
+| [BAC-SBC-SUM-001](sbc/docs/BAC-SBC-SUM-001.md) | SBC Build, Flash and Bring-up Guide |
 
 
 ## Code Quality
