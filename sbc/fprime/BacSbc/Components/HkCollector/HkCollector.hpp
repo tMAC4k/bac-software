@@ -23,13 +23,6 @@ class HkCollector final : public HkCollectorComponentBase {
     //! @param compName  component instance name
     HkCollector(const char* compName);
 
-    //! Destroy HkCollector component — closes I2C file descriptors.
-    ~HkCollector();
-
-    //! Open I2C file descriptors for the sensors.
-    //! @param i2cBus  I2C bus number (e.g. 1 for /dev/i2c-1)
-    void configure(int i2cBus);
-
   private:
     // ----------------------------------------------------------------------
     // Handler implementations for typed input ports
@@ -52,13 +45,14 @@ class HkCollector final : public HkCollectorComponentBase {
     //! Read all local I2C sensors and write telemetry.
     void readSensors();
 
-    //! Read voltage/current/power from an INA260 over direct I2C.
+    //! Read voltage/current/power from an INA260 via the Linux I2C driver.
     //! @param addr  7-bit I2C address
-    //! @return true on success; outputs are left unchanged on failure
-    bool readIna260(U8 addr, U16& mV, I16& mA, U32& mW);
+    //! @return I2C_OK on success; outputs are left unchanged on failure
+    Drv::I2cStatus readIna260(U8 addr, U16& mV, I16& mA, U32& mW);
 
-    //! Read a 16-bit big-endian register from the current I2C slave.
-    bool readReg16(U8 reg, U16& raw);
+    //! Read a 16-bit big-endian register from an I2C slave via writeRead
+    //! (write the register pointer, then read 2 bytes with a repeated start).
+    Drv::I2cStatus readReg16(U8 addr, U8 reg, U16& raw);
 
   private:
     // ----------------------------------------------------------------------
@@ -103,11 +97,10 @@ class HkCollector final : public HkCollectorComponentBase {
     // MCU heartbeat tracking
     U32 m_mcuHbCount;
 
-    // Sensors initialized flag (power monitors reachable on the I2C bus)
+    // True while the power monitors were readable on the last cycle. Used to log
+    // a read failure only on the OK->FAIL edge (avoids 1 Hz warning spam when the
+    // bus or sensors are absent, e.g. on the dev board / native host).
     bool m_sensorsReady;
-
-    // File descriptor for /dev/i2c-<bus>, or -1 if not open
-    int m_i2cFd;
 };
 
 }  // namespace BacSbc

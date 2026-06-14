@@ -98,6 +98,10 @@ module BacSbc {
         @ Health ping output
         output port pingOut: Svc.Ping
 
+        @ I2C write-then-read (repeated start) to the carrier sensors via the Linux
+        @ I2C driver. Used for the INA260 register reads (write reg pointer, read 2 bytes).
+        output port i2cWriteRead: Drv.I2cWriteRead
+
         ###############################################################################
         # Standard AC Ports: Required for Channels, Events, Commands, and Parameters  #
         ###############################################################################

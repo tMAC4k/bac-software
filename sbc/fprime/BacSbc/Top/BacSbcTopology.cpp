@@ -10,6 +10,8 @@
 
 // Necessary project-specified types
 #include <Fw/Types/MallocAllocator.hpp>
+#include <Fw/Logger/Logger.hpp>
+#include <cstdio>
 
 // Public functions for use in main program are namespaced with deployment module BacSbc
 // This is also the namespace where the topology components are instantiated by FPP.
@@ -79,7 +81,16 @@ void setupTopology(const TopologyState& state) {
     }
 
     cspBridge.configure(state.canInterface);
-    hkCollector.configure(state.i2cBus);
+    {
+        // Open the I2C bus the HkCollector sensors live on. On the dev board /
+        // native host there is no such bus; the driver logs the failure and the
+        // writeRead calls then return an error that HkCollector handles gracefully.
+        char i2cPath[16];
+        (void)std::snprintf(i2cPath, sizeof(i2cPath), "/dev/i2c-%d", state.i2cBus);
+        if (!i2cDriver.open(i2cPath)) {
+            Fw::Logger::log("[BacSbc] i2cDriver: cannot open %s; sensors disabled\n", i2cPath);
+        }
+    }
     camCapture.configure(state.imageStorageDir);
 }
 
