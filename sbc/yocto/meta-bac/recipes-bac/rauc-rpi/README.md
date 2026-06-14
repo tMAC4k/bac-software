@@ -54,13 +54,21 @@ successful boot `tryboot_a_b=1` makes the firmware commit the swap, and
 The bundle is **plain** format (not verity): the image has no device-mapper, and
 the kernel ships SQUASHFS so RAUC can mount the bundle.
 
-## Known limitations
+## What the OTA covers
 
-The bundle ships the **rootfs only** (`RAUC_BUNDLE_SLOTS = "rootfs"`); the boot
-and firmware partitions (p1/p2/p3) are static. So the kernel, `config.txt`,
-`autoboot.txt` and the per-slot cmdline files are **not** delivered over the
-air. Updating any of those still requires a reflash. Treat the firmware/boot
-layer as fixed once deployed, and keep OTA changes confined to the rootfs.
+The bundle ships **both** the rootfs and the boot/firmware partition
+(`RAUC_BUNDLE_SLOTS = "rootfs firmware"`). RAUC installs each into the matching
+inactive slot: the rootfs into `rootfs.{0,1}` (p5/p6) and the boot files
+(kernel, dtbs, overlays, `config.txt`, `cmdline-a/b.txt`) into the parented
+`firmware.{0,1}` (p2/p3). So a kernel or boot-config change IS delivered over the
+air with A/B rollback. `bac-bootfs.bb` builds the firmware vfat image from the
+same `${IMAGE_BOOT_FILES}` wic uses, so an OTA'd boot partition can never drift
+from a freshly flashed one.
+
+> **p1 (bootsel) is not a RAUC slot.** It only holds the `autoboot.txt`
+> *selector* the firmware reads first; the custom backend flips it (tryboot). The
+> actual per-slot `config.txt`/kernel/cmdline live on p2/p3 and are what the OTA
+> updates. p1 is written only at flash time.
 
 ## Dev signing keys (run this before building)
 
