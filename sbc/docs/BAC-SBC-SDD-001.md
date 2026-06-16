@@ -1,9 +1,9 @@
 # BAC-SBC-SDD-001 — SBC Software Design Description
 
 **Document ID:** BAC-SBC-SDD-001
-**Version:** 0.6.0 (Draft)
-**Date:** 2026-03-11
-**Status:** Draft — Phase 1 Complete (native build + fprime-gds validated)
+**Version:** 0.7.0 (Draft)
+**Date:** 2026-06-09
+**Status:** Draft — aarch64 Yocto image, networking, GDS and RAUC A/B OTA validated on CM5 hardware
 **License:** CC BY-SA 4.0
 
 ---
@@ -19,7 +19,8 @@
 7. [Data Flow](#7-data-flow)
 8. [Shared Headers](#8-shared-headers)
 9. [Ground Interface](#9-ground-interface)
-10. [Open Items](#10-open-items)
+10. [Platform, Boot and OTA (meta-bac)](#10-platform-boot-and-ota-meta-bac)
+11. [Open Items](#11-open-items)
 - [Appendix A — Revision History](#appendix-a--revision-history)
 
 ---
@@ -51,6 +52,15 @@ the carrier board schematic (bac-hardware).
 > **Note:** The CM5 carrier board v1r1 has a single bacBus connector (Xp side)
 > and a single MCP251863 CAN controller (CAN_1 only). CAN_2 failover is not
 > available on this hardware revision.
+
+> **Carrier v2r1 (planned):** the current sensing moves from the INA260 to an
+> **INA228 + 20 mΩ Kelvin shunt** (bac-hardware #44). The **BNO086 IMU is
+> retained**: it is an active part (the BNO055 is NRND), its CEVA SH-2 fusion is
+> stronger, and its mag-independent rotation modes suit our magnetorquer-based
+> detumble. It moves off I2C to **SPI or UART** to dodge the RP1 clock-stretching
+> issue, and is read by an F´ component using CEVA's open-source SH-2 driver (no
+> kernel driver needed). The MCP251863 CAN controller is unchanged (IRQ GPIO25,
+> SPI0; CS TBD). See bac-hardware #44 (current sensing) and #46 (CAN hardening).
 
 ### 2.2 bacBus v4r1 Interconnect
 
@@ -105,21 +115,30 @@ board-to-board communication in the BAC CubeSat stack. Version 4r1 (released
 ## 3. Software Stack
 
 ```
-┌─────────────────────────────────────┐
-│  BAC F' Components (CspBridge,      │
-│  HkCollector, CamCapture)           │
-├─────────────────────────────────────┤
-│  F Prime v4 Subtopologies           │
-│  (CdhCore, ComFprime, FileHandling) │
-├─────────────────────────────────────┤
-│  F Prime OS Layer (POSIX)           │
-├─────────────────────────────────────┤
-│  Yocto Linux 6.x (ARM64)            │
-│  SocketCAN │ libcamera │ I2C │ SPI  │
-├─────────────────────────────────────┤
-│  BCM2712 Hardware                    │
-└─────────────────────────────────────┘
+┌─────────────────────────────────────────────┐
+│  BAC F' Components (CspBridge,              │
+│  HkCollector, CamCapture)  [bac-fprime]     │
+├─────────────────────────────────────────────┤
+│  F Prime v4 Subtopologies                   │
+│  (CdhCore, ComFprime, FileHandling)         │
+├─────────────────────────────────────────────┤
+│  F Prime OS Layer (POSIX)                   │
+├─────────────────────────────────────────────┤
+│  systemd: bac-sbc.service, networkd         │
+│  [bac-fprime] [bac-net]                      │
+├─────────────────────────────────────────────┤
+│  Yocto Linux 6.x (ARM64) [meta-bac]         │
+│  SocketCAN │ libcamera │ I2C │ SPI │ WiFi   │
+│  RAUC A/B OTA (firmware/tryboot, no U-Boot) │
+├─────────────────────────────────────────────┤
+│  Raspberry Pi firmware bootloader           │
+├─────────────────────────────────────────────┤
+│  BCM2712 Hardware (CM5)                      │
+└─────────────────────────────────────────────┘
 ```
+
+The OS image, its boot path and the A/B OTA mechanism are described in
+[section 10](#10-platform-boot-and-ota-meta-bac).
 
 ## 4. F Prime Component Descriptions
 
@@ -145,7 +164,7 @@ Collects housekeeping telemetry from:
 Scheduled by the 1 Hz rate group. Publishes telemetry channels for downlink.
 
 - **INA260 reads**: Linux I2C userspace API (`/dev/i2c-N`), registers 0x01 (current, 1.25 mA/LSB), 0x02 (voltage, 1.25 mV/LSB), 0x03 (power, 10 mW/LSB)
-- **BNO086**: SH-2 protocol over I2C — driver selection is an open item (HID vs custom I2C)
+- **BNO086** (SH-2): read by an F´ component using CEVA's open-source SH-2 driver. On v1r1 it sits on I2C; v2r1 keeps the BNO086 but moves it to **SPI or UART** to avoid the RP1 clock-stretching issue. No kernel driver is required (the component talks to the part directly)
 - **Conditional compilation**: `__linux__` guard for I2C syscalls
 - **FPP model**: commands (NOOP, RESET, POLL_SENSORS), telemetry (mainVoltage/Current/Power, auxVoltage/Current/Power, imuQuat[W/X/Y/Z], imuTemp, mcuHbCount), events (SENSOR_READ_OK, SENSOR_READ_FAIL, MCU_HEARTBEAT_RX), ports (schedIn, pingIn/pingOut)
 
@@ -250,17 +269,94 @@ connects to the deployment via the ComFprime subtopology components.
 The deployment uses `fprime` framing (not the default `space-packet-space-data-link`).
 Launch GDS with: `fprime-gds --framing-selection fprime`
 
-## 10. Open Items
+## 10. Platform, Boot and OTA (meta-bac)
 
-- [ ] BNO086 Linux driver selection (HID vs custom I2C via SH-2 protocol)
+The SBC runs a minimal Yocto Linux image (poky scarthgap, 5.0.x) built by the
+`meta-bac` layer for `MACHINE = bac-cm5-carrier`. F Prime runs on top as a
+systemd service. The whole platform is delivered and updated as an A/B image.
+
+### 10.1 Image and kernel (meta-bac)
+
+| Concern | Recipe / config | Notes |
+|---------|-----------------|-------|
+| Machine | `conf/machine/bac-cm5-carrier.conf` | derives `raspberrypi5.conf`; features, modules, DT overlays |
+| CAN | `bac-can.cfg` + `dtoverlay=mcp251xfd` | `mcp251xfd` driver for the MCP251863 on SPI0, INT GPIO25 |
+| Sensors | `bac-sensors.cfg` | `ina2xx` (INA260 ×2) on v1r1; v2r1 moves to INA228 + 20 mΩ shunt (bac-hardware #44) |
+| Camera | `bac-camera.cfg` | `bcm2835-unicam` (V4L2) for the dual CSI cameras |
+| SquashFS | `squashfs.cfg` | `CONFIG_SQUASHFS` so RAUC can mount plain bundles |
+| Flight SW | `bac-fprime` (#77) | packages the prebuilt aarch64 BacSbc binary, autostarts via `bac-sbc.service` |
+| Networking | `bac-net` (#78) | static IP on eth0, WiFi (wlan0, CYW43455/brcmfmac), can0 bring-up via systemd-networkd |
+
+> **IMU driver note:** the carrier IMU is a CEVA **BNO086** (SH-2), and it is
+> retained for v2r1 (active part vs the NRND BNO055, stronger CEVA SH-2 fusion,
+> and mag-independent rotation modes for magnetorquer-based detumble). The
+> machine currently autoloads the Bosch `bno055` module, which is the wrong
+> driver: that autoload is removed, and the BNO086 is read by an F´ component
+> using CEVA's open-source SH-2 driver, so no kernel driver is needed. On v1r1
+> it is on I2C; v2r1 moves it to SPI or UART to avoid the RP1 clock-stretching
+> issue (see §11, tracked in #86).
+
+### 10.2 Boot architecture (Raspberry Pi firmware, no U-Boot)
+
+U-Boot is **not** used on the CM5. On the BCM2712 it has no PCIe support (it
+stalls enumerating the carrier NVMe), its console is on UART10, and it hangs at
+the boot logo. Instead the Raspberry Pi firmware acts as the bootloader and
+selects the active slot directly:
+
+- `autoboot.txt` (`tryboot_a_b=1`) picks the boot partition; the one-shot
+  `tryboot` flag (set via `vcmailbox`) selects the alternate slot for one boot.
+- `config.txt` uses the `[boot_partition=N]` conditional to pick the per-slot
+  kernel cmdline (`cmdline-a.txt` → `root=p5`, `rauc.slot=A`; `cmdline-b.txt`
+  → `root=p6`, `rauc.slot=B`).
+
+### 10.3 RAUC A/B OTA and rollback (#84)
+
+Updates are delivered as RAUC bundles and installed into the inactive rootfs
+slot, with automatic rollback on a failed boot.
+
+Partition layout (`bac-cm5-rauc-fw.wks.in`):
+
+| Part | Mount | Role |
+|------|-------|------|
+| p1 | /boot | firmware, autoboot.txt, cmdline-a/b |
+| p2 / p3 | (fw_a / fw_b) | per-slot boot |
+| p5 / p6 | / | rootfs slot A / slot B |
+| p7 | /data | persistent state (survives updates) |
+
+RAUC uses a custom `bootloader=custom` backend that reads/writes `autoboot.txt`
+and arms the tryboot flag. Bundles are **plain** format (no dm-verity, which the
+image lacks); the kernel ships SquashFS to mount them. The update flow:
+
+```
+rauc install <bundle>   # writes the inactive slot, arms tryboot
+reboot                  # WARM reboot: firmware tryboots into the new slot
+rauc status             # confirm "Booted from rootfs.1 (B)"
+rauc status mark-good   # commit the slot; autoboot.txt flips permanently
+```
+
+On a successful boot `tryboot_a_b=1` makes the firmware commit the swap and the
+previous slot is preserved for rollback. Persistent data lives in `/data`, so it
+survives updates.
+
+> **Important:** the tryboot flag is volatile and is cleared by a **cold
+> power-cycle**. An update must be confirmed with a **warm reboot**, otherwise
+> the board boots the old slot. Full design: `recipes-bac/rauc-rpi/README.md`.
+
+The platform layer is split across PRs #76 (meta-bac + machine), #77 (bac-fprime
++ systemd), #78 (bac-net), #79 (reliable RTC-less boot) and #84 (RAUC OTA).
+
+## 11. Open Items
+
+- [ ] IMU driver: the machine autoloads the wrong `bno055` (Bosch) module for the BNO086, so the IMU is non-functional. Resolution: **keep the BNO086**, drop the `bno055` autoload, and read the part via an F´ component using CEVA's open-source SH-2 driver (no kernel driver). v2r1 moves it to SPI or UART to avoid I2C clock stretching (tracked in #86)
+- [ ] `can0` does not enumerate on the CM5 yet: the `mcp251xfd` overlay is deployed to /boot but the controller does not probe, so CAN end-to-end is blocked (#71)
 - [ ] Image format and compression strategy for CamCapture
 - [ ] FDIR behavior when CspBridge loses CAN connectivity (NODE_LOST event exists, autonomous safing TBD)
 - [ ] Watchdog timer configuration for F Prime process
 - [ ] fprime-gds transport selection (TCP vs serial for ground link)
-- [ ] INA260 and BNO086 I2C addresses — verify against carrier board schematic
+- [ ] Sensor addresses: v2r1 moves current sensing to INA228 (2 of its 16 addresses, TBD pending the v2 I2C bus map) and the BNO086 IMU off I2C to SPI/UART; refresh `i2c_addrs.h` and freeze the INA228 calibration constants once the bus map is assigned (bac-hardware #44)
 - [ ] CspBridge → HkCollector data forwarding (typed F Prime port for MCU HK packets)
-- [ ] Validate v4 subtopology names and accessor syntax (Svc.CdhCore, Svc.ComFprime, etc.)
-- [ ] Validate autocoded function API (configureTopology, setBaseIds, etc.)
+- [x] Validate v4 subtopology names and accessor syntax (Svc.CdhCore, Svc.ComFprime, etc.) — validated by the native and aarch64 builds
+- [x] Validate autocoded function API (configureTopology, setBaseIds, etc.) — validated by the builds
 - [ ] CAN_2 failover — not available (v1r1 has single MCP251863)
 - [ ] bacBus control signals (EPS_OK, SYNC_PULSE, SAFE_MODE, HDRM_EN, RF_EN, PAYLOAD_EN) — not routed to CM5 GPIO on v1r1
 - [ ] PAYLOAD_EN integration with CamCapture — blocked by missing GPIO routing
@@ -277,3 +373,6 @@ Launch GDS with: `fprime-gds --framing-selection fprime`
 | 0.4.0 | 2026-03-06 | Gui (community) | Migrated to F Prime v4 patterns — subtopologies, v4 component names, pattern specifiers |
 | 0.5.0 | 2026-03-07 | Gui (community) | Phase 1 validated (native build + fprime-gds, 12/12 tests). Added ToC, header fields, framing note, revision history |
 | 0.6.0 | 2026-03-11 | Gui (community) | bacBus v4r1 conformance: hardware context expanded (dual CAN, control signals, power rails), CSP port numbers aligned to TN-001, open items for CAN_2 and GPIO signals |
+| 0.7.0 | 2026-06-09 | Gui (community) | Added §10 Platform, Boot and OTA (meta-bac image, firmware/tryboot boot without U-Boot, RAUC A/B OTA + rollback); updated software-stack diagram; refreshed status and open items (BNO086 driver, can0 probe). Refs #76, #77, #78, #79, #84 |
+| 0.8.0 | 2026-06-12 | Gui (community) | Folded in the v2r1 carrier peripheral decisions: IMU BNO086 → BNO055 over UART (drops the SH-2 driver gap and the I2C clock-stretching risk), current sensing INA260 → INA228 + 20 mΩ shunt, MCP251863 CAN unchanged (v2 hardening). Updated §2.1, §4.2, §10.1 and §11. Refs bac-hardware #44, #45, #46 |
+| 0.9.0 | 2026-06-13 | Gui (community) | Reversed the IMU portion of 0.8.0: **keep the BNO086** instead of switching to the BNO055. Rationale: active part (BNO055 is NRND), stronger CEVA SH-2 fusion, and mag-independent rotation modes for magnetorquer-based detumble. Read via an F´ component using CEVA's open-source SH-2 driver (no kernel driver), moved to SPI/UART to avoid I2C clock stretching. INA228 and MCP251863 decisions unchanged. Refs #86, bac-hardware #46 |
