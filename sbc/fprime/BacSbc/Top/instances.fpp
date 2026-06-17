@@ -80,6 +80,15 @@ module BacSbc {
 
   instance comDriver: Drv.TcpClient base id 0x10014000
 
-  instance i2cDriver: Drv.LinuxI2cDriver base id 0x10015000
+  instance i2cDriver: Drv.LinuxI2cDriver base id 0x10015000 \
+  {
+    phase Fpp.ToCpp.Phases.configComponents """
+    // Open the carrier I2C bus the HkCollector sensors live on (/dev/i2c-1).
+    // On boards without it (dev board / native host) open() returns false and the
+    // writeRead calls then return an error that HkCollector handles gracefully,
+    // so the result is intentionally not checked here.
+    (void) i2cDriver.open("/dev/i2c-1");
+    """
+  }
 
 }
