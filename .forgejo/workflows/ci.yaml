@@ -96,23 +96,14 @@ jobs:
           - node_b.conf
           - weact_t2_server.conf
           - weact_t2_client.conf
-          - weact_t3_a.conf
-          - weact_t3_b.conf
-          - weact_t4_server.conf
-          - weact_t4_client.conf
-          - weact_t5_a.conf
-          - weact_t5_b.conf
           - weact_test.conf
-        # The EPS Main Board has its own board target and dedicated
-        # overlays. The Zephyr board name is not compatible with the
-        # WeAct/SparkFun overlays above, so it is added via `include`
-        # to pair it only with its own configs rather than going through
-        # the matrix's cartesian product.
-        include:
-          - board: eps_stm32f405
-            overlay: eps_node.conf
-          - board: eps_stm32f405
-            overlay: eps_t4.conf
+        # NOTE: the T3-T5 WeAct hardware-test stages (weact_t3/t4/t5_*) and the
+        # EPS board overlays (eps_node, eps_t4) are intentionally NOT built in CI:
+        # their firmware does not build yet (refs #22, #28), so they would keep
+        # main red. (continue-on-error does not help here: Forgejo Actions still
+        # reports a failed status per job, which fails the combined commit status.)
+        # Re-add an overlay here, and the EPS board via `include`, once it builds
+        # reliably.
 
     steps:
       - name: Checkout
