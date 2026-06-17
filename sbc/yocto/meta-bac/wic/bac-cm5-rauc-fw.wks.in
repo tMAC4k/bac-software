@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# BAC CubeSat CM5 - RAUC A/B via the Raspberry Pi firmware bootloader (tryboot),
+# NO U-Boot. The firmware reads autoboot.txt from p1 and boots boot_partition=2
+# (slot A) or 3 (slot B); tryboot switches it for one boot with auto-rollback.
+#
+#   p1  bootsel   FAT   autoboot.txt (selector) + boot files; mounted /boot
+#   p2  fw_a      FAT   slot A firmware/boot (config.txt, kernel, dtbs, cmdline)
+#   p3  fw_b      FAT   slot B firmware/boot
+#   p5  rootfs_a  ext4  slot A root
+#   p6  rootfs_b  ext4  slot B root
+#   p7  data      ext4  persistent (survives OTA): WiFi/GDS config, /data
+#
+# --no-fstab-update: the rootfs ships its own deterministic /etc/fstab (a
+# core-image-minimal.bbappend postprocess); wic must NOT append duplicate
+# /boot and /data entries on top of it.
+part /boot --source bootimg-partition --ondisk mmcblk0 --fstype=vfat --label bootsel --active --align 4096 --size 128 --no-fstab-update
+part       --source bootimg-partition --ondisk mmcblk0 --fstype=vfat --label fw_a    --align 4096 --size 128
+part       --source bootimg-partition --ondisk mmcblk0 --fstype=vfat --label fw_b    --align 4096 --size 128
+part /     --source rootfs            --ondisk mmcblk0 --fstype=ext4 --label rootfs_a --align 4096 --size 1024 --no-fstab-update
+part       --source rootfs            --ondisk mmcblk0 --fstype=ext4 --label rootfs_b --align 4096 --size 1024
+part /data --ondisk mmcblk0 --fstype=ext4 --label data --align 4096 --size 512 --no-fstab-update
+
+bootloader --ptable msdos

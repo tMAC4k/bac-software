@@ -5,9 +5,16 @@ carrier board.
 
 ## Status
 
-Phase 1 complete — native x86 build and fprime-gds integration validated
-(12/12 command tests passing). Hardware-dependent code (libcsp, libcamera, I2C)
-compiles in stub mode for native builds.
+The CM5 image builds and runs on hardware. The F Prime flight software is
+cross-compiled for aarch64, packaged into a **systemd Yocto image**, and boots
+**standalone from the CM5 eMMC** (no USB stick): WiFi associates, `bac-sbc`
+autostarts via systemd and connects to the ground data system (GDS) with live
+telemetry. Real CAN (libcsp SocketCAN) is compiled into the binary. Remaining
+items: bringing up the `can0` interface, and the camera / I2C sensor
+components. Tracked under the **CM5-FPrime** milestone.
+
+Earlier milestone: native x86 build + fprime-gds integration validated
+(12/12 command tests). Hardware-dependent code compiles in stub mode natively.
 
 ## Documentation
 
@@ -15,6 +22,7 @@ compiles in stub mode for native builds.
 |----------|----|-------------|
 | [Software Design Description](docs/BAC-SBC-SDD-001.md) | BAC-SBC-SDD-001 | Components, topology, data flow, shared headers, open items |
 | [Platform Trade Study](docs/BAC-SBC-TN-001.md) | BAC-SBC-TN-001 | cFS vs F Prime vs custom evaluation and recommendation |
+| [Build, Flash and Bring-up Guide](docs/BAC-SBC-SUM-001.md) | BAC-SBC-SUM-001 | Step-by-step: clone, cross-compile, Yocto build, flash, boot on CM5, eMMC deploy |
 
 ## Architecture
 
@@ -127,15 +135,22 @@ sbc/
 │   └── meta-bac/                Yocto BSP layer
 │       ├── conf/
 │       │   ├── layer.conf       Layer metadata
-│       │   └── machine/bac-cm5-carrier.conf  Machine definition
+│       │   └── machine/bac-cm5-carrier.conf  Machine (BCM2712, systemd, CAN/WiFi/sensors)
 │       ├── recipes-bac/
-│       │   ├── fprime/          F Prime build recipe
-│       │   └── libcsp/          libcsp build recipe
+│       │   ├── fprime/          Package prebuilt BacSbc + bac-sbc.service + /cf
+│       │   ├── network/         bac-net: static IP, CAN, WiFi (networkd + wpa)
+│       │   └── e2fsck-conf/     broken_system_clock for the RTC-less CM5
+│       ├── recipes-core/
+│       │   └── systemd/         networkd/resolved PACKAGECONFIG bbappend
 │       └── recipes-kernel/
 │           └── linux/           Kernel config fragments (CAN, I2C, CSI)
 ├── docs/
 └── README.md
 ```
+
+> libcsp is statically linked into `BacSbc`, not a separate Yocto recipe.
+> Generated outputs are not committed: `sbc/fprime/build-artifacts/`,
+> `sbc/fprime/lib/libcsp-aarch64/`, and `sbc/fprime/fprime-venv/`.
 
 ## Build (Native Development)
 
@@ -156,13 +171,25 @@ fprime-gds --framing-selection fprime
 The `--framing-selection fprime` flag is required because the deployment uses
 the ComFprime subtopology for framing/deframing.
 
-## Build (CM5 Cross-Compile via Yocto)
+## Build and run on the CM5
+
+Full procedure (clone, aarch64 cross-compile, libcsp, Yocto image, flash, boot,
+eMMC deploy, GDS) is in **[BAC-SBC-SUM-001](docs/BAC-SBC-SUM-001.md)**. Summary:
 
 ```bash
-# The Yocto meta-bac layer provides the bac-fprime recipe.
-# Build within a Yocto environment:
-bitbake bac-fprime
+# 1. cross-compile the flight software for aarch64 (CM5)
+cd sbc/fprime && . fprime-venv/bin/activate
+export ARM_TOOLS_PATH=/opt/toolchains
+fprime-util generate aarch64-linux && fprime-util build aarch64-linux
+
+# 2. build the systemd Yocto image (MACHINE=bac-cm5-carrier) in the Yocto workspace
+bitbake core-image-minimal      # -> ...rootfs.wic.bz2
+
+# 3. flash, boot the CM5, then deploy to eMMC (see SUM-001)
 ```
+
+The `bac-fprime` recipe packages the **prebuilt** aarch64 `BacSbc`, so the
+cross-compile (step 1) must run before the image build (step 2).
 
 ## Custom Components
 
@@ -182,10 +209,11 @@ bitbake bac-fprime
 
 ## Development Sequence
 
-1. ~~F Prime scaffold~~ — complete (FPP models, C++ implementations, topology)
-2. ~~Native build + fprime-gds~~ — complete (12/12 command tests passing)
-3. **CspBridge implementation** — libcsp integration on Linux host
-4. **Yocto image** — boot CM5 with minimal Linux + F Prime
-5. **End-to-end test** — STM32 MCU ↔ CAN ↔ CM5 SBC
-6. **HkCollector integration** — I2C sensors on CM5 carrier board
-7. **CamCapture integration** — CSI cameras via libcamera
+1. ~~F Prime scaffold~~: complete (FPP models, C++ implementations, topology)
+2. ~~Native build + fprime-gds~~: complete (12/12 command tests passing)
+3. ~~CspBridge with libcsp/SocketCAN~~: complete (statically linked, aarch64) (#64)
+4. ~~Yocto image + boot on CM5~~: complete (systemd, WiFi, eMMC standalone, GDS link) (#65–#70)
+5. **CAN interface bring-up**: `can0` via the MCP251863 SPI overlay (#71)
+6. **End-to-end test**: STM32 MCU ↔ CAN ↔ CM5 SBC
+7. **HkCollector integration**: I2C sensors BNO055/INA2xx (#73)
+8. **CamCapture integration**: CSI cameras via libcamera (#72)
