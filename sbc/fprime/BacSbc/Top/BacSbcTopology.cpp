@@ -79,8 +79,8 @@ void setupTopology(const TopologyState& state) {
     }
 
     cspBridge.configure(state.canInterface);
-    hkCollector.configure(state.i2cBus);
     camCapture.configure(state.imageStorageDir);
+    // i2cDriver.open() runs in the configComponents phase (see Top/instances.fpp).
 }
 
 void startRateGroups(const Fw::TimeInterval& interval) {

@@ -35,6 +35,7 @@ module BacSbc {
     instance camCapture
     instance cspBridge
     instance hkCollector
+    instance i2cDriver
 
   # ----------------------------------------------------------------------
   # Pattern graph specifiers
@@ -134,7 +135,8 @@ module BacSbc {
     }
 
     connections BacSbc {
-
+      # HkCollector reads the carrier I2C sensors through the Linux I2C driver.
+      hkCollector.i2cWriteRead -> i2cDriver.writeRead
     }
 
   }
