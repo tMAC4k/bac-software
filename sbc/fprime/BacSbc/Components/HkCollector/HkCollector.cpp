@@ -43,10 +43,9 @@ void HkCollector::readSensors() {
     const Drv::I2cStatus auxStatus =
         this->readIna260(BAC_I2C_INA260_AUX, m_auxVoltage_mV, m_auxCurrent_mA, m_auxPower_mW);
     // --- IMU: BNO086 rotation vector (quaternion) over SHTP / SH-2 ---
-    // Enable the rotation-vector stream once (retried until it takes), then drain the
-    // latest report. NOTE: the v1r1 carrier wires the BNO086 on I2C 0x4A; SH-2 uses
-    // clock stretching, which the RP1 I2C is known to mishandle, so reliability is a
-    // hardware-validation item on the real carrier (the dev board has no /dev/i2c-1).
+    // Enable the rotation-vector stream once (retried until it takes), then drain
+    // the latest report. A failed IMU read does not fail the HK cycle. See the
+    // carrier I2C / clock-stretching caveats in docs/sdd.md.
     if (!m_imuConfigured) {
         m_imuConfigured = (this->configureImu() == Drv::I2cStatus::I2C_OK);
     }
@@ -142,7 +141,7 @@ Drv::I2cStatus HkCollector::readIna260(U8 addr, U16& mV, I16& mA, U32& mW) {
 // normal sensor input reports. We enable the Rotation Vector feature (report
 // 0x05) with a Set Feature Command (0xFD) and then read its quaternion reports.
 
-namespace {
+// File-local SH-2 / SHTP constants (constexpr already has internal linkage).
 constexpr U8 SHTP_CH_CONTROL = 2;            // SH-2 control channel
 constexpr U8 SHTP_CH_REPORTS = 3;            // normal sensor input reports
 constexpr U8 SH2_SET_FEATURE_CMD = 0xFD;     // Set Feature Command report ID
@@ -152,7 +151,6 @@ constexpr U32 IMU_REPORT_INTERVAL_US = 200000u;  // 5 Hz rotation-vector stream
 constexpr FwSizeType SHTP_HEADER_LEN = 4;
 constexpr FwSizeType IMU_READ_LEN = 32;      // header + base timestamp + rot-vector
 constexpr U8 IMU_DRAIN_MAX = 8;              // input reports drained per cycle
-}  // namespace
 
 Drv::I2cStatus HkCollector::configureImu() {
     if (!this->isConnected_i2cWrite_OutputPort(0)) {
