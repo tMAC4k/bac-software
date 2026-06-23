@@ -51,7 +51,7 @@ void HkCollector::readSensors() {
         m_imuConfigured = (this->configureImu() == Drv::I2cStatus::I2C_OK);
     }
     const Drv::I2cStatus imuStatus =
-        m_imuConfigured ? this->readImu() : Drv::I2cStatus::I2C_OPEN_ERR;
+        m_imuConfigured ? this->readImu() : Drv::I2cStatus(Drv::I2cStatus::I2C_OPEN_ERR);
 
     const bool ok = (mainStatus == Drv::I2cStatus::I2C_OK) &&
                     (auxStatus == Drv::I2cStatus::I2C_OK) && (imuStatus == Drv::I2cStatus::I2C_OK);
@@ -229,7 +229,7 @@ Drv::I2cStatus HkCollector::readImu() {
     }
     // The BNO086 SH-2 firmware exposes no ambient-temperature report alongside the
     // rotation vector, so imuTemp is left reserved (unchanged). See #86.
-    return gotReport ? Drv::I2cStatus::I2C_OK : last;
+    return gotReport ? Drv::I2cStatus(Drv::I2cStatus::I2C_OK) : last;
 }
 
 // ----------------------------------------------------------------------
