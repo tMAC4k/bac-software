@@ -49,14 +49,22 @@ if(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
     list(APPEND CSPBRIDGE_DEPENDS csp)
 endif()
 
-register_fprime_library(
+# Emit DEPENDS only when it has content. On native (x86) builds CSPBRIDGE_DEPENDS
+# is empty, and a trailing bare DEPENDS keyword is parsed by register_fprime_library
+# as a zero-argument flag: it sets LIST_DEPENDS to the literal "TRUE", which then
+# leaks into the module's FPRIME_DEPENDENCIES and fails the deployment's
+# check_unknown_links ("target 'TRUE' not available"). aarch64 was unaffected
+# because CSPBRIDGE_DEPENDS=csp there.
+set(CSPBRIDGE_REGISTER_ARGS
     AUTOCODER_INPUTS
         "${CMAKE_CURRENT_LIST_DIR}/CspBridge.fpp"
     SOURCES
         "${CMAKE_CURRENT_LIST_DIR}/CspBridge.cpp"
-    DEPENDS
-        ${CSPBRIDGE_DEPENDS}
 )
+if(CSPBRIDGE_DEPENDS)
+    list(APPEND CSPBRIDGE_REGISTER_ARGS DEPENDS ${CSPBRIDGE_DEPENDS})
+endif()
+register_fprime_library(${CSPBRIDGE_REGISTER_ARGS})
 
 # Shared BAC headers (CSP ports, node IDs, msg defs, I2C addrs)
 target_include_directories(${FPRIME_CURRENT_MODULE} PUBLIC "${FPRIME_PROJECT_ROOT}/../../shared/include")
