@@ -54,6 +54,19 @@ class HkCollector final : public HkCollectorComponentBase {
     //! (write the register pointer, then read 2 bytes with a repeated start).
     Drv::I2cStatus readReg16(U8 addr, U8 reg, U16& raw);
 
+    //! Enable the BNO086 rotation-vector report (SH-2 Set Feature) over SHTP.
+    //! Sent as one I2C write on the control channel; retried on later cycles
+    //! until it succeeds (m_imuConfigured).
+    //! @return I2C_OK if the command packet was written
+    Drv::I2cStatus configureImu();
+
+    //! Pull the latest BNO086 rotation-vector report over SHTP and update the
+    //! imuQuat* members. Drains the sensor FIFO (up to a small cap) so the freshest
+    //! quaternion wins; the BNO086 SH-2 firmware has no temperature report, so
+    //! imuTemp is left reserved (see #86).
+    //! @return I2C_OK if a rotation-vector report was decoded this cycle
+    Drv::I2cStatus readImu();
+
   private:
     // ----------------------------------------------------------------------
     // Handler implementations for commands
@@ -93,6 +106,11 @@ class HkCollector final : public HkCollectorComponentBase {
     I16 m_imuQuatY;
     I16 m_imuQuatZ;
     I16 m_imuTemp_dC;
+
+    // True once the BNO086 rotation-vector feature has been enabled over SHTP.
+    bool m_imuConfigured;
+    // Outbound SHTP sequence number for the BNO086 control channel.
+    U8 m_imuSeq;
 
     // MCU heartbeat tracking
     U32 m_mcuHbCount;

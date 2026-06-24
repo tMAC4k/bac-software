@@ -102,6 +102,14 @@ module BacSbc {
         @ I2C driver. Used for the INA260 register reads (write reg pointer, read 2 bytes).
         output port i2cWriteRead: Drv.I2cWriteRead
 
+        @ I2C write to the BNO086 IMU via the Linux I2C driver. Used to send SHTP
+        @ control packets (the SH-2 Set Feature command that enables rotation vector).
+        output port i2cWrite: Drv.I2c
+
+        @ I2C read from the BNO086 IMU via the Linux I2C driver. Used to pull SHTP
+        @ input-report packets (the rotation-vector quaternion).
+        output port i2cRead: Drv.I2c
+
         ###############################################################################
         # Standard AC Ports: Required for Channels, Events, Commands, and Parameters  #
         ###############################################################################
