@@ -40,6 +40,9 @@ target_sources_ifdef(CONFIG_BAC_SENSOR_INA219 app PRIVATE src/sensors/ina219.c)
 target_sources_ifdef(CONFIG_BAC_SENSOR_ADS1115 app PRIVATE src/sensors/ads1115.c)
 target_sources_ifdef(CONFIG_BAC_WATCHDOG_EXT app PRIVATE src/services/watchdog.c)
 target_sources_ifdef(CONFIG_BAC_FDIR app PRIVATE src/services/fdir.c)
+target_sources_ifdef(CONFIG_BAC_POWER_RAILS app PRIVATE src/services/power.c)
+target_sources_ifdef(CONFIG_BAC_PWR_ALERT app PRIVATE src/services/pwr_alert.c)
+target_sources_ifdef(CONFIG_BAC_TIME app PRIVATE src/services/timekeep.c)
 
 target_sources_ifdef(CONFIG_BAC_TEST_T1 app PRIVATE src/test_t1_can_raw.c)
 target_sources_ifdef(CONFIG_BAC_TEST_T2 app PRIVATE src/test_t2_csp_ping.c)
@@ -63,4 +66,7 @@ target_sources_ifdef(CONFIG_BAC_NODE_EPS app PRIVATE
     src/eps_node.c
     src/services/heartbeat.c
     src/services/hk.c
+    src/services/command.c
+    src/services/sync.c
+    src/services/param.c
 )

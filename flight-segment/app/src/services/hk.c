@@ -14,6 +14,7 @@
 
 #include <bac/node_ids.h>
 
+#include "csp_setup.h"
 #include "fdir.h"
 
 /* The sensor headers expose static-inline no-op stubs returning -ENODEV
@@ -23,6 +24,14 @@
 #include "sensors/tmp1075.h"
 #include "sensors/ina219.h"
 #include "sensors/ads1115.h"
+#include "power.h"
+#include "timekeep.h"
+
+/* The EPS operating-mode getter lives in eps_node.c, which is only linked for
+ * the EPS node; the test builds (T4/T5) that also use hk.c report NOMINAL. */
+#ifdef CONFIG_BAC_NODE_EPS
+#include "eps_node.h"
+#endif
 
 LOG_MODULE_REGISTER(hk, CONFIG_LOG_DEFAULT_LEVEL);
 
@@ -97,6 +106,124 @@ static struct k_thread hk_publish_thread;
 #define MOCK_GNSS_ALT_MM   400000000 /* 400 km LEO  */
 #define MOCK_RTC_EPOCH     1740700000U
 
+/*
+ * Per-source sensor reads. Each helper owns its locals and its own FDIR
+ * edge-trigger + placeholder fallback, so bac_hk_fill() stays a flat sequence
+ * of calls and a new sensor is one more helper rather than another inline block.
+ */
+static void hk_read_temperature(struct bac_mcu_hk_pkt *pkt)
+{
+	int32_t temp_mC = 0;
+	int ret = bac_tmp1075_read_mC(&temp_mC);
+
+	if (ret == 0) {
+		if (temp_mC > INT16_MAX) {
+			temp_mC = INT16_MAX;
+		} else if (temp_mC < INT16_MIN) {
+			temp_mC = INT16_MIN;
+		}
+		pkt->mcu_temp_mC = (int16_t)temp_mC;
+		sensor_mark_recovery(&tmp1075_last_ok, "TMP1075");
+	} else if (ret == -ENODEV) {
+		/* Disabled stub (or device not ready): placeholder so the field is
+		 * visibly synthetic rather than zero. */
+		pkt->mcu_temp_mC = 12340; /* 12.34 C: obviously synthetic placeholder */
+	} else {
+		LOG_WRN("TMP1075 read failed (ret=%d); mcu_temp_mC stale "
+			"(in-band stale flag pending #27)",
+			ret);
+		sensor_mark(&tmp1075_last_ok, false, BAC_FDIR_ERR_TMP1075_READ, ret);
+	}
+}
+
+/*
+ * Battery voltage from the ADS1115 single-ended channel selected by
+ * CONFIG_BAC_ADS1115_BAT_CHANNEL (default AIN0) through the v2r3 R207/R208
+ * divider (see ads1115.h). The ADS1115 is the pin-compatible replacement for
+ * the ADS1113 originally specified on v2r3; only the wrapper API changed.
+ */
+static void hk_read_battery(struct bac_mcu_hk_pkt *pkt)
+{
+	int32_t bat_mV = 0;
+	int ret = bac_ads1115_read_battery_mV(&bat_mV);
+
+	if (ret == 0) {
+		if (bat_mV < 0) {
+			bat_mV = 0; /* battery voltage is physically non-negative */
+		} else if (bat_mV > UINT16_MAX) {
+			bat_mV = UINT16_MAX;
+		}
+		pkt->vbus_mV = (uint16_t)bat_mV;
+		sensor_mark_recovery(&ads1115_last_ok, "ADS1115");
+	} else if (ret == -ENODEV) {
+		pkt->vbus_mV = 7400; /* 2s2p nominal placeholder */
+	} else {
+		LOG_WRN("ADS1115 battery read failed (ret=%d); vbus_mV stale "
+			"(in-band stale flag pending #27)",
+			ret);
+		sensor_mark(&ads1115_last_ok, false, BAC_FDIR_ERR_ADS1115_READ, ret);
+	}
+}
+
+/*
+ * Charger module INA219 (I2C2 @ 0x42, U401) measures what the charger delivers
+ * into VBAT, so ibus_mA / power_mW reflect the battery side of the power chain,
+ * complementing the battery voltage from the ADS1115.
+ */
+static void hk_read_charger(struct bac_mcu_hk_pkt *pkt)
+{
+	struct bac_ina219_reading r;
+	int ret = bac_ina219_read(BAC_INA219_RAIL_CHG, &r);
+
+	if (ret == 0) {
+		pkt->ibus_mA = r.current_mA;
+		pkt->power_mW = r.power_mW;
+		sensor_mark_recovery(&ina219_chg_last_ok, "INA219_CHG");
+	} else if (ret == -ENODEV) {
+		pkt->ibus_mA = 0; /* idle charger placeholder */
+		pkt->power_mW = 0;
+	} else {
+		LOG_WRN("INA219 charger read failed (ret=%d); ibus/power stale "
+			"(in-band stale flag pending #27)",
+			ret);
+		sensor_mark(&ina219_chg_last_ok, false, BAC_FDIR_ERR_INA219_CHG_READ, ret);
+	}
+}
+
+/*
+ * Regulator-rail telemetry (3V3 / 5V INA219s): not packed into the HK struct
+ * yet (no per-rail fields), logged at DEBUG so it surfaces during bring-up
+ * without flooding the nominal stream. Shared by both rails.
+ */
+static void hk_log_rail(enum bac_ina219_rail rail, atomic_t *flag, const char *name,
+			uint16_t err_code)
+{
+	struct bac_ina219_reading r;
+	int ret = bac_ina219_read(rail, &r);
+
+	if (ret == 0) {
+		LOG_DBG("rail %s: %u mV, %d mA, %u mW", name, r.bus_mV, r.current_mA, r.power_mW);
+		sensor_mark_recovery(flag, name);
+	} else if (ret != -ENODEV) {
+		LOG_WRN("INA219 %s read failed (ret=%d)", name, ret);
+		sensor_mark(flag, false, err_code, ret);
+	}
+}
+
+/* CAN bus counters from the active CSP interface (tx/rx packets and summed
+ * tx+rx errors). */
+static void hk_read_can_stats(struct bac_mcu_hk_pkt *pkt)
+{
+	uint32_t can_tx = 0U;
+	uint32_t can_rx = 0U;
+	uint32_t can_err = 0U;
+
+	bac_csp_get_stats(&can_tx, &can_rx, &can_err);
+	pkt->can_tx_count = can_tx;
+	pkt->can_rx_count = can_rx;
+	pkt->can_err_count = (uint16_t)(can_err > UINT16_MAX ? UINT16_MAX : can_err);
+}
+
 void bac_hk_fill(struct bac_mcu_hk_pkt *pkt)
 {
 	if (pkt == NULL) {
@@ -107,8 +234,12 @@ void bac_hk_fill(struct bac_mcu_hk_pkt *pkt)
 	memset(pkt, 0, sizeof(*pkt));
 
 	pkt->uptime_s = k_uptime_get_32() / 1000U;
-	pkt->rtc_epoch = MOCK_RTC_EPOCH;
+	pkt->rtc_epoch = bac_time_get_epoch(); /* 0 until the SBC sets the clock */
+#ifdef CONFIG_BAC_NODE_EPS
+	pkt->node_state = (uint8_t)bac_eps_get_mode();
+#else
 	pkt->node_state = BAC_STATE_NOMINAL;
+#endif
 	pkt->gnss_fix = BAC_GNSS_FIX_3D;
 	pkt->gnss_lat_udeg = MOCK_GNSS_LAT_UDEG;
 	pkt->gnss_lon_udeg = MOCK_GNSS_LON_UDEG;
@@ -116,111 +247,15 @@ void bac_hk_fill(struct bac_mcu_hk_pkt *pkt)
 	pkt->imu_quat_w = BAC_Q14_ONE; /* identity quaternion */
 	pkt->fram_usage = 128;
 
-	{
-		int32_t temp_mC = 0;
-		int ret = bac_tmp1075_read_mC(&temp_mC);
-		if (ret == 0) {
-			if (temp_mC > INT16_MAX) {
-				temp_mC = INT16_MAX;
-			} else if (temp_mC < INT16_MIN) {
-				temp_mC = INT16_MIN;
-			}
-			pkt->mcu_temp_mC = (int16_t)temp_mC;
-			sensor_mark_recovery(&tmp1075_last_ok, "TMP1075");
-		} else if (ret == -ENODEV) {
-			/* Disabled stub (or device not ready): use placeholder so
-			 * the field is visibly synthetic rather than zero. */
-			pkt->mcu_temp_mC = 25500; /* 25.5 °C placeholder */
-		} else {
-			LOG_WRN("TMP1075 read failed (ret=%d); mcu_temp_mC stale "
-				"(in-band stale flag pending #27)",
-				ret);
-			sensor_mark(&tmp1075_last_ok, false, BAC_FDIR_ERR_TMP1075_READ, ret);
-		}
-	}
+	hk_read_temperature(pkt);
+	hk_read_battery(pkt);
+	hk_read_charger(pkt);
+	hk_log_rail(BAC_INA219_RAIL_3V3, &ina219_3v3_last_ok, "3V3", BAC_FDIR_ERR_INA219_3V3_READ);
+	hk_log_rail(BAC_INA219_RAIL_5V, &ina219_5v_last_ok, "5V", BAC_FDIR_ERR_INA219_5V_READ);
+	hk_read_can_stats(pkt);
 
-	/* Battery voltage from the ADS1115 single-ended channel selected
-	 * by CONFIG_BAC_ADS1115_BAT_CHANNEL (default AIN0) through the
-	 * v2r3 R207/R208 divider (see ads1115.h). The ADS1115 replaces
-	 * the ADS1113 originally specified on v2r3 boards; the swap is
-	 * pin-compatible so the wrapper API is the only thing that
-	 * changed on the firmware side.
-	 */
-	{
-		int32_t bat_mV = 0;
-		int ret = bac_ads1115_read_battery_mV(&bat_mV);
-		if (ret == 0) {
-			if (bat_mV < 0) {
-				bat_mV = 0; /* battery voltage is physically non-negative */
-			} else if (bat_mV > UINT16_MAX) {
-				bat_mV = UINT16_MAX;
-			}
-			pkt->vbus_mV = (uint16_t)bat_mV;
-			sensor_mark_recovery(&ads1115_last_ok, "ADS1115");
-		} else if (ret == -ENODEV) {
-			pkt->vbus_mV = 7400; /* 2s2p nominal placeholder */
-		} else {
-			LOG_WRN("ADS1115 battery read failed (ret=%d); vbus_mV stale "
-				"(in-band stale flag pending #27)",
-				ret);
-			sensor_mark(&ads1115_last_ok, false, BAC_FDIR_ERR_ADS1115_READ, ret);
-		}
-	}
-
-	/* Charger module INA219 (I2C2 @ 0x42, U401) measures current and
-	 * voltage at the charger output, i.e. what the charger is delivering
-	 * into VBAT. Used here for ibus_mA / power_mW so the HK packet
-	 * reflects the *battery side* of the power chain, complementing the
-	 * battery voltage read from the ADS1115 above. The 3V3 and 5V rail
-	 * INA219s are read separately below for the log path; they will get
-	 * dedicated HK fields when the packet schema gains per-rail slots
-	 * (tracked alongside #57 and the #27 status block).
-	 */
-	{
-		struct bac_ina219_reading r;
-		int ret = bac_ina219_read(BAC_INA219_RAIL_CHG, &r);
-		if (ret == 0) {
-			pkt->ibus_mA = r.current_mA;
-			pkt->power_mW = r.power_mW;
-			sensor_mark_recovery(&ina219_chg_last_ok, "INA219_CHG");
-		} else if (ret == -ENODEV) {
-			pkt->ibus_mA = 0; /* idle charger placeholder */
-			pkt->power_mW = 0;
-		} else {
-			LOG_WRN("INA219 charger read failed (ret=%d); ibus/power stale "
-				"(in-band stale flag pending #27)",
-				ret);
-			sensor_mark(&ina219_chg_last_ok, false, BAC_FDIR_ERR_INA219_CHG_READ, ret);
-		}
-	}
-
-	/* Regulator-rail telemetry: not packed into the HK struct yet (no
-	 * per-rail fields), logged at DEBUG so it surfaces during bring-up
-	 * and field debug without flooding the nominal log stream.
-	 */
-	{
-		struct bac_ina219_reading r;
-		int ret = bac_ina219_read(BAC_INA219_RAIL_3V3, &r);
-		if (ret == 0) {
-			LOG_DBG("rail 3V3: %u mV, %d mA, %u mW", r.bus_mV, r.current_mA,
-				r.power_mW);
-			sensor_mark_recovery(&ina219_3v3_last_ok, "INA219_3V3");
-		} else if (ret != -ENODEV) {
-			LOG_WRN("INA219 3V3 read failed (ret=%d)", ret);
-			sensor_mark(&ina219_3v3_last_ok, false, BAC_FDIR_ERR_INA219_3V3_READ, ret);
-		}
-	}
-	{
-		struct bac_ina219_reading r;
-		int ret = bac_ina219_read(BAC_INA219_RAIL_5V, &r);
-		if (ret == 0) {
-			LOG_DBG("rail 5V: %u mV, %d mA, %u mW", r.bus_mV, r.current_mA, r.power_mW);
-			sensor_mark_recovery(&ina219_5v_last_ok, "INA219_5V");
-		} else if (ret != -ENODEV) {
-			LOG_WRN("INA219 5V read failed (ret=%d)", ret);
-			sensor_mark(&ina219_5v_last_ok, false, BAC_FDIR_ERR_INA219_5V_READ, ret);
-		}
-	}
+	/* EPS power-rail enable + PGOOD bits (0 on non-EPS nodes; see msg_defs.h). */
+	pkt->pwr_rail_state = bac_power_rail_state();
 }
 
 static void hk_server_task(void *p1, void *p2, void *p3)
@@ -307,6 +342,11 @@ static void hk_publish_once(void)
 	csp_close(conn);
 
 	LOG_DBG("HK publish: sent %zu bytes", sizeof(struct bac_mcu_hk_pkt));
+}
+
+void bac_hk_publish_now(void)
+{
+	hk_publish_once();
 }
 
 static void hk_publish_task(void *p1, void *p2, void *p3)

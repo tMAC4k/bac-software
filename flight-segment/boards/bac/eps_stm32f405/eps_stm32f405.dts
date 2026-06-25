@@ -260,11 +260,19 @@
 	apb2-prescaler = <1>;
 };
 
-&clk_lsi {
+/*
+ * RTC clocked from the 32.768 kHz LSE crystal (PC14/PC15), not the LSI. The
+ * EPS Main Board v2 fits this crystal and a rechargeable RTC backup battery
+ * (README §6, §8 pins 3/4) specifically so the RTC keeps time across power
+ * cycles, which only works on LSE (the LSI does not run on VBAT).
+ */
+&clk_lse {
 	status = "okay";
 };
 
 &rtc {
+	clocks = <&rcc STM32_CLOCK_BUS_APB1 0x10000000>,
+		 <&rcc STM32_SRC_LSE RTC_SEL(1)>;
 	status = "okay";
 };
 

@@ -70,6 +70,13 @@ void bac_hk_server_start(void);
 void bac_hk_publish_start(void);
 
 /**
+ * Publish one HK packet to the SBC immediately (a single hk_publish_once pass).
+ * Used by the SYNC handler so a measurement-sync broadcast produces a fresh,
+ * time-aligned telemetry snapshot. Best-effort, same as the periodic publisher.
+ */
+void bac_hk_publish_now(void);
+
+/**
  * Request HK data from a peer node.
  *
  * @param peer_addr CSP address of the peer.

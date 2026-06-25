@@ -16,6 +16,15 @@
 #include <stdint.h>
 #include <assert.h>  /* static_assert: C11 macro / C++ keyword */
 
+/* picolibc's <assert.h> only defines the static_assert macro in C11+ mode (it
+ * guards on __STDC_VERSION__ >= 201112L); newlib was more lenient. Fall back to
+ * the _Static_assert keyword (a GCC built-in available since gnu99) so this
+ * shared header builds under any C standard and either libc. In C++,
+ * static_assert is a language keyword, so the guard is skipped there. */
+#if !defined(__cplusplus) && !defined(static_assert)
+#define static_assert _Static_assert
+#endif
+
 /* ------------------------------------------------------------------ */
 /*  Enumerations                                                      */
 /* ------------------------------------------------------------------ */
@@ -156,11 +165,26 @@ struct __attribute__((packed)) bac_mcu_hk_pkt {
 	uint8_t  gnss_fix;      /**< GNSS fix status (enum bac_gnss_fix)      */
 	uint16_t seq;           /**< Monotonic sequence number                */
 
-	/* Padding (8 bytes) */
-	uint8_t  _reserved[8];  /**< Reserved for future use — pad to 64      */
+	/* EPS power-rail state + padding (8 bytes) */
+	uint8_t  pwr_rail_state; /**< EPS rail enable+PGOOD bitfield (see BAC_PWR_ST_* below); 0 on non-EPS nodes */
+	uint8_t  _reserved[7];  /**< Reserved for future use — pad to 64      */
 };
 
 static_assert(sizeof(struct bac_mcu_hk_pkt) == 64, "bac_mcu_hk_pkt must be exactly 64 bytes (forces CSP fragmentation over CAN)");
+
+/*
+ * Power-rail state bitfield carried in bac_mcu_hk_pkt.pwr_rail_state (0 on
+ * non-EPS nodes). "EN" bits reflect the commanded enable state; "PGOOD" bits
+ * are sampled live from the regulator modules when the byte is built. Shared
+ * here (not in the EPS-only power.h) so the SBC can decode the field too.
+ */
+#define BAC_PWR_ST_VREG1_EN    (1U << 0) /* VREG_1 (5V) enable commanded   */
+#define BAC_PWR_ST_VREG1_PGOOD (1U << 1) /* VREG_1 PGOOD asserted          */
+#define BAC_PWR_ST_VREG2_EN    (1U << 2) /* VREG_2 (3V3) enable commanded  */
+#define BAC_PWR_ST_VREG2_PGOOD (1U << 3) /* VREG_2 PGOOD asserted          */
+#define BAC_PWR_ST_AUX_EN      (1U << 4) /* 3V3_AUX enable commanded       */
+#define BAC_PWR_ST_CHG_EN      (1U << 5) /* Battery charger enabled        */
+#define BAC_PWR_ST_CHARGING    (1U << 6) /* Charger STAT low (charging)    */
 
 /* ------------------------------------------------------------------ */
 /*  FDIR alert (BAC_PORT_FDIR — 12 bytes)                             */
@@ -223,10 +247,76 @@ struct __attribute__((packed)) bac_pwr_alert {
  * Forwarded by SBC (from ground uplink) to target MCU nodes.
  */
 struct __attribute__((packed)) bac_cmd_msg {
-	uint8_t  cmd_id;       /**< Command identifier                        */
+	uint8_t  cmd_id;       /**< Command identifier (enum bac_cmd_id)      */
 	uint8_t  target_node;  /**< Target CSP node address                   */
 	uint16_t seq;          /**< Command sequence number                   */
 	uint8_t  payload[16];  /**< Command-specific payload                  */
 };
+
+/** Telecommand identifiers carried in bac_cmd_msg.cmd_id. */
+enum bac_cmd_id {
+	BAC_CMD_NOP          = 0,  /**< No-op; just acknowledged             */
+	BAC_CMD_SET_RAIL     = 1,  /**< payload[0]=rail (bac_pwr_rail), [1]=on */
+	BAC_CMD_SET_CHARGER  = 2,  /**< payload[0]=enable                    */
+	BAC_CMD_SET_LSW_DIAG = 3,  /**< payload[0]=enable                    */
+	BAC_CMD_ENTER_SAFE   = 4,  /**< Enter safe mode                      */
+	BAC_CMD_EXIT_SAFE    = 5,  /**< Return to nominal                    */
+	BAC_CMD_REBOOT       = 6,  /**< Reboot the MCU                       */
+};
+
+/**
+ * @brief Telecommand response (4 bytes), MCU -> SBC reply on the command
+ * connection. `status` is 0 on success or a negative errno-style code.
+ */
+struct __attribute__((packed)) bac_cmd_resp {
+	uint8_t  cmd_id;       /**< Echoed command identifier                 */
+	uint16_t seq;          /**< Echoed command sequence number            */
+	int8_t   status;       /**< 0 = OK, negative on failure               */
+};
+
+static_assert(sizeof(struct bac_cmd_resp) == 4, "bac_cmd_resp must be 4 bytes");
+
+/* ------------------------------------------------------------------ */
+/*  Parameter read (BAC_PORT_PARAM)                                   */
+/* ------------------------------------------------------------------ */
+
+/*
+ * Parameter identifiers for bac_param_req (SBC reads back MCU configuration).
+ * Parameters are compile-time config constants only; runtime state (node mode,
+ * rail-state bitfield, uptime) is telemetry and lives in bac_mcu_hk_pkt, not
+ * here, so ground reads it from housekeeping rather than the param port.
+ */
+enum bac_param_id {
+	/* Service config (0x10..) */
+	BAC_PARAM_RAIL_MON_MS = 0x10,  /**< Rail monitor interval (ms)          */
+	BAC_PARAM_RAIL_RETRIES = 0x11, /**< Rail recovery retries               */
+	BAC_PARAM_PGOOD_TO_MS = 0x12,  /**< Rail PGOOD timeout (ms)             */
+	BAC_PARAM_HK_PUB_MS = 0x13,    /**< HK publish interval (ms)            */
+	/* Power thresholds (0x20..) */
+	BAC_PARAM_3V3_UV_MV = 0x20,
+	BAC_PARAM_3V3_OV_MV = 0x21,
+	BAC_PARAM_3V3_OC_MA = 0x22,
+	BAC_PARAM_5V_UV_MV = 0x23,
+	BAC_PARAM_5V_OV_MV = 0x24,
+	BAC_PARAM_5V_OC_MA = 0x25,
+	BAC_PARAM_BAT_UV_MV = 0x26,
+	BAC_PARAM_BAT_OV_MV = 0x27,
+	BAC_PARAM_OT_MC = 0x28,
+};
+
+/** Parameter read request (2 bytes), SBC -> MCU on BAC_PORT_PARAM. */
+struct __attribute__((packed)) bac_param_req {
+	uint16_t param_id; /**< Parameter identifier (enum bac_param_id) */
+};
+
+/** Parameter read response (8 bytes), MCU -> SBC reply. */
+struct __attribute__((packed)) bac_param_resp {
+	uint16_t param_id; /**< Echoed parameter identifier               */
+	int8_t   status;   /**< 0 = OK, negative if unknown/unsupported    */
+	uint8_t  _pad;     /**< Reserved (alignment)                       */
+	int32_t  value;    /**< Parameter value                           */
+};
+
+static_assert(sizeof(struct bac_param_resp) == 8, "bac_param_resp must be 8 bytes");
 
 #endif /* BAC_MSG_DEFS_H */

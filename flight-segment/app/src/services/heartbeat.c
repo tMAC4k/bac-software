@@ -8,6 +8,13 @@
 
 #include <csp/csp.h>
 
+/* The EPS operating-mode getter lives in eps_node.c, which is linked only for
+ * the EPS node build; other builds (the PoC/test configs) have no mode and
+ * report NOMINAL. Same gating pattern as hk.c. */
+#ifdef CONFIG_BAC_NODE_EPS
+#include "eps_node.h"
+#endif
+
 LOG_MODULE_REGISTER(heartbeat, CONFIG_LOG_DEFAULT_LEVEL);
 
 #define HB_TX_STACK_SIZE 1024
@@ -55,7 +62,11 @@ static void hb_tx_task(void *p1, void *p2, void *p3)
 		}
 
 		struct bac_heartbeat_msg *hb = (struct bac_heartbeat_msg *)pkt->data;
+#ifdef CONFIG_BAC_NODE_EPS
+		hb->node_state = (uint8_t)bac_eps_get_mode();
+#else
 		hb->node_state = BAC_STATE_NOMINAL;
+#endif
 		hb->error_count = 0;
 		/* uptime_s on the wire (TN-001 §5.3.2). k_uptime_get_32() returns
 		 * milliseconds and wraps at ~49.7 days; dividing by 1000U narrows

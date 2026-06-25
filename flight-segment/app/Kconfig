@@ -124,6 +124,118 @@ config BAC_RAIL_MONITOR_INTERVAL_MS
 
 	  Tracked in #57.
 
+config BAC_POWER_RAILS
+	bool "EPS firmware power-rail control"
+	depends on GPIO
+	default y if BAC_NODE_EPS
+	help
+	  Drive the regulator-module enable lines (vreg1_en / vreg2_en) and
+	  the 3V3_AUX enable from firmware, and run a power-up sequence that
+	  brings the rails up and confirms PGOOD before the rail-health
+	  monitor starts. Without this the EN pins sit at the board default
+	  and the rails are not under firmware control. The PGOOD monitor
+	  and EPS_OK output work either way.
+
+config BAC_RAIL_PGOOD_TIMEOUT_MS
+	int "Rail PGOOD assert timeout during power-up (ms)"
+	depends on BAC_POWER_RAILS
+	default 100
+	range 1 2000
+	help
+	  How long the power-up sequence waits for a rail's PGOOD to assert
+	  after enabling it before logging a fault and raising an FDIR alert.
+	  The TPSM5D1806 asserts PGOOD within ~50 us of regulation, so 100 ms
+	  is generous and tolerates soft-start.
+
+config BAC_RAIL_RECOVERY_RETRIES
+	int "Rail PGOOD-loss recovery attempts before safing"
+	depends on BAC_POWER_RAILS
+	default 3
+	range 0 10
+	help
+	  How many times the rail-health monitor re-asserts a regulator
+	  enable after losing PGOOD before it gives up, raises an FDIR alert,
+	  and drops the node to safe mode. 0 disables autonomous recovery
+	  (the first PGOOD loss safes immediately). Each retry is spaced one
+	  monitor poll (CONFIG_BAC_RAIL_MONITOR_INTERVAL_MS) apart.
+
+config BAC_PWR_ALERT
+	bool "EPS power threshold alerts (PWR_ALERT, port 16)"
+	depends on LIBCSP && SENSOR
+	default y if BAC_NODE_EPS
+	help
+	  Periodically compare the regulated rails (INA219), battery voltage
+	  (ADS1115) and LDO temperature (TMP1075) against the thresholds below
+	  and send a bac_pwr_alert to the SBC on BAC_PORT_PWR_ALERT when a limit
+	  is crossed. Edge-triggered (one alert per crossing). This is
+	  notification only; the hardware UVLO/OCP and the rail-monitor safing
+	  handle protection.
+
+if BAC_PWR_ALERT
+
+config BAC_PWR_ALERT_INTERVAL_MS
+	int "Power-alert evaluation interval (ms)"
+	default 1000
+	range 100 60000
+	help
+	  How often the rail-health monitor evaluates the power thresholds.
+	  Decimated from the monitor poll, so the effective period is rounded
+	  up to a multiple of CONFIG_BAC_RAIL_MONITOR_INTERVAL_MS.
+
+config BAC_PWR_3V3_UV_MV
+	int "3V3 rail under-voltage threshold (mV)"
+	default 3000
+
+config BAC_PWR_3V3_OV_MV
+	int "3V3 rail over-voltage threshold (mV)"
+	default 3600
+
+config BAC_PWR_3V3_OC_MA
+	int "3V3 rail over-current threshold (mA)"
+	default 4000
+
+config BAC_PWR_5V_UV_MV
+	int "5V rail under-voltage threshold (mV)"
+	default 4500
+
+config BAC_PWR_5V_OV_MV
+	int "5V rail over-voltage threshold (mV)"
+	default 5500
+
+config BAC_PWR_5V_OC_MA
+	int "5V rail over-current threshold (mA)"
+	default 4000
+
+config BAC_PWR_BAT_UV_MV
+	int "Battery under-voltage threshold (mV)"
+	default 7200
+	help
+	  2s Li-ion warning floor. The hardware UVLO (TPS3842, ~7.0 V off) is the
+	  hard cutoff; this firmware warning must sit above it (default 7200) so the
+	  EPS can react before the UVLO removes power, otherwise the warning could
+	  never fire.
+
+config BAC_PWR_BAT_OV_MV
+	int "Battery over-voltage threshold (mV)"
+	default 8500
+
+config BAC_PWR_OT_MC
+	int "LDO over-temperature threshold (milli-Celsius)"
+	default 70000
+
+endif # BAC_PWR_ALERT
+
+config BAC_TIME
+	bool "EPS real-time clock and time distribution (port 10)"
+	depends on LIBCSP
+	select RTC
+	default y if BAC_NODE_EPS
+	help
+	  Read the STM32 RTC (LSE-backed, kept alive by the board's RTC backup
+	  battery) for the HK rtc_epoch, and run a listener on BAC_PORT_TIME that
+	  lets the SBC set the clock from its GNSS-disciplined time. Without this
+	  the HK rtc_epoch is a placeholder.
+
 config BAC_HK_PUBLISH_INTERVAL_MS
 	int "Periodic HK publish interval (ms)"
 	depends on LIBCSP
