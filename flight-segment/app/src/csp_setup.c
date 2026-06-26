@@ -10,6 +10,9 @@
 
 #include <csp/csp.h>
 #include <csp/drivers/can_zephyr.h>
+#if defined(CONFIG_BAC_CSP_UART)
+#include <csp/drivers/usart.h>
+#endif
 
 LOG_MODULE_REGISTER(csp_setup, CONFIG_LOG_DEFAULT_LEVEL);
 
@@ -95,6 +98,34 @@ int bac_csp_init(void)
 		}
 	} else {
 		LOG_WRN("Redundant CAN device not ready (failover disabled)");
+	}
+#endif
+
+#if defined(CONFIG_BAC_CSP_UART)
+	/* Bench: add a CSP KISS interface on the chosen UART and make it the
+	 * default route, so a host with a serial adapter can exercise commands
+	 * (port 12), HK (11), SYNC (9) and receive FDIR alerts (17) without a
+	 * CAN bus. Flight builds leave CONFIG_BAC_CSP_UART off and stay on CAN. */
+	{
+		static const csp_usart_conf_t kiss_conf = {
+			.device = DEVICE_DT_NAME(DT_CHOSEN(bac_csp_uart)),
+			.baudrate = 115200,
+			.databits = 8,
+			.stopbits = 1,
+			.paritysetting = 0,
+		};
+		csp_iface_t *kiss_iface = NULL;
+
+		ret = csp_usart_open_and_add_kiss_interface(&kiss_conf, "KISS",
+							    CONFIG_BAC_NODE_ADDRESS, &kiss_iface);
+		if (ret == CSP_ERR_NONE && kiss_iface != NULL) {
+			can_iface->is_default = 0;
+			kiss_iface->is_default = 1;
+			LOG_INF("CSP KISS bench interface on %s is the default route",
+				kiss_conf.device);
+		} else {
+			LOG_WRN("CSP KISS open failed: %d (routing stays on CAN)", ret);
+		}
 	}
 #endif
 

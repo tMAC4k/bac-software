@@ -36,6 +36,13 @@
 		zephyr,flash = &flash0;
 		zephyr,ccm = &ccm0;
 		zephyr,canbus = &can1;
+		/*
+		 * UART for the optional CSP-over-KISS bench interface
+		 * (CONFIG_BAC_CSP_UART). Defaults to UART4 on J803 so it stays
+		 * off the USB CDC console/shell; override in an overlay to move
+		 * it elsewhere without touching the firmware.
+		 */
+		bac,csp-uart = &uart4;
 	};
 
 	leds {

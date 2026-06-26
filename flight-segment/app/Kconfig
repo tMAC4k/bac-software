@@ -344,4 +344,19 @@ config BAC_FDIR
 	  and Dev Kit configs that need it opt in via overlay or board
 	  defconfig.
 
+config BAC_CSP_UART
+	bool "CSP over UART (KISS) bench interface"
+	depends on LIBCSP
+	help
+	  Bench-only debug interface. Adds a CSP KISS interface on the UART
+	  selected by the `bac,csp-uart` devicetree chosen node (UART4 / J803 by
+	  default) and makes it the default route, so a host with a serial adapter
+	  can exercise telecommands (port 12), HK (port 11) and SYNC (port 9) and
+	  receive FDIR alerts (port 17) without a CAN bus or USB-CAN adapter.
+
+	  The libcsp Zephyr USART RX thread allocates its context from the system
+	  heap, so a non-zero CONFIG_HEAP_MEM_POOL_SIZE is required (see
+	  eps_bench.conf). Leave `n` for flight: routing then stays on CAN.
+	  See issue #99.
+
 source "Kconfig.zephyr"
