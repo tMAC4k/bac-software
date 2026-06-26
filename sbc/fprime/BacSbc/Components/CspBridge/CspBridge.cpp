@@ -183,13 +183,33 @@ void CspBridge ::handleHeartbeat(U8 srcNode, const U8* data, U32 size) {
 }
 
 void CspBridge ::handleHkPacket(U8 srcNode, const U8* data, U32 size) {
-    if (size < sizeof(struct bac_hk_tlm)) {
+    if (size < sizeof(struct bac_mcu_hk_pkt)) {
         m_errCount++;
         this->log_WARNING_HI_ERROR(Fw::String("HK packet too short"));
         return;
     }
 
-    Fw::Logger::log("CspBridge: HK from node %d (%u bytes)\n", srcNode, size);
+    const auto* hk = reinterpret_cast<const struct bac_mcu_hk_pkt*>(data);
+
+    const NodeHk tlm(hk->vbus_mV, hk->ibus_mA, hk->power_mW, hk->mcu_temp_mC, hk->pwr_rail_state,
+                     hk->node_state, hk->uptime_s, hk->rtc_epoch, hk->can_tx_count,
+                     hk->can_rx_count, hk->can_err_count);
+
+    switch (srcNode) {
+        case BAC_NODE_MCU1:
+            this->tlmWrite_mcu1Hk(tlm);
+            break;
+        case BAC_NODE_MCU2:
+            this->tlmWrite_mcu2Hk(tlm);
+            break;
+        case BAC_NODE_EPS:
+            this->tlmWrite_epsHk(tlm);
+            break;
+        default:
+            m_errCount++;
+            Fw::Logger::log("CspBridge: HK from unknown node %d\n", srcNode);
+            break;
+    }
 }
 
 void CspBridge ::handleFdirAlert(U8 srcNode, const U8* data, U32 size) {
