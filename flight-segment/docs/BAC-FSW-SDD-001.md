@@ -1,12 +1,14 @@
 # Build a CubeSat — Flight Software Architecture
 
 **Document ID:** BAC-FSW-SDD-001
-**Version:** 0.3.0 (Draft)
-**Date:** 2026-02-27
+**Version:** 0.4.0 (Draft)
+**Date:** 2026-06-24
 **Status:** Draft — Community Review
 **License:** CC BY-SA 4.0
 
 ---
+
+> **Implementation status (v0.4.0):** Much of this architecture has moved from design to implemented and (for the SBC and EPS) building cleanly. The EPS is now an active controller: the STM32F405 EPS firmware (Zephyr) implements power rail control, charger and load switch handling, a NOMINAL/SAFE state machine, autonomous FDIR, dual CAN failover, RTC and time distribution, power threshold alerts, telecommands, and parameter read, and it boots on the EPS Main Board v2r3. The SBC runs NASA F Prime with a CspBridge component bridging CSP to F Prime telemetry and commands. Items still marked [PLANNED] are genuinely not yet implemented; items now real are noted inline. Bench validation on the real EPS board is in progress, so behaviour described here is verified in build and logic, not yet on orbit.
 
 ## Table of Contents
 
@@ -324,10 +326,10 @@ Each node on the CAN bus is assigned a unique CSP address. Address 0 is reserved
 | 1 | SBC (CM5) | Command authority — highest priority |
 | 2 | MCU-1 | Primary MCU subsystem |
 | 3 | MCU-2 | Secondary MCU subsystem |
-| 4 | EPS | Power management [PLANNED — no CAN hardware yet] |
+| 4 | EPS | Power management (firmware implemented on EPS Main Board v2r3; bench validation in progress) |
 | 16 | GND | Ground station (via radio link) |
 
-> **Note:** The Hybrid protocol decision (CSP transport + SpaceCAN services, per BAC-FSW-TN-001 v0.2.1) uses CSP addressing. CSP address 0 is reserved and cannot be assigned to nodes. The EPS Main Board (v1r1) is a passive board with no CAN controller; address 4 is reserved for the planned active EPS controller.
+> **Note:** The Hybrid protocol decision (CSP transport + SpaceCAN services, per BAC-FSW-TN-001 v0.2.1) uses CSP addressing. CSP address 0 is reserved and cannot be assigned to nodes. Address 4 is the active EPS controller: the EPS Main Board v2r3 (STM32F405RGT7) runs the EPS node firmware at CSP address 4 and is on the bench. The "no CAN hardware yet" caveat applies to the SBC dev board (a stock CM4 IO board with no MCP251863), not to the EPS, so the SBC-to-EPS CAN path only exercises on the real BAC carrier.
 
 ### 3.2 SBC — Single Board Computer (CM5) [Dev Kit v1]
 
@@ -347,6 +349,8 @@ Each node on the CAN bus is assigned a unique CSP address. Address 0 is reserved
 | FDIR Coordination | Monitor node health via housekeeping, initiate recovery actions |
 | Data Storage | Store housekeeping logs, payload data, command history |
 
+**Flight Software Framework:** The SBC runs NASA F Prime (deployment `BacSbc`). A custom `CspBridge` active component bridges CAN/CSP to F Prime: a child task blocks on `csp_accept()` for inbound packets, a router task pumps `csp_route_work()`, and outbound F Prime commands are forwarded to CSP destinations via libcsp. It opens SocketCAN at 500 kbps (MCP251863) as CSP node 1, routes inbound packets by destination port (heartbeat, HK, FDIR, power alert), and decodes the 64-byte MCU housekeeping packet into one `NodeHk` telemetry channel per source node (mcu1Hk, mcu2Hk, epsHk); a `NODE_LOST` FDIR event is defined for lost heartbeat contact but is not yet emitted. Alongside it run the standard F Prime command and data handling, CCSDS comms, file uplink/downlink, and data-products services across three rate groups. The `HkCollector` (carrier sensors) and `CamCapture` (imaging) application components are covered in their own sections.
+
 **Hardware Interfaces (CM5 Carrier Board v1r1):**
 
 | Interface | Controller | Connected To |
@@ -363,6 +367,13 @@ Each node on the CAN bus is assigned a unique CSP address. Address 0 is reserved
 - Ethernet and M.2 slot untested
 - CAN bus untested on this board
 - No onboard 3.3V supply for PCIe slot
+
+**SBC Application Components:**
+
+| Component | Function | Status |
+|-----------|----------|--------|
+| HkCollector | Reads the carrier power monitors (INA260 main + aux) over I2C and the BNO086 IMU rotation vector (quaternion) over SHTP / SH-2, and publishes them as F Prime telemetry | INA260 implemented; BNO086 rotation-vector read implemented (PR #93). `imuTemp` is reserved (the SH-2 rotation-vector report carries no ambient temperature). IMU reliability is a hardware-validation item: SH-2 uses I2C clock stretching, which the RP1 I2C controller is known to mishandle, so it is validated only on the real carrier (the dev board exposes no `/dev/i2c-1`). |
+| CamCapture | Dual CSI camera control (capture, set-camera) modeled around libcamera | Modeled (component, commands, telemetry, dual Primary/Secondary cameras), but the libcamera initialization and capture sequence are not yet implemented (scaffold). |
 
 ### 3.3 MCU-1 — Microcontroller Unit 1
 
@@ -407,20 +418,21 @@ Each node on the CAN bus is assigned a unique CSP address. Address 0 is reserved
 
 ### 3.5 EPS — Electrical Power System
 
-**Role:** Power authority, battery management, power distribution, system watchdog. **[PLANNED — no active EPS controller exists yet]**
+**Role:** Power authority, battery management, power distribution, autonomous protection, system watchdog.
 
-> **Note:** The current EPS Main Board (v1r1) is a passive power distribution board with no microcontroller. An STM32-based EPS controller is planned but not yet designed. All EPS software responsibilities described in this document are marked **[PLANNED]** and depend on the active EPS controller being designed and built.
+> **Note:** The active EPS controller is implemented. The EPS Main Board v2r3 (STM32F405RGT7) runs the `eps_node` Zephyr firmware (board target `eps_stm32f405`); the software is ready and hardware testing is in progress. Items below that remain design-only (MPPT, inter-node power cycling) are marked [PLANNED].
 
 **Responsibilities:**
 
 | Category | Function | Status |
 |----------|----------|--------|
-| Battery Management | Monitor voltage, current, temperature; manage charging cycles | [PLANNED] |
-| Power Distribution | Control power switches for each subsystem rail | [PLANNED] |
-| Solar Charging | Manage MPPT for solar panel strings | [PLANNED] |
-| System Watchdog | Monitor CAN bus heartbeat; power-cycle unresponsive nodes | [PLANNED] |
-| Deployment Control | Manage deployment switch state and RBF inhibit | [PLANNED] |
-| Power Telemetry | Report all power parameters to SBC | [PLANNED] |
+| Power Distribution | Drive the regulator enables (VREG_1 = 5V, VREG_2 = 3V3) and 3V3_AUX with a PGOOD-gated power-up sequence; per-rail enable/disable by command | Implemented |
+| Battery Management | Monitor battery voltage (ADS1115), charger and rail current/voltage (INA219), and temperature (TMP1075); enable/disable the BQ25306 charger | Implemented (monitor + charger enable) |
+| Autonomous Protection | NOMINAL/SAFE state machine; edge-triggered power threshold alerts (UV/OV/OC/OT) on the power-alert port; autonomous rail-loss recovery then local safing | Implemented |
+| Solar Charging | Manage MPPT for solar panel strings | [PLANNED] (flight; dev kit uses the BQ25306 charger module) |
+| System Watchdog | Kick the external TPS3813K33 watchdog (WDI on PC13); raise FDIR on CAN bus faults | Implemented (local kick + FDIR); node power-cycling of others is SBC-coordinated [PLANNED] |
+| Deployment Control | Load switch is gated by the deployment-switch inhibit hardware; firmware drives the load-switch diagnostics only | Implemented (diag enable); inhibit is hardware |
+| Time and Telemetry | RTC on the LSE crystal with backup battery, time distribution listener, periodic 64-byte HK packet and HK responder, telecommands, read-only parameter read | Implemented |
 
 **Power Distribution Architecture:**
 
@@ -659,6 +671,26 @@ The following requirements derive from the mission architecture and inform the p
 | **Alert** | Node -> SBC (or broadcast) | On event | High | Fault notification, power warning |
 | **Acknowledgment** | Node -> SBC | Per telecommand | Medium | Command acceptance / execution status |
 | **Data Transfer** | Node <-> SBC | On demand | Low | Large data blocks (fragmented) |
+
+**CSP Application Port Allocation:**
+
+CSP application traffic uses fixed destination ports (defined in `shared/include/bac/csp_ports.h`). Ports 0 to 7 are reserved by libcsp and the project, 8 to 18 are BAC application services, and 19 to 31 are reserved for future use.
+
+| Port | Name | Direction | Purpose |
+|------|------|-----------|---------|
+| 8 | HEARTBEAT | EPS/SBC -> all | Node-alive broadcast |
+| 9 | SYNC | SBC -> all | Synchronized-measurement trigger (EPS publishes a fresh HK snapshot) |
+| 10 | TIME | SBC -> node | Time distribution (sets the node RTC) |
+| 11 | HK | request / reply | Housekeeping (64-byte `bac_mcu_hk_pkt`) |
+| 12 | CMD | ground -> SBC -> node | Telecommand, with an acked response |
+| 13 | PARAM | SBC <-> node | Read-only parameter read (configuration constants) |
+| 14 | FUNC | SBC -> node | Function call |
+| 15 | VERIFY | node -> SBC | Verification report |
+| 16 | PWR_ALERT | EPS -> SBC | Power threshold alert (UV/OV/OC/OT) |
+| 17 | FDIR | node -> SBC | FDIR notification |
+| 18 | FILE | node <-> SBC | File transfer (CFDP-lite or custom) |
+
+The 64-byte `bac_mcu_hk_pkt` is sized so it intentionally fragments over CAN (CSP CFP v2, roughly nine classic CAN frames at the 8-byte MTU), so the fragmentation path is exercised on every housekeeping cycle.
 
 ### 5.4 Data Flow Diagram
 
@@ -1213,7 +1245,7 @@ graph TD
     style TIER3 fill:#5bc0de,stroke:#31b0d5,color:#000
 ```
 
-> **[PLANNED]:** Tier 1 (EPS Ultimate Watchdog) requires an active EPS controller that does not yet exist. Until the EPS controller is designed and built, only Tier 2 (SBC) and Tier 3 (Node) watchdogs are implementable. For development testing, an external watchdog timer or ground operator monitoring can substitute for Tier 1.
+> **Status:** The active EPS controller now exists, so Tier 1 is partially realized. The EPS firmware kicks its own external hardware watchdog (TPS3813K33, a ~2.5 s supervisor) and performs autonomous protection locally: on a power-rail PGOOD loss it re-enables the rail up to a configured number of retries and then drops itself to SAFE (shedding the 5V rail), and it raises FDIR alerts on CAN bus faults, all without the SBC in the loop. What remains [PLANNED] is the EPS power-cycling or isolating other nodes on the SBC's request (no inter-node power switching is wired yet). Tier 2 (SBC) and Tier 3 (per-node hardware watchdog) are as described.
 
 ---
 
@@ -1286,6 +1318,16 @@ The following criteria define the minimum acceptance threshold for the first fli
 | AC-09 | Long-duration stability | 24-hour soak test with no unrecoverable faults | IT-10 |
 | AC-10 | Memory usage | MCU nodes use <80% of available RAM at peak | IT-10 |
 
+### 10.5 Build and Deployment Toolchain (current)
+
+| Segment | Build | Notes |
+|---------|-------|-------|
+| MCU / EPS firmware | Single Zephyr v3.7.1 application (`flight-segment/app`) built with West; libcsp pinned as a West module; custom board `eps_stm32f405` | One app, selected per node by Kconfig; the EPS overlay is `eps_node.conf` |
+| SBC flight software | NASA F Prime, built for two targets: native (x86, CSP in stub mode) for verification, and `aarch64-linux` for the real CM5 (libcsp built from the West module plus a SocketCAN shim) | Native catches code errors fast; aarch64 produces the CM5 binary |
+| CM5 platform | Yocto (`meta-bac`); CAN0 brought up via the RP1 DesignWare SPI driver (`CONFIG_SPI_DW_MMIO`) for the MCP251863; OTA via RAUC A/B over the Raspberry Pi firmware tryboot backend (no U-Boot) | RAUC slots A/B with per-slot cmdline |
+
+> **Bench validation interfaces:** A Zephyr shell (with sensor shell) and a CSP-over-UART (KISS) interface on UART4 / J803 lets the EPS be exercised over serial without a CAN adapter.
+
 ---
 
 ## 11. Implementation Roadmap
@@ -1350,6 +1392,25 @@ Parameter IDs are allocated per node in blocks of 256.
 | 0x0200 - 0x02FF | MCU-1 | MCU temp, GNSS (fix/lat/lon/alt), LoRa stats, IMU, INA260, RTC, FRAM |
 | 0x0300 - 0x03FF | MCU-2 | MCU temp, Notecard (GNSS/cellular/TX count), IMU, INA260, RTC, FRAM |
 
+**Implemented MCU housekeeping packet (`bac_mcu_hk_pkt`, exactly 64 bytes):**
+
+A node reports housekeeping as one fixed 64-byte packet on port 11 (the SBC decodes it into a per-node `NodeHk` telemetry channel). The size is asserted at compile time. Fields by group:
+
+| Group | Fields |
+|-------|--------|
+| Timing (8 B) | `uptime_s` (u32), `rtc_epoch` (u32) |
+| Power (6 B) | `vbus_mV` (u16), `ibus_mA` (i16, signed for charge/reverse current), `power_mW` (u16) |
+| Temperature (4 B) | `mcu_temp_mC` (i16), `imu_temp_mC` (i16, reserved) |
+| GNSS (12 B) | `gnss_lat_udeg` / `gnss_lon_udeg` / `gnss_alt_mm` (i32, microdegrees / mm) |
+| IMU (8 B) | `imu_quat_w/x/y/z` (i16, BNO086 Q14 fixed point) |
+| CAN stats (10 B) | `can_tx_count` (u32), `can_rx_count` (u32), `can_err_count` (u16) |
+| Subsystem (8 B) | `error_count` (u16), `fram_usage` (u16), `node_state` (u8), `gnss_fix` (u8), `seq` (u16) |
+| EPS rail state + pad (8 B) | `pwr_rail_state` (u8), `_reserved[7]` |
+
+`pwr_rail_state` is a bitfield (`BAC_PWR_ST_*`): VREG1_EN/PGOOD, VREG2_EN/PGOOD, AUX_EN, CHG_EN, CHARGING (0 on non-EPS nodes).
+
+**Parameter read (port 13):** read-only configuration constants (monitor and HK intervals, rail recovery retries, PGOOD timeout, and the power thresholds).
+
 ---
 
 ## Appendix B — Telecommand Catalog
@@ -1363,6 +1424,20 @@ Telecommand IDs are allocated per node in blocks of 256.
 | 0x0200 - 0x02FF | MCU-1 | Set LoRa parameters, trigger GNSS acquisition, set beacon mode |
 | 0x0300 - 0x03FF | MCU-2 | Set Notecard parameters, trigger cellular connection, enter sleep |
 | 0x0400 - 0x04FF | SBC | Capture image, start/stop video, erase storage, run diagnostics |
+
+**Implemented EPS telecommands (`bac_cmd_id`, port 12):**
+
+Sent as a `bac_cmd_msg` (cmd_id, target_node, seq, 16-byte payload) and answered with a 4-byte `bac_cmd_resp` (echoed id/seq, status: 0 OK or negative errno). The EPS rejects any command whose `target_node` is not its own address. Command authentication is intentionally deferred for the Dev Kit (see issue #39 and Appendix E).
+
+| ID | Command | Payload |
+|----|---------|---------|
+| 0 | NOP | none (acked only) |
+| 1 | SET_RAIL | `[0]` rail id, `[1]` on/off |
+| 2 | SET_CHARGER | `[0]` enable |
+| 3 | SET_LSW_DIAG | `[0]` enable |
+| 4 | ENTER_SAFE | none |
+| 5 | EXIT_SAFE | none |
+| 6 | REBOOT | none (acked, then resets) |
 
 ---
 
@@ -1390,6 +1465,7 @@ Telecommand IDs are allocated per node in blocks of 256.
 | 0.1.0 | 2026-02-24 | G. Ito | Initial draft — node roles, modes, communication, FDIR |
 | 0.2.0 | 2026-02-26 | G. Ito | Issue #6 response — assumptions, [PLANNED] tags, CBOR encoding, time fallback chain, responsibility matrix, roadmap, risks, acceptance criteria |
 | 0.3.0 | 2026-02-27 | G. Ito | PR #7 review corrections — CM5 as Dev Kit v1 SBC (B1), 3V3_AUX power rail (B2), CAN hardware split bxCAN/MCP251863 (B3), bacBus v4r1 CAN_1/CAN_2 (B4), separate MCU carrier boards (B5) |
+| 0.4.0 | 2026-06-24 | G. Ito | Design-to-implemented update. Active EPS controller now real (rail control, charger, NOMINAL/SAFE FSM, autonomous FDIR, dual-CAN failover, RTC and time, power alerts, telecommands, parameter read; boots on EPS v2r3). SBC F Prime framework documented (CspBridge with per-node NodeHk telemetry, C&DH/CCSDS backbone, HkCollector, CamCapture scaffold). Added the CSP application port allocation (including port 14 FUNC), the 64-byte HK packet layout, and the EPS telecommand set. New open questions in Appendix E. |
 
 ---
 
@@ -1398,7 +1474,7 @@ Telecommand IDs are allocated per node in blocks of 256.
 | # | Risk / Open Question | Impact | Mitigation / Next Step |
 |---|---------------------|--------|----------------------|
 | R1 | MCP251863 Zephyr driver (`can_mcp251xfd`) has a silent init failure bug ([Zephyr #73586](https://github.com/zephyrproject-rtos/zephyr/issues/73586)) — affects CM5 only; MCU/EPS use bxCAN native | CAN bus may not initialize on CM5 | Monitor Zephyr issue; test with latest main; prepare workaround patch if needed |
-| R2 | EPS controller does not exist yet — all EPS software functions are [PLANNED] | No power cycling, no Tier 1 watchdog, no autonomous SAFE mode | Design EPS controller board; define EPS firmware scope; substitute with manual/external watchdog for testing |
+| R2 | **Largely RESOLVED.** Active EPS controller (EPS Main Board v2r3 + Zephyr firmware) now implements rail control, autonomous SAFE mode, FDIR, and the local watchdog kick. Remaining gap: EPS power-cycling of other nodes is not wired. | Autonomous protection now exists; inter-node power switching still [PLANNED] | Bench-validate the EPS firmware (#96); design inter-node power switching for flight |
 | R3 | MCU Carrier Boards (separate MCU-1 and MCU-2 boards) — redesign pending | Cannot test MCU CAN topology on flight hardware | Use dev kit boards (MicroMod ATP + CAN breakout) for initial testing |
 | R4 | CAN bus never tested on CM5 Carrier Board | SBC CAN integration may have unknown issues | Prioritize CAN loopback test (IT-01) on CM5 board |
 | R5 | SpaceCAN FreeRTOS reference implementation is archived, no Zephyr port exists | 3-6 month porting effort if SpaceCAN is selected | Evaluate CSP (existing Zephyr module) vs SpaceCAN porting cost before protocol decision |
@@ -1407,3 +1483,7 @@ Telecommand IDs are allocated per node in blocks of 256.
 | R8 | Power budget not yet analyzed | All four nodes may not run simultaneously | Perform power budget analysis after EPS design; define power modes per subsystem |
 | R9 | BNO086 IMU not functional on CM5 Carrier v1r1 (suspected clock issue) | No attitude data from SBC | Debug hardware issue; MCU-1/MCU-2 IMU can serve as backup |
 | R10 | **RESOLVED.** Hybrid approach selected (CSP transport + SpaceCAN services) per BAC-FSW-TN-001 v0.2.1. | — | — |
+| R11 | Dual-CAN failover is one-way and one-shot: no fail-back to the primary, and the redundant bus is not monitored after switching | A second fault on the redundant bus is undetected; no return to primary when it recovers | Add redundant-bus monitoring and a fail-back policy (pending T6 on-bus validation) |
+| R12 | `bac_pwr_alert`, `bac_fdir_alert`, and `bac_time_msg` have no compile-time size assertion, unlike the HK, command, and parameter structs | A field change could silently shift the wire layout for these messages | Add `static_assert` size guards to all wire structs |
+| R13 | Two power-rail vocabularies coexist: `enum bac_pwr_rail` (3V3_MAIN / 3V3_AUX / VBAT / 5V_MAIN) used by commands, and the `BAC_PWR_ST_*` (VREG1 / VREG2 / AUX / CHG) bits used in housekeeping | Ground and reviewers must map between two naming schemes for the same rails | Reconcile the two into one rail model, or document the mapping explicitly |
+| R14 | The EPS CSP node (4) has no CAN hardware on the v1r1 SBC dev board, and the SH-2 IMU path depends on the real carrier | CAN and IMU paths only validate on the real BAC carrier, not the stock dev board | Validate CAN and IMU on the assembled carrier; track EPS bench bring-up in #96 |
