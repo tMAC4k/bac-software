@@ -43,7 +43,6 @@ bac-software/
 ├── ground/              Ground station software (future)
 │
 ├── scripts/             Development tools (hooks, linters)
-├── utilities/           Non-flight helpers (KiCad exporters, etc.)
 └── CONTRIBUTING.md      Contribution workflow and branch policy
 ```
 
@@ -98,9 +97,6 @@ lands in one commit and the nodes cannot drift apart.
 ### ground/
 Reserved for future ground station software — telemetry processing,
 command uplink, and mission simulation. *(Not yet implemented.)*
-
-### [utilities/](utilities/)
-Non-flight development tools (KiCad rendering helpers, etc.).
 
 ### [CONTRIBUTING.md](CONTRIBUTING.md)
 Contribution workflow and branch policy.
