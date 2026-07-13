@@ -9,7 +9,7 @@ software stack: the MCU node firmware, the SBC flight software, and the shared
 inter-node protocol that ties them together, plus the development tooling used
 to build and test it all.
 
-Subscribe to the [YouTube channel](https://www.youtube.com/@buildacubesat) for regular updates and [join the Discord](https://discord.gg/yeusgM75ys) for current discussions in the `#flight-software` and `#ground` channels.
+Subscribe to the [YouTube channel](https://www.youtube.com/@buildacubesat) for regular updates and [join the Discord](https://discord.gg/yeusgM75ys) for current discussions in the `#flight-software` and `#ground-segment` channels.
 
 
 ## Repository Structure
