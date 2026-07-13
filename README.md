@@ -4,55 +4,64 @@
 
 Software, firmware, and development tooling for the Build a CubeSat (BAC) project.
 
-This repository contains small-node software, inter-node communication architecture, and supporting utilities used during development.
+This repository contains **Rocinante** (**Roci** for short), the BAC flight
+software stack: the MCU node firmware, the SBC flight software, and the shared
+inter-node protocol that ties them together, plus the development tooling used
+to build and test it all.
 
 Subscribe to the [YouTube channel](https://www.youtube.com/@buildacubesat) for regular updates and [join the Discord](https://discord.gg/yeusgM75ys) for current discussions in the `#flight-software` and `#ground` channels.
 
 
 ## Repository Structure
 
-This is a monorepo containing all spacecraft software — MCU firmware and
-SBC flight software — with shared protocol definitions to keep both sides
-in sync. Each subsystem has its own build system: West/Zephyr for the MCUs,
-CMake/F Prime for the SBC, and Yocto for the SBC Linux image.
+This is a monorepo containing all spacecraft software, organized around the
+node classes of the BAC architecture. Each top-level directory is a node
+class (or the glue between them), so the mental model from the videos carries
+straight over to the code. Each node class has its own build system:
+West/Zephyr for the small nodes, CMake/F Prime plus Yocto for the large node.
 
 ```
 bac-software/
 ├── small-node/          MCU firmware — Zephyr RTOS on STM32F405
-│   ├── app/                 Application source (CSP + CAN PoC)
-│   ├── boards/              Custom board definitions (BAC EPS, WeAct, SparkFun)
-│   ├── docs/                System-level engineering documents
-│   ├── west.yml             West manifest (Zephyr, libcsp, HALs)
-│   └── zephyr/              Zephyr module glue
+│   ├── app/             Application source (EPS node, CSP + CAN)
+│   ├── boards/          Custom board definitions (BAC EPS, WeAct, SparkFun)
+│   ├── docs/            System-level engineering documents
+│   ├── west.yml         West manifest (Zephyr, libcsp, HALs)
+│   └── zephyr/          Zephyr module glue
 │
-├── large-node/                     SBC software — NASA F Prime on Yocto Linux (CM5)
-│   ├── fprime/              F Prime project root
-│   │   ├── lib/fprime/      NASA F Prime v4.1.1 (submodule)
-│   │   └── BacSbc/          Deployment (CspBridge, HkCollector, CamCapture)
-│   ├── yocto/               Yocto BSP layer for CM5 carrier board
-│   │   └── meta-bac/        Machine config, kernel config, recipes
-│   └── docs/                SBC-specific documentation
+├── large-node/          SBC software — NASA F Prime on Yocto Linux (CM5)
+│   ├── fprime/          F Prime project root
+│   │   ├── lib/fprime/  NASA F Prime v4.1.1 (submodule)
+│   │   └── BacSbc/      Deployment (CspBridge, HkCollector, CamCapture)
+│   ├── yocto/           Yocto BSP layer for CM5 carrier board
+│   │   └── meta-bac/    Machine config, kernel config, recipes
+│   └── docs/            SBC-specific documentation
 │
-├── shared/                  Shared definitions (MCU ↔ SBC)
-│   └── include/bac/         CSP port numbers, node IDs, message structs
+├── shared/              The inter-node contract (MCU ↔ SBC)
+│   └── include/bac/     CSP port numbers, node IDs, message structs
 │
-├── ground/          Ground station software (future)
+├── ground/              Ground station software (future)
 │
-├── scripts/                 Development tools (hooks, linters)
-├── utilities/               Non-flight helpers (KiCad exporters, etc.)
-└── CONTRIBUTING.md          Contribution workflow and branch policy
+├── scripts/             Development tools (hooks, linters)
+├── utilities/           Non-flight helpers (KiCad exporters, etc.)
+└── CONTRIBUTING.md      Contribution workflow and branch policy
 ```
 
 ### Why this layout
 
-The CubeSat has two compute tiers that share a CAN bus via CSP:
+Rocinante spans the node classes of the BAC architecture. The classes that
+exist in code today each map to one top-level directory:
 
-| Node | Hardware | OS | Build system | Directory |
-|------|----------|----|--------------|-----------|
-| MCU-1 / MCU-2 | STM32F405 | Zephyr RTOS | West + CMake | `small-node/` |
-| SBC | Raspberry Pi CM5 | Yocto Linux + NASA F Prime | Yocto + CMake | `large-node/` |
+| Node class | Role today | Hardware | OS / framework | Build system | Directory |
+|------------|-----------|----------|----------------|--------------|-----------|
+| Small node | EPS (more MCU nodes planned) | STM32F405 | Zephyr RTOS, custom app | West + CMake | `small-node/` |
+| Medium node | none yet (future class) | TBD | Zephyr + F Prime | TBD | created when real code exists |
+| Large node | SBC, the Dev Kit OBC | Raspberry Pi CM5 | Yocto Linux + NASA F Prime | Yocto + CMake | `large-node/` |
 
-They are kept in one repository because:
+Medium nodes (higher-end MCUs running F Prime on Zephyr) are a future
+direction; the directory will appear when the first one does.
+
+The node classes are kept in one repository because:
 
 1. **Shared protocol definitions** — `shared/include/bac/` contains CSP port
    numbers, node addresses, and message structures used by both sides.
@@ -81,10 +90,10 @@ links to the GDS with live telemetry. CAN, camera and sensors are the remaining
 items, tracked under the CM5-FPrime milestone. See [large-node/README.md](large-node/README.md).)*
 
 ### [shared/](shared/)
-Header files shared between MCU firmware and SBC software — CSP port
-assignments, node ID allocations, and common message structure definitions.
-Both build systems include this directory so changes propagate to all nodes
-automatically. *(Not yet implemented.)*
+The contract between nodes: CSP port assignments, node ID allocations, and
+the wire-format message structures, owned by no single node. Both build
+systems include this directory, so a protocol change that touches both sides
+lands in one commit and the nodes cannot drift apart.
 
 ### ground/
 Reserved for future ground station software — telemetry processing,
@@ -147,7 +156,7 @@ pip install --user pre-commit
 ```
 
 
-## Building the Flight Segment
+## Building the Small-Node Firmware
 
 The small-node firmware uses Zephyr RTOS with the West meta-tool. The
 repository does not vendor Zephyr or its HALs; they are pulled on demand into
