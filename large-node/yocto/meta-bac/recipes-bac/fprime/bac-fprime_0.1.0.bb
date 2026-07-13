@@ -7,7 +7,7 @@
 # the resulting prebuilt aarch64 binary into the image and autostarts it.
 #
 # Build the binary first (on the host):
-#   cd sbc/fprime && export ARM_TOOLS_PATH=/opt/toolchains
+#   cd large-node/fprime && export ARM_TOOLS_PATH=/opt/toolchains
 #   fprime-util generate aarch64-linux && fprime-util build aarch64-linux
 
 SUMMARY = "NASA F Prime flight software (BacSbc) for the BAC CubeSat SBC"
@@ -18,7 +18,7 @@ LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/Apache-2.0;md5=89aea4e17d99a7ca
 # Location of the pre-cross-compiled BacSbc artifacts. TOPDIR is the bitbake
 # build directory (yocto-bac/build); the bac-software repo sits next to
 # yocto-bac. Override in local.conf if your layout differs.
-BAC_FPRIME_BUILD ?= "${TOPDIR}/../../bac-software/sbc/fprime/build-artifacts/aarch64-linux/BacSbc"
+BAC_FPRIME_BUILD ?= "${TOPDIR}/../../bac-software/large-node/fprime/build-artifacts/aarch64-linux/BacSbc"
 
 SRC_URI = " \
     file://bac-sbc.service \

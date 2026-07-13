@@ -19,7 +19,7 @@
 # external libraries", Approach 1). The source is a West module, not vendored;
 # populate it once with scripts/setup-workspace.sh. add_subdirectory must run
 # before register_fprime_library so the 'csp' target exists for linking.
-# See sbc/fprime/README.md, "Building for the CM5".
+# See large-node/fprime/README.md, "Building for the CM5".
 # ----------------------------------------------------------------------
 set(CSPBRIDGE_DEPENDS "")
 if(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
@@ -28,7 +28,7 @@ if(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
         message(FATAL_ERROR
             "libcsp source not found at ${BAC_LIBCSP_SRC}.\n"
             "Run scripts/setup-workspace.sh first (West populates modules/lib/libcsp).\n"
-            "See sbc/fprime/README.md, section 'Building for the CM5 (aarch64)'.")
+            "See large-node/fprime/README.md, section 'Building for the CM5 (aarch64)'.")
     endif()
     # libcsp's CMakeLists calls option(BUILD_SHARED_LIBS ...). Left at its
     # default it builds libcsp as a shared object AND leaks BUILD_SHARED_LIBS

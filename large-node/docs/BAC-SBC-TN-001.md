@@ -693,7 +693,7 @@ CM5 image with F Prime:
 > in #75). libcsp (CSP v2, pinned `aceef30a`) is now a West module at
 > `modules/lib/libcsp` and is cross-compiled and **statically linked** into the
 > BacSbc binary, which `bac-fprime` then packages. See SDD-001 §10 and
-> `sbc/fprime/README.md`.
+> `large-node/fprime/README.md`.
 
 > **Boot / OTA:** the image boots via the Raspberry Pi firmware bootloader (U-Boot
 > does not work on the BCM2712/CM5) and updates A/B with RAUC + tryboot and

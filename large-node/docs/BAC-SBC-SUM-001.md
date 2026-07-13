@@ -35,7 +35,7 @@ expected to sit next to the `bac-software` checkout:
 ```bash
 git clone <bac-software-url> bac-software
 cd bac-software
-git -C sbc/fprime submodule update --init --recursive    # NASA F Prime v4.1.1
+git -C large-node/fprime submodule update --init --recursive    # NASA F Prime v4.1.1
 ```
 
 ---
@@ -48,7 +48,7 @@ x86 host avoids the FPP autocoder bug on 16 KB-page kernels — the CM5 kernel i
 `-16k`.)
 
 ```bash
-cd sbc/fprime
+cd large-node/fprime
 python3 -m venv fprime-venv
 . fprime-venv/bin/activate
 pip install -r lib/fprime/requirements.txt          # fprime-util, fpp, fprime-gds
@@ -59,27 +59,27 @@ fprime-util build   aarch64-linux
 ```
 
 Result:
-- Binary: `sbc/fprime/build-artifacts/aarch64-linux/BacSbc/bin/BacSbc` (ELF aarch64, glibc).
-- Dictionary: `sbc/fprime/build-artifacts/aarch64-linux/BacSbc/dict/BacSbcTopologyDictionary.json` (used by the GDS).
+- Binary: `large-node/fprime/build-artifacts/aarch64-linux/BacSbc/bin/BacSbc` (ELF aarch64, glibc).
+- Dictionary: `large-node/fprime/build-artifacts/aarch64-linux/BacSbc/dict/BacSbcTopologyDictionary.json` (used by the GDS).
 
 ### 2a. Cross-compile libcsp (real CAN in CspBridge)
 
 `CspBridge` links a statically-built libcsp v2.2 so it can talk SocketCAN. Build
 it once with the same ARM toolchain, installing into the path the CMake build
-expects (`sbc/fprime/lib/libcsp-aarch64`):
+expects (`large-node/fprime/lib/libcsp-aarch64`):
 
 ```bash
 # from the libcsp checkout (modules/lib/libcsp), with an ARM meson cross-file
 # pointing at $ARM_TOOLS_PATH:
 meson setup build-aarch64 --cross-file <arm-cross.ini> \
       --default-library=static -Dversion=2 \
-      --prefix=<abs-path>/sbc/fprime/lib/libcsp-aarch64
+      --prefix=<abs-path>/large-node/fprime/lib/libcsp-aarch64
 ninja -C build-aarch64 install
 ```
 
 > libcsp v2.2 has no meson `socketcan` option, so `can_socketcan.c` is compiled
 > *inside* CspBridge with a no-op `libsocketcan` shim — `can0` is brought up by
-> the OS (systemd-networkd), not by libcsp. See `sbc/fprime/BacSbc/Components/CspBridge/`.
+> the OS (systemd-networkd), not by libcsp. See `large-node/fprime/BacSbc/Components/CspBridge/`.
 
 Re-run `fprime-util build aarch64-linux` after libcsp is installed so the
 aarch64 build links the real CAN path.
@@ -89,7 +89,7 @@ aarch64 build links the real CAN path.
 ## 3. Build the Yocto image
 
 The image is `core-image-minimal` for `MACHINE = bac-cm5-carrier`. The
-`meta-bac` layer lives in this repo (`sbc/yocto/meta-bac`); the Yocto workspace
+`meta-bac` layer lives in this repo (`large-node/yocto/meta-bac`); the Yocto workspace
 references it.
 
 In `<yocto-workspace>` (poky + meta-openembedded + meta-raspberrypi already
@@ -99,7 +99,7 @@ present), initialise the build env and configure:
 . poky/oe-init-build-env build
 ```
 
-`conf/bblayers.conf` must include: `meta-openembedded/{meta-oe,meta-python,meta-networking,meta-multimedia}`, `meta-raspberrypi`, and `meta-bac` (point it at `<abs-path>/bac-software/sbc/yocto/meta-bac`).
+`conf/bblayers.conf` must include: `meta-openembedded/{meta-oe,meta-python,meta-networking,meta-multimedia}`, `meta-raspberrypi`, and `meta-bac` (point it at `<abs-path>/bac-software/large-node/yocto/meta-bac`).
 
 `conf/local.conf` must set:
 
@@ -111,7 +111,7 @@ INHERIT:remove = "create-spdx"
 ```
 
 > The `bac-fprime` recipe packages the **prebuilt** `BacSbc` from
-> `sbc/fprime/build-artifacts/aarch64-linux/` (it expects the repo next to the
+> `large-node/fprime/build-artifacts/aarch64-linux/` (it expects the repo next to the
 > Yocto workspace). Run step 2 before building.
 
 Build:
@@ -207,11 +207,11 @@ eMMC: root on `/dev/mmcblk0p2`, no cmdline/fstab fixups required.
 
 | What | Where |
 |------|-------|
-| Static IPs (eth0 192.168.3.165, wlan0 192.168.3.167) | `sbc/yocto/meta-bac/recipes-bac/network/files/{10-eth0,20-wlan0}.network` |
-| CAN bring-up (can0 @ 500 kbit/s) | `sbc/yocto/meta-bac/recipes-bac/network/files/30-can0.network` |
-| WiFi SSID / passphrase | `sbc/yocto/meta-bac/recipes-bac/network/files/wpa_supplicant-wlan0.conf` |
-| GDS host the FSW connects to | `sbc/yocto/meta-bac/recipes-bac/fprime/files/bac-sbc.service` (`-a <ip> -p 50000`) |
-| CAN SPI overlay (MCP251863) | `sbc/yocto/meta-bac/conf/machine/bac-cm5-carrier.conf` (`RPI_EXTRA_CONFIG`) |
+| Static IPs (eth0 192.168.3.165, wlan0 192.168.3.167) | `large-node/yocto/meta-bac/recipes-bac/network/files/{10-eth0,20-wlan0}.network` |
+| CAN bring-up (can0 @ 500 kbit/s) | `large-node/yocto/meta-bac/recipes-bac/network/files/30-can0.network` |
+| WiFi SSID / passphrase | `large-node/yocto/meta-bac/recipes-bac/network/files/wpa_supplicant-wlan0.conf` |
+| GDS host the FSW connects to | `large-node/yocto/meta-bac/recipes-bac/fprime/files/bac-sbc.service` (`-a <ip> -p 50000`) |
+| CAN SPI overlay (MCP251863) | `large-node/yocto/meta-bac/conf/machine/bac-cm5-carrier.conf` (`RPI_EXTRA_CONFIG`) |
 
 ---
 
@@ -220,7 +220,7 @@ eMMC: root on `/dev/mmcblk0p2`, no cmdline/fstab fixups required.
 On the host (BAC default GDS host: `192.168.3.121`):
 
 ```bash
-cd sbc/fprime
+cd large-node/fprime
 . fprime-venv/bin/activate
 fprime-gds --dictionary build-artifacts/aarch64-linux/BacSbc/dict/BacSbcTopologyDictionary.json \
            --gui none -n

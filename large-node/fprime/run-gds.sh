@@ -2,7 +2,7 @@
 # run-gds.sh : launch the F Prime Ground Data System (GDS) for the CM5 SBC.
 #
 # The served ports, usage, and commanding (uplink) notes live in
-# sbc/fprime/README.md (Ground Data System section).
+# large-node/fprime/README.md (Ground Data System section).
 set -e
 HERE=$(CDPATH= cd "$(dirname "$0")" && pwd)
 . "$HERE/fprime-venv/bin/activate"

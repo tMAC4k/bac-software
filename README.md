@@ -25,7 +25,7 @@ bac-software/
 │   ├── west.yml             West manifest (Zephyr, libcsp, HALs)
 │   └── zephyr/              Zephyr module glue
 │
-├── sbc/                     SBC software — NASA F Prime on Yocto Linux (CM5)
+├── large-node/                     SBC software — NASA F Prime on Yocto Linux (CM5)
 │   ├── fprime/              F Prime project root
 │   │   ├── lib/fprime/      NASA F Prime v4.1.1 (submodule)
 │   │   └── BacSbc/          Deployment (CspBridge, HkCollector, CamCapture)
@@ -50,7 +50,7 @@ The CubeSat has two compute tiers that share a CAN bus via CSP:
 | Node | Hardware | OS | Build system | Directory |
 |------|----------|----|--------------|-----------|
 | MCU-1 / MCU-2 | STM32F405 | Zephyr RTOS | West + CMake | `small-node/` |
-| SBC | Raspberry Pi CM5 | Yocto Linux + NASA F Prime | Yocto + CMake | `sbc/` |
+| SBC | Raspberry Pi CM5 | Yocto Linux + NASA F Prime | Yocto + CMake | `large-node/` |
 
 They are kept in one repository because:
 
@@ -60,7 +60,7 @@ They are kept in one repository because:
 2. **Atomic changes** — a protocol change that touches both MCU and SBC lands
    in one commit / one PR, so the two sides never go out of sync.
 3. **Independent builds** — West/Zephyr only touches `small-node/` and its
-   dependencies; F Prime/Yocto only touches `sbc/`. Neither build system interferes
+   dependencies; F Prime/Yocto only touches `large-node/`. Neither build system interferes
    with the other.
 
 ### [small-node/](small-node/)
@@ -70,7 +70,7 @@ custom **EPS Main Board** target (`boards/bac/eps_stm32f405`) and its EPS node
 application (CSP address 4, heartbeat to the SBC, housekeeping responder,
 external watchdog kick, FDIR alerts).
 
-### [sbc/](sbc/)
+### [large-node/](large-node/)
 SBC software running NASA F Prime (v4.1.1) on a minimal Yocto Linux image for
 the Raspberry Pi CM5 carrier board. Receives CSP messages from the MCUs via an
 MCP251863 SPI-to-CAN controller and bridges them into the F Prime component
@@ -78,7 +78,7 @@ graph through a custom `CspBridge` component. Includes integrated ground
 station support via fprime-gds. *(In progress: the systemd image boots
 standalone on the CM5 from eMMC, WiFi associates, and F Prime autostarts and
 links to the GDS with live telemetry. CAN, camera and sensors are the remaining
-items, tracked under the CM5-FPrime milestone. See [sbc/README.md](sbc/README.md).)*
+items, tracked under the CM5-FPrime milestone. See [large-node/README.md](large-node/README.md).)*
 
 ### [shared/](shared/)
 Header files shared between MCU firmware and SBC software — CSP port
@@ -119,9 +119,9 @@ This repository should not be considered flight-ready.
 | [BAC-FSW-TP-001](small-node/docs/BAC-FSW-TP-001.md) | CSP over CAN PoC Test Procedure |
 | [BAC-FSW-QA-001](small-node/docs/BAC-FSW-QA-001.md) | Code Quality and Static Analysis Guide |
 | [BAC-FSW-TR-001](small-node/docs/BAC-FSW-TR-001.md) | CSP over CAN PoC Test Report (T1-T5) |
-| [BAC-SBC-SDD-001](sbc/docs/BAC-SBC-SDD-001.md) | SBC Software Design Description |
-| [BAC-SBC-TN-001](sbc/docs/BAC-SBC-TN-001.md) | SBC Software Platform Trade Study |
-| [BAC-SBC-SUM-001](sbc/docs/BAC-SBC-SUM-001.md) | SBC Build, Flash and Bring-up Guide |
+| [BAC-SBC-SDD-001](large-node/docs/BAC-SBC-SDD-001.md) | SBC Software Design Description |
+| [BAC-SBC-TN-001](large-node/docs/BAC-SBC-TN-001.md) | SBC Software Platform Trade Study |
+| [BAC-SBC-SUM-001](large-node/docs/BAC-SBC-SUM-001.md) | SBC Build, Flash and Bring-up Guide |
 
 
 ## Code Quality

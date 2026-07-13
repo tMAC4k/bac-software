@@ -39,7 +39,7 @@ recipe.
 
 ## Ground Data System (GDS)
 
-Run `./run-gds.sh` from `sbc/fprime` on the host the CM5 can reach. It serves:
+Run `./run-gds.sh` from `large-node/fprime` on the host the CM5 can reach. It serves:
 
 - IP comm on `0.0.0.0:50000` (the on-target `bac-sbc` connects in to this).
 - Web GUI on `0.0.0.0:5000` (telemetry, events, commanding).

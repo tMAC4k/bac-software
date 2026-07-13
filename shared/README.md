@@ -1,7 +1,7 @@
 # Shared Definitions
 
 Header files shared between MCU firmware (`small-node/`) and SBC
-software (`sbc/`).
+software (`large-node/`).
 
 ## Files
 

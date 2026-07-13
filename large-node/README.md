@@ -118,7 +118,7 @@ graph LR
 ## Directory Layout
 
 ```
-sbc/
+large-node/
 ├── fprime/                      F Prime project root
 │   ├── settings.ini             fprime-util project config
 │   ├── CMakeLists.txt           Root CMake (components + deployment)
@@ -149,8 +149,8 @@ sbc/
 ```
 
 > libcsp is statically linked into `BacSbc`, not a separate Yocto recipe.
-> Generated outputs are not committed: `sbc/fprime/build-artifacts/`,
-> `sbc/fprime/lib/libcsp-aarch64/`, and `sbc/fprime/fprime-venv/`.
+> Generated outputs are not committed: `large-node/fprime/build-artifacts/`,
+> `large-node/fprime/lib/libcsp-aarch64/`, and `large-node/fprime/fprime-venv/`.
 
 ## Build (Native Development)
 
@@ -158,7 +158,7 @@ sbc/
 # Prerequisites: Python 3, pip, CMake >= 3.16, GCC/G++
 pip install fprime-tools fprime-gds
 
-cd sbc/fprime
+cd large-node/fprime
 
 # Generate and build
 fprime-util generate
@@ -178,7 +178,7 @@ eMMC deploy, GDS) is in **[BAC-SBC-SUM-001](docs/BAC-SBC-SUM-001.md)**. Summary:
 
 ```bash
 # 1. cross-compile the flight software for aarch64 (CM5)
-cd sbc/fprime && . fprime-venv/bin/activate
+cd large-node/fprime && . fprime-venv/bin/activate
 export ARM_TOOLS_PATH=/opt/toolchains
 fprime-util generate aarch64-linux && fprime-util build aarch64-linux
 
