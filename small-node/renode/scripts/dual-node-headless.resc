@@ -2,7 +2,7 @@
 #
 # BAC CubeSat — Dual MCU headless simulation (no GUI)
 #
-# Usage (from flight-segment/):
+# Usage (from small-node/):
 #   ~/.local/renode/renode --console --disable-xwt --plain renode/scripts/dual-node-headless.resc
 #
 # Then in two other terminals:

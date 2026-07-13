@@ -22,7 +22,7 @@
 // missing, which is correct behaviour for a bare-board Renode session.
 //
 // Reference:
-//   - flight-segment/boards/bac/eps_stm32f405/eps_stm32f405.dts
+//   - small-node/boards/bac/eps_stm32f405/eps_stm32f405.dts
 //   - bac-hardware/eps/main-board/README.md §3, §8
 
 using "platforms/cpus/stm32f4.repl"

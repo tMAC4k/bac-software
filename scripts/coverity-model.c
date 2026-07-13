@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
- * Coverity modeling file for BAC CubeSat flight-segment.
+ * Coverity modeling file for BAC CubeSat small-node.
  *
  * This file teaches Coverity about Zephyr and libcsp APIs that it
  * does not know about natively. It is NOT compiled — only parsed

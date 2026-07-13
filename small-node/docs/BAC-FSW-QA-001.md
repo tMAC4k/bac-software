@@ -44,7 +44,7 @@ This guide covers:
 
 ### 1.3 Applicability
 
-All C source code under `flight-segment/app/` and `flight-segment/boards/` must pass the checks defined in this document. Third-party code (Zephyr, libcsp, modules) is excluded from analysis.
+All C source code under `small-node/app/` and `small-node/boards/` must pass the checks defined in this document. Third-party code (Zephyr, libcsp, modules) is excluded from analysis.
 
 ### 1.4 Reference Documents
 
@@ -175,7 +175,7 @@ Layer 4 — CI (future, on every PR)
 
 **Version:** 2.17+
 
-**Integration:** Runs automatically on every `git commit` via pre-commit hook. Analyzes only BAC application code (`flight-segment/app/` and `flight-segment/boards/`).
+**Integration:** Runs automatically on every `git commit` via pre-commit hook. Analyzes only BAC application code (`small-node/app/` and `small-node/boards/`).
 
 **Checks enabled:**
 
@@ -193,7 +193,7 @@ Layer 4 — CI (future, on every PR)
 echo '{"script": "misra.py", "args": ["--rule-texts=/path/to/misra_rules.txt"]}' > misra.json
 
 # Run with MISRA addon
-cppcheck --addon=misra.json --error-exitcode=1 flight-segment/app/src/
+cppcheck --addon=misra.json --error-exitcode=1 small-node/app/src/
 ```
 
 ### 3.3 clang-tidy
@@ -231,7 +231,7 @@ cppcheck --addon=misra.json --error-exitcode=1 flight-segment/app/src/
 
 **Purpose:** First line of defense. Compiler warnings catch type errors, format string bugs, shadowed variables, and implicit conversions at compile time with zero overhead.
 
-**Integration:** Always active. Configured in `flight-segment/app/CMakeLists.txt`. All warnings are treated as errors (`-Werror`).
+**Integration:** Always active. Configured in `small-node/app/CMakeLists.txt`. All warnings are treated as errors (`-Werror`).
 
 See Section 5 for the full list of warning flags.
 
@@ -293,7 +293,7 @@ git push --no-verify
 
 ## 5. Compiler Warnings
 
-The following GCC flags are set in `flight-segment/app/CMakeLists.txt`:
+The following GCC flags are set in `small-node/app/CMakeLists.txt`:
 
 | Flag | Standard | Purpose |
 |------|----------|---------|
@@ -421,10 +421,10 @@ After installation, hooks run automatically:
 
 ```bash
 # Edit code
-vim flight-segment/app/src/services/heartbeat.c
+vim small-node/app/src/services/heartbeat.c
 
 # Stage and commit — hooks run automatically
-git add flight-segment/app/src/services/heartbeat.c
+git add small-node/app/src/services/heartbeat.c
 git commit -m "Fix heartbeat timeout calculation"
 
 # Output:
@@ -450,7 +450,7 @@ pre-commit run cppcheck --all-files
 pre-commit run clang-format --all-files
 
 # Run on specific files
-pre-commit run cppcheck --files flight-segment/app/src/services/heartbeat.c
+pre-commit run cppcheck --files small-node/app/src/services/heartbeat.c
 ```
 
 ### 7.3 Generating compile_commands.json for clang-tidy
@@ -458,13 +458,13 @@ pre-commit run cppcheck --files flight-segment/app/src/services/heartbeat.c
 clang-tidy requires a compilation database to resolve include paths and macros. Generate it with:
 
 ```bash
-west build -b micromod_stm32f405 flight-segment/app -- \
+west build -b micromod_stm32f405 small-node/app -- \
   -DOVERLAY_CONFIG="node_a.conf" \
   -DCONFIG_BAC_TEST_T1=y \
   -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 
 # The file is generated at:
-# flight-segment/build/compile_commands.json
+# small-node/build/compile_commands.json
 ```
 
 After generating, clang-tidy will work in pre-push hooks and manual runs.
@@ -485,7 +485,7 @@ EOF
 # Run cppcheck with MISRA addon
 cppcheck --addon=misra.json --error-exitcode=1 \
   --suppress=missingIncludeSystem \
-  flight-segment/app/src/
+  small-node/app/src/
 ```
 
 ### 7.5 Running Zephyr SCA Integration
@@ -494,15 +494,15 @@ Zephyr provides native static code analysis integration via the `ZEPHYR_SCA_VARI
 
 ```bash
 # cppcheck via Zephyr build system
-west build -b micromod_stm32f405 flight-segment/app -- \
+west build -b micromod_stm32f405 small-node/app -- \
   -DZEPHYR_SCA_VARIANT=cppcheck
 
 # GCC -fanalyzer (interprocedural analysis)
-west build -b micromod_stm32f405 flight-segment/app -- \
+west build -b micromod_stm32f405 small-node/app -- \
   -DZEPHYR_SCA_VARIANT=gcc
 
 # CodeChecker (orchestrates cppcheck + clang-tidy + clangsa)
-west build -b micromod_stm32f405 flight-segment/app -- \
+west build -b micromod_stm32f405 small-node/app -- \
   -DZEPHYR_SCA_VARIANT=codechecker
 ```
 
@@ -518,7 +518,7 @@ west build -b micromod_stm32f405 flight-segment/app -- \
 | `.clang-format` | Repository root | Code formatting rules (Zephyr style) |
 | `.clang-tidy` | Repository root | clang-tidy check selection and options |
 | `.editorconfig` | Repository root | Editor indent/encoding settings |
-| `flight-segment/app/CMakeLists.txt` | App directory | Compiler warning flags |
+| `small-node/app/CMakeLists.txt` | App directory | Compiler warning flags |
 | `scripts/setup-hooks.sh` | Scripts directory | One-command hook installation |
 
 ### 8.2 .clang-format

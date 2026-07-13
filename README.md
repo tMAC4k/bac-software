@@ -4,7 +4,7 @@
 
 Software, firmware, and development tooling for the Build a CubeSat (BAC) project.
 
-This repository contains flight-segment software, inter-node communication architecture, and supporting utilities used during development.
+This repository contains small-node software, inter-node communication architecture, and supporting utilities used during development.
 
 Subscribe to the [YouTube channel](https://www.youtube.com/@buildacubesat) for regular updates and [join the Discord](https://discord.gg/yeusgM75ys) for current discussions in the `#flight-software` and `#ground-segment` channels.
 
@@ -18,7 +18,7 @@ CMake/F Prime for the SBC, and Yocto for the SBC Linux image.
 
 ```
 bac-software/
-├── flight-segment/          MCU firmware — Zephyr RTOS on STM32F405
+├── small-node/          MCU firmware — Zephyr RTOS on STM32F405
 │   ├── app/                 Application source (CSP + CAN PoC)
 │   ├── boards/              Custom board definitions (BAC EPS, WeAct, SparkFun)
 │   ├── docs/                System-level engineering documents
@@ -49,7 +49,7 @@ The CubeSat has two compute tiers that share a CAN bus via CSP:
 
 | Node | Hardware | OS | Build system | Directory |
 |------|----------|----|--------------|-----------|
-| MCU-1 / MCU-2 | STM32F405 | Zephyr RTOS | West + CMake | `flight-segment/` |
+| MCU-1 / MCU-2 | STM32F405 | Zephyr RTOS | West + CMake | `small-node/` |
 | SBC | Raspberry Pi CM5 | Yocto Linux + NASA F Prime | Yocto + CMake | `sbc/` |
 
 They are kept in one repository because:
@@ -59,11 +59,11 @@ They are kept in one repository because:
    A single source of truth prevents ID drift between MCU and SBC firmware.
 2. **Atomic changes** — a protocol change that touches both MCU and SBC lands
    in one commit / one PR, so the two sides never go out of sync.
-3. **Independent builds** — West/Zephyr only touches `flight-segment/` and its
+3. **Independent builds** — West/Zephyr only touches `small-node/` and its
    dependencies; F Prime/Yocto only touches `sbc/`. Neither build system interferes
    with the other.
 
-### [flight-segment/](flight-segment/)
+### [small-node/](small-node/)
 MCU firmware running Zephyr RTOS on STM32F405. Communicates over CAN 2.0B
 using libcsp (CubeSat Space Protocol). Built with West + CMake. Includes the
 custom **EPS Main Board** target (`boards/bac/eps_stm32f405`) and its EPS node
@@ -101,8 +101,8 @@ Contribution workflow and branch policy.
 
 The flight software is currently in PoC validation phase.
 
-- Communication protocol decided: **Hybrid CSP + SpaceCAN services** (see [TN-001](flight-segment/docs/BAC-FSW-TN-001.md)).
-- MCU firmware: CSP over CAN PoC on STM32F405 (see [TP-001](flight-segment/docs/BAC-FSW-TP-001.md)), with a custom EPS Main Board (`eps_stm32f405`) and EPS node application in progress.
+- Communication protocol decided: **Hybrid CSP + SpaceCAN services** (see [TN-001](small-node/docs/BAC-FSW-TN-001.md)).
+- MCU firmware: CSP over CAN PoC on STM32F405 (see [TP-001](small-node/docs/BAC-FSW-TP-001.md)), with a custom EPS Main Board (`eps_stm32f405`) and EPS node application in progress.
 - SBC software: NASA F Prime on a systemd Yocto image, booting standalone on the Raspberry Pi CM5 (eMMC) with WiFi and a live GDS link; CAN, camera and sensors in progress (CM5-FPrime milestone).
 - No stable flight release yet.
 - Interfaces and internal APIs are subject to change.
@@ -114,11 +114,11 @@ This repository should not be considered flight-ready.
 
 | Document | Description |
 |----------|-------------|
-| [BAC-FSW-SDD-001](flight-segment/docs/BAC-FSW-SDD-001.md) | Flight Software Architecture |
-| [BAC-FSW-TN-001](flight-segment/docs/BAC-FSW-TN-001.md) | Communication Protocol Trade Study |
-| [BAC-FSW-TP-001](flight-segment/docs/BAC-FSW-TP-001.md) | CSP over CAN PoC Test Procedure |
-| [BAC-FSW-QA-001](flight-segment/docs/BAC-FSW-QA-001.md) | Code Quality and Static Analysis Guide |
-| [BAC-FSW-TR-001](flight-segment/docs/BAC-FSW-TR-001.md) | CSP over CAN PoC Test Report (T1-T5) |
+| [BAC-FSW-SDD-001](small-node/docs/BAC-FSW-SDD-001.md) | Flight Software Architecture |
+| [BAC-FSW-TN-001](small-node/docs/BAC-FSW-TN-001.md) | Communication Protocol Trade Study |
+| [BAC-FSW-TP-001](small-node/docs/BAC-FSW-TP-001.md) | CSP over CAN PoC Test Procedure |
+| [BAC-FSW-QA-001](small-node/docs/BAC-FSW-QA-001.md) | Code Quality and Static Analysis Guide |
+| [BAC-FSW-TR-001](small-node/docs/BAC-FSW-TR-001.md) | CSP over CAN PoC Test Report (T1-T5) |
 | [BAC-SBC-SDD-001](sbc/docs/BAC-SBC-SDD-001.md) | SBC Software Design Description |
 | [BAC-SBC-TN-001](sbc/docs/BAC-SBC-TN-001.md) | SBC Software Platform Trade Study |
 | [BAC-SBC-SUM-001](sbc/docs/BAC-SBC-SUM-001.md) | SBC Build, Flash and Bring-up Guide |
@@ -134,7 +134,7 @@ All code is checked automatically via pre-commit hooks. The project enforces:
 - **JPL Power of 10** design rules via compiler flags and code review
 - **Zephyr coding style** (Linux kernel style) via clang-format
 
-See [BAC-FSW-QA-001](flight-segment/docs/BAC-FSW-QA-001.md) for full details, tool versions, and installation instructions.
+See [BAC-FSW-QA-001](small-node/docs/BAC-FSW-QA-001.md) for full details, tool versions, and installation instructions.
 
 Quick setup:
 
@@ -149,7 +149,7 @@ pip install --user pre-commit
 
 ## Building the Flight Segment
 
-The flight-segment firmware uses Zephyr RTOS with the West meta-tool. The
+The small-node firmware uses Zephyr RTOS with the West meta-tool. The
 repository does not vendor Zephyr or its HALs; they are pulled on demand into
 an in-repo workspace whose contents are excluded from version control.
 
@@ -160,15 +160,15 @@ pip install --user west
 ./scripts/setup-workspace.sh
 ```
 
-This runs `west init -l flight-segment` and `west update`, pinning Zephyr and
-all modules to the revisions declared in `flight-segment/west.yml`. The
+This runs `west init -l small-node` and `west update`, pinning Zephyr and
+all modules to the revisions declared in `small-node/west.yml`. The
 resulting `zephyr/` and `modules/` directories live at the repo root and are
 covered by `.gitignore`.
 
 After the workspace is initialized, build a board target with:
 
 ```bash
-west build -b weact_stm32f405_core flight-segment/app
+west build -b weact_stm32f405_core small-node/app
 ```
 
 To re-sync after the manifest changes (e.g. after pulling new commits that

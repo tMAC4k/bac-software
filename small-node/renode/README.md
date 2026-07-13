@@ -38,11 +38,11 @@ not reach the firmware callback.  Investigation ongoing.
 
 ```bash
 # From bac-software/ root
-west build -b micromod_stm32f405 flight-segment/app \
-    -d flight-segment/app/build_node_a \
+west build -b micromod_stm32f405 small-node/app \
+    -d small-node/app/build_node_a \
     -- -DOVERLAY_CONFIG=node_a.conf -DPython3_EXECUTABLE=$(which python3.11)
-west build -b micromod_stm32f405 flight-segment/app \
-    -d flight-segment/app/build_node_b \
+west build -b micromod_stm32f405 small-node/app \
+    -d small-node/app/build_node_b \
     -- -DOVERLAY_CONFIG=node_b.conf -DPython3_EXECUTABLE=$(which python3.11)
 ```
 
@@ -50,7 +50,7 @@ west build -b micromod_stm32f405 flight-segment/app \
 
 ```bash
 # Terminal 1 — Renode (stays running with interactive monitor)
-cd flight-segment
+cd small-node
 ~/.local/renode/renode --console --disable-xwt --plain \
     renode/scripts/dual-node-headless.resc
 # Type 'start' in the Renode monitor
@@ -67,7 +67,7 @@ The simulation takes ~3–4 minutes wall time for 16 virtual seconds.
 ### GUI simulation
 
 ```bash
-cd flight-segment
+cd small-node
 renode renode/scripts/dual-node.resc
 # (monitor) start
 ```
@@ -76,12 +76,12 @@ renode renode/scripts/dual-node.resc
 
 ```bash
 # From bac-software/ root, build the EPS node app
-west build -b eps_stm32f405 flight-segment/app \
-    -d flight-segment/app/build_eps_node \
+west build -b eps_stm32f405 small-node/app \
+    -d small-node/app/build_eps_node \
     -- -DOVERLAY_CONFIG=eps_node.conf -DPython3_EXECUTABLE=$(which python3.11)
 
 # Launch the EPS single-node simulation (uart4 = J803 debug console)
-cd flight-segment
+cd small-node
 renode renode/scripts/single-node-eps.resc
 # (monitor) start
 ```

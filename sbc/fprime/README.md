@@ -12,11 +12,11 @@ only for **aarch64 cross-builds**. Native (x86) builds stay in stub mode
 (`BAC_HAS_LIBCSP` undefined) and need none of the steps below.
 
 libcsp is not vendored in this repo. Its source is a West module at
-`<repo>/modules/lib/libcsp` (`flight-segment/west.yml`, shared with the Zephyr
+`<repo>/modules/lib/libcsp` (`small-node/west.yml`, shared with the Zephyr
 MCU build). Populate it once:
 
 ```sh
-scripts/setup-workspace.sh        # runs `west init -l flight-segment && west update`
+scripts/setup-workspace.sh        # runs `west init -l small-node && west update`
 ```
 
 That is the only prerequisite. The CspBridge `CMakeLists.txt` builds libcsp from

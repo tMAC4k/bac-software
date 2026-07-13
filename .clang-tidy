@@ -36,4 +36,4 @@ WarningsAsErrors: >
   cert-*,
   clang-analyzer-*,
 
-HeaderFilterRegex: 'flight-segment/app/src/.*'
+HeaderFilterRegex: 'small-node/app/src/.*'

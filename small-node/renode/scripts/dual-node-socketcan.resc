@@ -15,7 +15,7 @@
 #
 # Or run: ./renode/tools/setup-vcan.sh
 #
-# Usage (from flight-segment/):
+# Usage (from small-node/):
 #   renode renode/scripts/dual-node-socketcan.resc
 #
 # Variables:
@@ -26,7 +26,7 @@
 
 using sysbus
 
-# Default paths (relative to flight-segment/)
+# Default paths (relative to small-node/)
 $node_a   ?= @app/build_node_a/zephyr/zephyr.elf
 $node_b   ?= @app/build_node_b/zephyr/zephyr.elf
 $platform ?= @renode/platforms/micromod_stm32f405.repl

@@ -116,7 +116,7 @@ The PoC covers six tests of increasing complexity:
 The west manifest (`west.yml`) pulls Zephyr v3.7.1 and libcsp (pinned to commit `aceef30a`). Only essential modules are imported (cmsis, hal_stm32, picolibc, mbedtls) to keep `west update` fast.
 
 ```bash
-cd flight-segment
+cd small-node
 west init -l .
 west update
 ```
@@ -362,7 +362,7 @@ Target: STM32F405RGT6 — 1 MB Flash, 128 KB SRAM, 64 KB CCM.
 ## Appendix A — File Structure
 
 ```
-flight-segment/
+small-node/
 ├── west.yml                              # West manifest (Zephyr v3.7.1 + libcsp)
 ├── zephyr/
 │   └── module.yml                        # Registers boards/ as custom board root

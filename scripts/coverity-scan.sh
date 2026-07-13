@@ -3,7 +3,7 @@
 #
 # BAC CubeSat — Coverity Scan submission script
 #
-# Runs a Coverity-instrumented build of the flight-segment firmware
+# Runs a Coverity-instrumented build of the small-node firmware
 # and submits the results to Coverity Scan for deep static analysis.
 #
 # Prerequisites:
@@ -27,7 +27,7 @@ BOARD="${1:-stm32f405_core}"
 OVERLAY="${2:-node_a}"
 PROJECT_NAME="buildacubesat"
 PROJECT_EMAIL="login+uvdhrymp@buildacubesat.space"
-BUILD_DIR="flight-segment/app/build_coverity"
+BUILD_DIR="small-node/app/build_coverity"
 COV_DIR="cov-int"
 
 # --- Validate prerequisites ---
@@ -73,7 +73,7 @@ echo "Overlay: ${OVERLAY}.conf"
 
 rm -rf "${BUILD_DIR}" "${COV_DIR}"
 
-cd flight-segment
+cd small-node
 
 cov-build --dir "../${COV_DIR}" \
     west build -b "${BOARD}" app \
@@ -107,7 +107,7 @@ echo "Archive: bac-coverity.tgz (${SIZE})"
 
 echo "=== Submitting to Coverity Scan ==="
 VERSION=$(git describe --tags --always 2>/dev/null || echo "dev")
-DESCRIPTION="BAC flight-segment ${BOARD} @ ${VERSION}"
+DESCRIPTION="BAC small-node ${BOARD} @ ${VERSION}"
 
 curl --fail-with-body --show-error \
      --form token="${COVERITY_TOKEN}" \

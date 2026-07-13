@@ -2,7 +2,7 @@
 #
 # BAC CubeSat — Single MCU node simulation
 #
-# Usage (from flight-segment/):
+# Usage (from small-node/):
 #   renode renode/scripts/single-node.resc
 #
 # Variables (set before including, or use defaults):
@@ -11,7 +11,7 @@
 
 using sysbus
 
-# Default paths (relative to flight-segment/)
+# Default paths (relative to small-node/)
 $bin      ?= @app/build_node_a/zephyr/zephyr.elf
 $platform ?= @renode/platforms/micromod_stm32f405.repl
 

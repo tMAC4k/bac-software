@@ -4,7 +4,7 @@
  * @brief CSP port assignments shared between MCU firmware and SBC software.
  *
  * This file is the single source of truth for all CSP service port numbers.
- * Both the Zephyr MCU firmware (flight-segment/) and the F Prime SBC
+ * Both the Zephyr MCU firmware (small-node/) and the F Prime SBC
  * software (sbc/) include this header to prevent port number drift.
  *
  * Port range allocation (per TN-001 Appendix B):

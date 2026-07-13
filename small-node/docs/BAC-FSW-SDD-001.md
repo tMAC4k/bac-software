@@ -1322,7 +1322,7 @@ The following criteria define the minimum acceptance threshold for the first fli
 
 | Segment | Build | Notes |
 |---------|-------|-------|
-| MCU / EPS firmware | Single Zephyr v3.7.1 application (`flight-segment/app`) built with West; libcsp pinned as a West module; custom board `eps_stm32f405` | One app, selected per node by Kconfig; the EPS overlay is `eps_node.conf` |
+| MCU / EPS firmware | Single Zephyr v3.7.1 application (`small-node/app`) built with West; libcsp pinned as a West module; custom board `eps_stm32f405` | One app, selected per node by Kconfig; the EPS overlay is `eps_node.conf` |
 | SBC flight software | NASA F Prime, built for two targets: native (x86, CSP in stub mode) for verification, and `aarch64-linux` for the real CM5 (libcsp built from the West module plus a SocketCAN shim) | Native catches code errors fast; aarch64 produces the CM5 binary |
 | CM5 platform | Yocto (`meta-bac`); CAN0 brought up via the RP1 DesignWare SPI driver (`CONFIG_SPI_DW_MMIO`) for the MCP251863; OTA via RAUC A/B over the Raspberry Pi firmware tryboot backend (no U-Boot) | RAUC slots A/B with per-slot cmdline |
 
