@@ -6,7 +6,7 @@ Software, firmware, and development tooling for the Build a CubeSat (BAC) projec
 
 This repository contains small-node software, inter-node communication architecture, and supporting utilities used during development.
 
-Subscribe to the [YouTube channel](https://www.youtube.com/@buildacubesat) for regular updates and [join the Discord](https://discord.gg/yeusgM75ys) for current discussions in the `#flight-software` and `#ground-segment` channels.
+Subscribe to the [YouTube channel](https://www.youtube.com/@buildacubesat) for regular updates and [join the Discord](https://discord.gg/yeusgM75ys) for current discussions in the `#flight-software` and `#ground` channels.
 
 
 ## Repository Structure
@@ -36,7 +36,7 @@ bac-software/
 ├── shared/                  Shared definitions (MCU ↔ SBC)
 │   └── include/bac/         CSP port numbers, node IDs, message structs
 │
-├── ground-segment/          Ground station software (future)
+├── ground/          Ground station software (future)
 │
 ├── scripts/                 Development tools (hooks, linters)
 ├── utilities/               Non-flight helpers (KiCad exporters, etc.)
@@ -86,7 +86,7 @@ assignments, node ID allocations, and common message structure definitions.
 Both build systems include this directory so changes propagate to all nodes
 automatically. *(Not yet implemented.)*
 
-### ground-segment/
+### ground/
 Reserved for future ground station software — telemetry processing,
 command uplink, and mission simulation. *(Not yet implemented.)*
 
