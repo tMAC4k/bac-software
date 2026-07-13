@@ -31,7 +31,7 @@ jobs:
           source .venv/bin/activate
 
           WEST_CACHE_BASE="$HOME/bac-west"
-          MANIFEST_HASH=$(sha256sum flight-segment/west.yml | cut -d' ' -f1)
+          MANIFEST_HASH=$(sha256sum small-node/west.yml | cut -d' ' -f1)
           WEST_CACHE="${WEST_CACHE_BASE}/${MANIFEST_HASH}"
 
           DONE_FILE="${WEST_CACHE}/.done"
@@ -48,10 +48,10 @@ jobs:
 
           echo "Cache miss — creating new west workspace at ${WEST_CACHE}"
           mkdir -p "${WEST_CACHE}"
-          cp -r flight-segment "${WEST_CACHE}/flight-segment"
+          cp -r small-node "${WEST_CACHE}/small-node"
 
           cd "${WEST_CACHE}"
-          uv run west init -l flight-segment/
+          uv run west init -l small-node/
           uv run west update
           touch "${DONE_FILE}"
 
@@ -119,17 +119,17 @@ jobs:
           source .venv/bin/activate
 
           WEST_CACHE_BASE="$HOME/bac-west"
-          MANIFEST_HASH=$(sha256sum flight-segment/west.yml | cut -d' ' -f1)
+          MANIFEST_HASH=$(sha256sum small-node/west.yml | cut -d' ' -f1)
           WEST_CACHE="${WEST_CACHE_BASE}/${MANIFEST_HASH}"
 
-          # Board discovery flows through the cached `flight-segment`
-          # Zephyr module (`board_root: .` in `flight-segment/zephyr/
+          # Board discovery flows through the cached `small-node`
+          # Zephyr module (`board_root: .` in `small-node/zephyr/
           # module.yml`). Adding a new board file requires a cache
-          # invalidation; the manifest-hash bust on `flight-segment/
+          # invalidation; the manifest-hash bust on `small-node/
           # west.yml` is how we do that today.
           ZEPHYR_BASE="${WEST_CACHE}/zephyr" \
           uv run west -z "${WEST_CACHE}/zephyr" build -b ${{ matrix.board }} \
-            flight-segment/app --pristine \
+            small-node/app --pristine \
             -- -DOVERLAY_CONFIG=${{ matrix.overlay }} \
             -DEXTRA_CFLAGS="-Wno-conversion -Wno-sign-conversion"
 

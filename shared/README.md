@@ -1,7 +1,7 @@
 # Shared Definitions
 
-Header files shared between MCU firmware (`flight-segment/`) and SBC
-software (`sbc/`).
+Header files shared between MCU firmware (`small-node/`) and SBC
+software (`large-node/`).
 
 ## Files
 

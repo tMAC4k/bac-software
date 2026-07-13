@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# BAC CubeSat — Dual MCU headless simulation (no GUI)
+#
+# Usage (from small-node/):
+#   ~/.local/renode/renode --console --disable-xwt --plain renode/scripts/dual-node-headless.resc
+#
+# Then in two other terminals:
+#   nc localhost 3457    (MCU-1 UART — server)
+#   nc localhost 3458    (MCU-2 UART — client)
+#
+# After 'start', wait ~5 seconds then type 'candiag' to check CAN registers.
+
+using sysbus
+
+$node_a       ?= @app/build_node_a/zephyr/zephyr.elf
+$node_b       ?= @app/build_node_b/zephyr/zephyr.elf
+$platform     ?= @renode/platforms/micromod_stm32f405.repl
+$patch_addr_a ?= 0x08002a14
+$patch_addr_b ?= 0x08002a38
+
+# --- Virtual CAN bus ---
+emulation CreateCANHub "canHub"
+
+# --- MCU-1 (Node A — server) ---
+mach create "mcu1"
+machine LoadPlatformDescription $platform
+sysbus LoadELF $node_a
+connector Connect sysbus.can1 canHub
+cpu PerformanceInMips 168
+sysbus WriteDoubleWord $patch_addr_a 0x47702000
+logLevel -1 sysbus.can1
+
+# UART via TCP socket (nc localhost 3457)
+emulation CreateServerSocketTerminal 3457 "uart1_sock" true
+connector Connect sysbus.usart1 uart1_sock
+
+# --- MCU-2 (Node B — client) ---
+mach create "mcu2"
+machine LoadPlatformDescription $platform
+sysbus LoadELF $node_b
+connector Connect sysbus.can1 canHub
+cpu PerformanceInMips 168
+sysbus WriteDoubleWord $patch_addr_b 0x47702000
+logLevel -1 sysbus.can1
+
+# UART via TCP socket (nc localhost 3458)
+emulation CreateServerSocketTerminal 3458 "uart2_sock" true
+connector Connect sysbus.usart1 uart2_sock
+
+# --- Synchronization ---
+emulation SetGlobalQuantum "0.000025"
+
+# --- Diagnostic macro: type 'candiag' after simulation starts ---
+macro candiag
+"""
+    pause
+    echo "=== MCU-1 CAN Registers ==="
+    mach set "mcu1"
+    echo "CAN_MCR  (0x400) = master control"
+    sysbus ReadDoubleWord 0x40006400
+    echo "CAN_MSR  (0x404) = master status"
+    sysbus ReadDoubleWord 0x40006404
+    echo "CAN_IER  (0x414) = interrupt enable (bit1=FMPIE0)"
+    sysbus ReadDoubleWord 0x40006414
+    echo "CAN_RF0R (0x40C) = RX FIFO 0 (bits1:0=pending count)"
+    sysbus ReadDoubleWord 0x4000640C
+    echo "CAN_FA1R (0x61C) = filter activation"
+    sysbus ReadDoubleWord 0x4000661C
+    echo "CAN_FMR  (0x600) = filter master (bit0=FINIT)"
+    sysbus ReadDoubleWord 0x40006600
+    echo "CAN_F0R1 (0x640) = filter bank 0 reg 1"
+    sysbus ReadDoubleWord 0x40006640
+    echo "CAN_F0R2 (0x644) = filter bank 0 reg 2"
+    sysbus ReadDoubleWord 0x40006644
+    echo ""
+    echo "=== MCU-2 CAN Registers ==="
+    mach set "mcu2"
+    echo "CAN_IER  (0x414)"
+    sysbus ReadDoubleWord 0x40006414
+    echo "CAN_FA1R (0x61C)"
+    sysbus ReadDoubleWord 0x4000661C
+    echo ""
+    echo "=== Diagnostico completo. Digite 'start' para continuar ==="
+"""
+
+# --- Fix macro: type 'canfix' to force-configure CAN filter + interrupt ---
+macro canfix
+"""
+    pause
+    echo "=== Fixing MCU-1 CAN filter and interrupts ==="
+    mach set "mcu1"
+    # Enable FMPIE0 + FMPIE1 + TMEIE + ERRIE + BOFIE in IER
+    sysbus WriteDoubleWord 0x40006414 0x00000033
+    # Configure pass-all filter on bank 0
+    sysbus WriteDoubleWord 0x40006600 0x1
+    sysbus WriteDoubleWord 0x4000660C 0x1
+    sysbus WriteDoubleWord 0x40006604 0x0
+    sysbus WriteDoubleWord 0x40006614 0x0
+    sysbus WriteDoubleWord 0x40006640 0x0
+    sysbus WriteDoubleWord 0x40006644 0x0
+    sysbus WriteDoubleWord 0x4000661C 0x1
+    sysbus WriteDoubleWord 0x40006600 0x0
+    echo "MCU-1 CAN filter + IER fixed"
+    echo ""
+    echo "=== Fixing MCU-2 CAN filter and interrupts ==="
+    mach set "mcu2"
+    sysbus WriteDoubleWord 0x40006414 0x00000033
+    sysbus WriteDoubleWord 0x40006600 0x1
+    sysbus WriteDoubleWord 0x4000660C 0x1
+    sysbus WriteDoubleWord 0x40006604 0x0
+    sysbus WriteDoubleWord 0x40006614 0x0
+    sysbus WriteDoubleWord 0x40006640 0x0
+    sysbus WriteDoubleWord 0x40006644 0x0
+    sysbus WriteDoubleWord 0x4000661C 0x1
+    sysbus WriteDoubleWord 0x40006600 0x0
+    echo "MCU-2 CAN filter + IER fixed"
+    echo ""
+    echo "=== Fix applied. Digite 'start' para continuar ==="
+"""
+
+echo ""
+echo "=== BAC CubeSat — Headless Dual Node Simulation ==="
+echo ""
+echo "  MCU-1 UART: nc localhost 3457"
+echo "  MCU-2 UART: nc localhost 3458"
+echo "  CAN logs:   visivel aqui no console do Renode"
+echo ""
+echo "  Comandos:"
+echo "    start    — iniciar simulacao"
+echo "    candiag  — diagnostico dos registros CAN (pause primeiro)"
+echo "    canfix   — forcar configuracao do filtro CAN"
+echo "    quit     — sair"
+echo ""

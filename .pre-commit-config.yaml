@@ -27,7 +27,7 @@ repos:
     rev: v18.1.8
     hooks:
       - id: clang-format
-        files: ^flight-segment/(app|boards)/.*\.(c|h)$
+        files: ^small-node/(app|boards)/.*\.(c|h)$
 
   # ── Static analysis — cppcheck ───────────────────────────────────
   # Catches: null deref, out-of-bounds, uninit vars, dead code,
@@ -39,7 +39,7 @@ repos:
         entry: cppcheck
         language: system
         types: [c]
-        files: ^flight-segment/(app|boards)/.*\.(c|h)$
+        files: ^small-node/(app|boards)/.*\.(c|h)$
         args:
           - --enable=warning,style,performance,portability
           - --error-exitcode=1
@@ -61,7 +61,7 @@ repos:
         entry: python3 scripts/check-nesting.py --max-depth 4
         language: system
         types: [c]
-        files: ^flight-segment/(app|boards)/.*\.(c|h)$
+        files: ^small-node/(app|boards)/.*\.(c|h)$
 
 # Note: west build check and clang-tidy require a full Zephyr build
 # environment with compile_commands.json. These are suited for CI

@@ -1,4 +1,4 @@
 [submodule "sbc/fprime/lib/fprime"]
-	path = sbc/fprime/lib/fprime
+	path = large-node/fprime/lib/fprime
 	url = https://github.com/nasa/fprime.git
 	branch = devel

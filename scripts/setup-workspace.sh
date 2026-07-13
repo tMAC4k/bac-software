@@ -3,9 +3,9 @@
 # Initialize the West workspace for BAC flight software development.
 #
 # This script creates an in-repo West workspace by running `west init -l`
-# against flight-segment/ (the manifest path), then pulls Zephyr and all
+# against small-node/ (the manifest path), then pulls Zephyr and all
 # required modules (hal_stm32, cmsis, picolibc, mbedtls, libcsp) pinned to
-# the revisions declared in flight-segment/west.yml.
+# the revisions declared in small-node/west.yml.
 #
 # The downloaded trees (zephyr/, modules/, .west/) are already covered by
 # .gitignore at the repo root.
@@ -14,7 +14,7 @@
 #   pip install west       (or: pipx install west)
 #
 # After this script finishes, build with:
-#   west build -b <board> flight-segment/app
+#   west build -b <board> small-node/app
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -27,16 +27,16 @@ command -v west >/dev/null 2>&1 || {
     exit 1
 }
 
-if [ ! -f flight-segment/west.yml ]; then
-    echo "ERROR: flight-segment/west.yml not found. Run this script from a clean clone of bac-software."
+if [ ! -f small-node/west.yml ]; then
+    echo "ERROR: small-node/west.yml not found. Run this script from a clean clone of bac-software."
     exit 1
 fi
 
 if [ -d .west ]; then
     echo "West workspace already initialized (.west/ exists). Skipping init."
 else
-    echo "Initializing West workspace with flight-segment/ as manifest path..."
-    west init -l flight-segment
+    echo "Initializing West workspace with small-node/ as manifest path..."
+    west init -l small-node
 fi
 
 echo "Fetching Zephyr and modules (this may take several minutes on first run)..."
@@ -44,7 +44,7 @@ west update
 
 echo ""
 echo "Workspace ready. Build with:"
-echo "  west build -b <board> flight-segment/app"
+echo "  west build -b <board> small-node/app"
 echo ""
 echo "Available boards:"
 echo "  weact_stm32f405_core          WeAct STM32F405RGT6 core board"

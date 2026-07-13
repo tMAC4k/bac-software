@@ -110,6 +110,20 @@ Write access does not bypass the PR workflow.
 
 ---
 
+## Naming Conventions
+
+The software stack is called **Rocinante** (**Roci** after first mention).
+
+- New C code uses the lowercase `roci_` prefix (functions, types, files),
+  and new Kconfig symbols use `CONFIG_ROCI_*`.
+- New F Prime components live in the `Roci` namespace.
+- Existing `bac_*` / `CONFIG_BAC_*` / `BacSbc` code keeps its prefix for
+  now; retrofitting it is a separate, non-blocking pass (see #105).
+- In docs and prose, write "Rocinante" on first mention and "Roci"
+  thereafter.
+
+---
+
 ## Questions & Discussion
 
 If unsure about direction or scope:
