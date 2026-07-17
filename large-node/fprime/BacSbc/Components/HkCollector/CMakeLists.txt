@@ -31,3 +31,8 @@ register_fprime_ut(
         "${CMAKE_CURRENT_LIST_DIR}/test/ut/HkCollectorTester.cpp"
     UT_AUTO_HELPERS
 )
+if(TEST BacSbc_Components_HkCollector_ut_exe)
+    # Framework message queues are never freed; see test/ut/lsan.supp.
+    set_tests_properties(BacSbc_Components_HkCollector_ut_exe PROPERTIES
+        ENVIRONMENT "LSAN_OPTIONS=suppressions=${CMAKE_CURRENT_LIST_DIR}/test/ut/lsan.supp:print_suppressions=0")
+endif()
