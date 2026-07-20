@@ -7,9 +7,10 @@ F´ (F Prime) is a component-driven framework that enables rapid development and
 
 ## Building for the CM5 (aarch64)
 
-The `CspBridge` component links CSP (libcsp v2) with the SocketCAN driver, but
-only for **aarch64 cross-builds**. Native (x86) builds stay in stub mode
-(`BAC_HAS_LIBCSP` undefined) and need none of the steps below.
+The `Roci.CspInterface` transport driver links CSP (libcsp v2) with the
+SocketCAN driver, but only for **aarch64 cross-builds**. Native (x86) builds
+stay in stub mode (`BAC_HAS_LIBCSP` undefined) and need none of the steps
+below.
 
 libcsp is not vendored in this repo. Its source is a West module at
 `<repo>/modules/lib/libcsp` (`small-node/west.yml`, shared with the Zephyr
@@ -19,9 +20,9 @@ MCU build). Populate it once:
 scripts/setup-workspace.sh        # runs `west init -l small-node && west update`
 ```
 
-That is the only prerequisite. The CspBridge `CMakeLists.txt` builds libcsp from
-that source with the F Prime toolchain via `add_subdirectory` (no separate build
-step), so cross-compiling BacSbc is just:
+That is the only prerequisite. The CspInterface `CMakeLists.txt` builds libcsp
+from that source with the F Prime toolchain via `add_subdirectory` (no separate
+build step), so cross-compiling BacSbc is just:
 
 ```sh
 export ARM_TOOLS_PATH=/opt/toolchains   # ARM GNU A-profile (aarch64-none-linux-gnu)
@@ -32,10 +33,31 @@ fprime-util build aarch64-linux
 The resulting binary is packaged into the image by the `bac-fprime` Yocto
 recipe.
 
-> The SocketCAN driver (`can_socketcan.c`) is compiled inside CspBridge against a
-> no-op `libsocketcan` shim, because libcsp only builds that driver when it finds
-> `libsocketcan` and would otherwise try to bring the CAN interface up itself.
-> Here `can0` is configured by systemd-networkd. See `CspBridge/CMakeLists.txt`.
+> The SocketCAN driver (`can_socketcan.c`) is compiled inside CspInterface
+> against a no-op `libsocketcan` shim, because libcsp only builds that driver
+> when it finds `libsocketcan` and would otherwise try to bring the CAN
+> interface up itself. Here `can0` is configured by systemd-networkd. See
+> `CspInterface/CMakeLists.txt`.
+
+## Unit tests
+
+The component unit tests run on the native target (no hardware, no libcsp):
+
+```sh
+fprime-util generate --ut
+fprime-util check
+```
+
+> Gotcha: the UT binaries build with gcc-12 sanitizers, and that ASan crashes
+> at startup in an infinite `AddressSanitizer:DEADLYSIGNAL` loop on hosts with
+> high-entropy ASLR (Linux kernel >= 6.5 defaults `vm.mmap_rnd_bits=32`; gcc
+> bug 110027, fixed in gcc >= 13). It is a dice roll per process, so it shows
+> up as flaky hangs. Workaround: disable ASLR for the test processes with
+> `setarch $(uname -m) -R fprime-util check` (inside docker this additionally
+> needs `--security-opt seccomp=unconfined` for the personality syscall).
+> LeakSanitizer runs with a targeted suppression (`test/ut/lsan.supp`, wired
+> through the ctest environment) because F Prime never frees the component
+> message queues; leaks in component code still fail the tests.
 
 ## Ground Data System (GDS)
 

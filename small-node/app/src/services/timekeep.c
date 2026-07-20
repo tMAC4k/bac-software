@@ -45,11 +45,9 @@ uint32_t bac_time_get_epoch(void)
 	return (uint32_t)epoch;
 }
 
-/* Reject an obviously-bogus epoch (a corrupt or zeroed time packet) so it cannot
- * set the RTC to a nonsense past date. Floor only, no upper bound: the SBC's
- * GNSS/NTP time is always after this, and not capping the future avoids
- * artificially limiting a long mission clock. */
-#define BAC_TIME_EPOCH_MIN 1704067200U /* 2024-01-01T00:00:00Z */
+/* The epoch validity floor (BAC_TIME_EPOCH_MIN) is shared with the SBC via
+ * bac/msg_defs.h so both sides of the time service agree on what counts as an
+ * obviously-bogus epoch. */
 
 int bac_time_set_epoch(uint32_t epoch)
 {

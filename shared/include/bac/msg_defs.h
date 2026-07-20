@@ -220,6 +220,16 @@ struct __attribute__((packed)) bac_time_msg {
 	uint8_t  accuracy;     /**< Estimated accuracy class (0 = best)       */
 };
 
+/*
+ * Epoch validity floor shared by producer and consumer of bac_time_msg: the
+ * MCU time server rejects any epoch below this (a corrupt or zeroed packet
+ * must not set the RTC to a nonsense past date), and the SBC skips sending
+ * time while its own clock is still below it (i.e. not yet NTP/GNSS-set).
+ * Floor only, no upper bound: real time is always after this, and not capping
+ * the future avoids artificially limiting a long mission clock.
+ */
+#define BAC_TIME_EPOCH_MIN 1704067200U /* 2024-01-01T00:00:00Z */
+
 /* ------------------------------------------------------------------ */
 /*  Power alert (BAC_PORT_PWR_ALERT — 10 bytes)                       */
 /* ------------------------------------------------------------------ */

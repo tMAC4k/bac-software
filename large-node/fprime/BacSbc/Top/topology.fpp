@@ -34,6 +34,7 @@ module BacSbc {
     instance cmdSeq
     instance camCapture
     instance cspBridge
+    instance cspInterface
     instance hkCollector
     instance i2cDriver
 
@@ -141,6 +142,12 @@ module BacSbc {
       hkCollector.i2cWriteRead -> i2cDriver.writeRead
       hkCollector.i2cWrite -> i2cDriver.write
       hkCollector.i2cRead -> i2cDriver.read
+
+      # CspBridge talks to the CAN bus through the Roci.CspInterface driver:
+      # sends and transactions go down, received packets come back up.
+      cspBridge.cspSend -> cspInterface.cspSend
+      cspBridge.cspTransact -> cspInterface.cspTransact
+      cspInterface.cspRecv -> cspBridge.cspRecv
     }
 
   }
