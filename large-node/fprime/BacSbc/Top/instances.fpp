@@ -80,6 +80,8 @@ module BacSbc {
 
   instance comDriver: Drv.TcpClient base id 0x10014000
 
+  instance cspInterface: Roci.CspInterface base id 0x10016000
+
   instance i2cDriver: Drv.LinuxI2cDriver base id 0x10015000 \
   {
     phase Fpp.ToCpp.Phases.configComponents """

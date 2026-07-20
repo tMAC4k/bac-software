@@ -78,7 +78,7 @@ void setupTopology(const TopologyState& state) {
         comDriver.start(name, COMM_PRIORITY, Default::STACK_SIZE);
     }
 
-    cspBridge.configure(state.canInterface);
+    cspInterface.configure(state.canInterface);
     camCapture.configure(state.imageStorageDir);
     // i2cDriver.open() runs in the configComponents phase (see Top/instances.fpp).
 }
