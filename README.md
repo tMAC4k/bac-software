@@ -75,18 +75,24 @@ The node classes are kept in one repository because:
 MCU firmware running Zephyr RTOS on STM32F405. Communicates over CAN 2.0B
 using libcsp (CubeSat Space Protocol). Built with West + CMake. Includes the
 custom **EPS Main Board** target (`boards/bac/eps_stm32f405`) and its EPS node
-application (CSP address 4, heartbeat to the SBC, housekeeping responder,
-external watchdog kick, FDIR alerts).
+application (CSP address 4): power-rail control with PGOOD-gated power-up,
+BQ25306 charger control, NOMINAL/SAFE mode with autonomous FDIR recovery,
+telecommands and parameter read, RTC time distribution, housekeeping,
+external watchdog kick, and a bench interface (Zephyr shell plus CSP-over-UART)
+for operating the board without CAN.
 
 ### [large-node/](large-node/)
 SBC software running NASA F Prime (v4.1.1) on a minimal Yocto Linux image for
-the Raspberry Pi CM5 carrier board. Receives CSP messages from the MCUs via an
-MCP251863 SPI-to-CAN controller and bridges them into the F Prime component
-graph through a custom `CspBridge` component. Includes integrated ground
-station support via fprime-gds. *(In progress: the systemd image boots
-standalone on the CM5 from eMMC, WiFi associates, and F Prime autostarts and
-links to the GDS with live telemetry. CAN, camera and sensors are the remaining
-items, tracked under the CM5-FPrime milestone. See [large-node/README.md](large-node/README.md).)*
+the Raspberry Pi CM5 carrier board. Talks to the CAN bus through the
+`Roci.CspInterface` transport driver (libcsp over an MCP251863 SPI-to-CAN
+controller); the `CspBridge` component decodes incoming housekeeping,
+heartbeats and alerts, and sends telecommands, time, SYNC and parameter reads
+down to the MCU nodes. `HkCollector` reads the carrier's local I2C sensors.
+Integrated ground station support via fprime-gds. The systemd image boots
+standalone on the CM5 from eMMC, updates over the air via RAUC, and the flight
+software has unit tests on the native target. Remaining: the `CamCapture`
+libcamera pipeline, and `can0` bring-up on the real BAC carrier (the stock IO
+board has no CAN controller). See [large-node/README.md](large-node/README.md).
 
 ### [shared/](shared/)
 The contract between nodes: CSP port assignments, node ID allocations, and
@@ -104,11 +110,12 @@ Contribution workflow and branch policy.
 
 ## Project Status
 
-The flight software is currently in PoC validation phase.
+The flight software is in active development, moving from proof of concept to
+bench validation on the Dev Kit hardware.
 
-- Communication protocol decided: **Hybrid CSP + SpaceCAN services** (see [TN-001](small-node/docs/BAC-FSW-TN-001.md)).
-- MCU firmware: CSP over CAN PoC on STM32F405 (see [TP-001](small-node/docs/BAC-FSW-TP-001.md)), with a custom EPS Main Board (`eps_stm32f405`) and EPS node application in progress.
-- SBC software: NASA F Prime on a systemd Yocto image, booting standalone on the Raspberry Pi CM5 (eMMC) with WiFi and a live GDS link; CAN, camera and sensors in progress (CM5-FPrime milestone).
+- Communication protocol: CSP over redundant CAN, with a BAC-defined service set (heartbeat, housekeeping, time, telecommands, parameters, SYNC, alerts) on top (see [TN-001](small-node/docs/BAC-FSW-TN-001.md)).
+- MCU firmware: the EPS node application is code-complete on the custom EPS Main Board (`eps_stm32f405`) and boots on v2r3 hardware; bench validation of the power, safe-mode, RTC and command paths is in progress (issue #96).
+- SBC software: NASA F Prime on a systemd Yocto image, booting standalone on the Raspberry Pi CM5 (eMMC) with WiFi, a live GDS link, and RAUC over-the-air updates. The MCU uplink and housekeeping paths are implemented and unit-tested; `can0` and `CamCapture` are the remaining bring-up items.
 - No stable flight release yet.
 - Interfaces and internal APIs are subject to change.
 
