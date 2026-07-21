@@ -9,9 +9,15 @@ The CM5 image builds and runs on hardware. The F Prime flight software is
 cross-compiled for aarch64, packaged into a **systemd Yocto image**, and boots
 **standalone from the CM5 eMMC** (no USB stick): WiFi associates, `bac-sbc`
 autostarts via systemd and connects to the ground data system (GDS) with live
-telemetry. Real CAN (libcsp SocketCAN) is compiled into the binary. Remaining
-items: bringing up the `can0` interface, and the camera / I2C sensor
-components. Tracked under the **CM5-FPrime** milestone.
+telemetry. The image updates over the air with **RAUC** A/B slots.
+
+CAN transport (libcsp SocketCAN) lives in the `Roci.CspInterface` driver. On
+top of it, `CspBridge` decodes MCU housekeeping, heartbeats and alerts and
+sends telecommands, time, SYNC and parameter reads down to the nodes;
+`HkCollector` reads the carrier's local I2C sensors (INA260, BNO086). The
+components have unit tests on the native target. Remaining items: `can0`
+bring-up on the real BAC carrier (the stock CM4 IO board has no MCP251863), and
+the `CamCapture` libcamera pipeline.
 
 Earlier milestone: native x86 build + fprime-gds integration validated
 (12/12 command tests). Hardware-dependent code compiles in stub mode natively.
@@ -29,7 +35,8 @@ Earlier milestone: native x86 build + fprime-gds integration validated
 ```mermaid
 graph TD
     subgraph COMPONENTS["F PRIME COMPONENTS"]
-        CSP["CspBridge<br>CSP ↔ F' ports"]
+        CSPI["Roci.CspInterface<br>CSP transport driver"]
+        CSP["CspBridge<br>protocol logic"]
         HK["HkCollector<br>Housekeeping"]
         CAM["CamCapture<br>Camera"]
         CMD["CommandDispatcher"]
@@ -63,7 +70,8 @@ graph TD
     RG1 --> HK
     RG01 --> CAM
     FRAMER --> GDS
-    CSP --> SOCK
+    CSP <--> CSPI
+    CSPI --> SOCK
     CAM --> LCAM
     HK --> I2CD
     SOCK --> CAN
@@ -84,7 +92,7 @@ graph LR
     MCU2["STM32<br>MCU-2"]
     TCAN["CAN Bus<br>500 kbps"]
     MCP["MCP251863<br>SPI CAN"]
-    LIBCSP["libcsp<br>SocketCAN"]
+    CSPI["Roci.CspInterface<br>libcsp / SocketCAN"]
     BRIDGE["CspBridge"]
     FPRIME["F Prime<br>Components"]
     HKAPP["HkCollector"]
@@ -94,7 +102,8 @@ graph LR
 
     MCU1 -->|CSP| TCAN
     MCU2 -->|CSP| TCAN
-    TCAN --> MCP --> LIBCSP --> BRIDGE
+    TCAN --> MCP --> CSPI
+    CSPI <-->|ports| BRIDGE
     BRIDGE --> FPRIME
     FPRIME --> HKAPP
     FPRIME --> CAMAPP
@@ -127,7 +136,8 @@ large-node/
 │   │   └── fprime/              NASA F Prime v4.1.1 (submodule)
 │   └── BacSbc/
 │       ├── Components/
-│       │   ├── CspBridge/       CSP ↔ F Prime bridge (libcsp + SocketCAN)
+│       │   ├── CspInterface/    CSP transport driver (libcsp + SocketCAN)
+│       │   ├── CspBridge/       CSP protocol logic (decode + MCU uplink)
 │       │   ├── HkCollector/     Housekeeping (I2C: INA260 x2, BNO086)
 │       │   └── CamCapture/      Camera capture (libcamera CSI)
 │       └── Top/                 Topology (instances, connections, defs)
@@ -195,8 +205,9 @@ cross-compile (step 1) must run before the image build (step 2).
 
 | Component | Priority | Purpose |
 |-----------|----------|---------|
-| `CspBridge` | 40 | Bridges CSP packets (MCU ↔ F') via libcsp/SocketCAN |
-| `HkCollector` | 50 | Collects HK from MCU nodes + local I2C sensors |
+| `Roci.CspInterface` | passive | CSP transport driver (libcsp + SocketCAN), served over ports |
+| `CspBridge` | 40 | CSP protocol logic: decode MCU housekeeping/heartbeat/alerts, send telecommands/time/SYNC/parameters |
+| `HkCollector` | 50 | Collects HK from local I2C sensors (INA260, BNO086) |
 | `CamCapture` | 90 | Captures images from dual CSI cameras |
 
 ### Framework Components (via F Prime v4 Subtopologies)
@@ -213,7 +224,9 @@ cross-compile (step 1) must run before the image build (step 2).
 2. ~~Native build + fprime-gds~~: complete (12/12 command tests passing)
 3. ~~CspBridge with libcsp/SocketCAN~~: complete (statically linked, aarch64) (#64)
 4. ~~Yocto image + boot on CM5~~: complete (systemd, WiFi, eMMC standalone, GDS link) (#65–#70)
-5. **CAN interface bring-up**: `can0` via the MCP251863 SPI overlay (#71)
-6. **End-to-end test**: STM32 MCU ↔ CAN ↔ CM5 SBC
-7. **HkCollector integration**: I2C sensors BNO055/INA2xx (#73)
-8. **CamCapture integration**: CSI cameras via libcamera (#72)
+5. ~~RAUC A/B over-the-air updates~~: complete (firmware/tryboot backend) (#84)
+6. ~~HkCollector integration~~: complete (local I2C sensors INA260 + BNO086) (#88, #93)
+7. ~~MCU uplink + CspInterface driver~~: complete (telecommands, time, SYNC, parameters; unit-tested) (#107, #109)
+8. **CAN interface bring-up**: `can0` via the MCP251863 SPI overlay, on the real BAC carrier (#71)
+9. **End-to-end test**: STM32 MCU ↔ CAN ↔ CM5 SBC (issue #96 bench)
+10. **CamCapture integration**: CSI cameras via libcamera (#72)
