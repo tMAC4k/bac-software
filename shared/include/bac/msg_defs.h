@@ -204,6 +204,8 @@ struct __attribute__((packed)) bac_fdir_alert {
 	uint32_t context;      /**< Error-specific context value              */
 };
 
+static_assert(sizeof(struct bac_fdir_alert) == 12, "bac_fdir_alert must be exactly 12 bytes (SBC/MCU wire format)");
+
 /* ------------------------------------------------------------------ */
 /*  Time distribution (BAC_PORT_TIME — 10 bytes)                      */
 /* ------------------------------------------------------------------ */
@@ -219,6 +221,8 @@ struct __attribute__((packed)) bac_time_msg {
 	uint8_t  source;       /**< Time source (enum bac_time_source)        */
 	uint8_t  accuracy;     /**< Estimated accuracy class (0 = best)       */
 };
+
+static_assert(sizeof(struct bac_time_msg) == 10, "bac_time_msg must be exactly 10 bytes (SBC/MCU wire format)");
 
 /*
  * Epoch validity floor shared by producer and consumer of bac_time_msg: the
@@ -246,6 +250,8 @@ struct __attribute__((packed)) bac_pwr_alert {
 	uint16_t threshold_mV; /**< Configured threshold in millivolts         */
 	uint32_t timestamp_s;  /**< Seconds since boot                        */
 };
+
+static_assert(sizeof(struct bac_pwr_alert) == 10, "bac_pwr_alert must be exactly 10 bytes (SBC/MCU wire format)");
 
 /* ------------------------------------------------------------------ */
 /*  Telecommand (BAC_PORT_CMD — 20 bytes)                             */
