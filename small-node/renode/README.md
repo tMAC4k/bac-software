@@ -46,7 +46,7 @@ small-node/renode/tools/build-renode-images.sh
 ```bash
 # Terminal 1 — Renode (stays running with interactive monitor)
 cd small-node
-~/.local/renode/renode --console --disable-xwt --plain \
+renode --console --disable-xwt --plain \
     renode/scripts/dual-node-headless.resc
 # Type 'start' in the Renode monitor
 
@@ -57,7 +57,8 @@ nc localhost 3457
 nc localhost 3458
 ```
 
-The simulation takes ~3–4 minutes wall time for 16 virtual seconds.
+On the current Linux development machine, the automated T1 run takes about
+15 seconds wall time. Interactive timing depends on logging and host load.
 
 ### GUI simulation
 
@@ -66,6 +67,46 @@ cd small-node
 renode renode/scripts/dual-node.resc
 # (monitor) start
 ```
+
+### GUI simulation over VS Code Remote SSH
+
+For a headless Linux host, the repository can run Renode in a private virtual
+Xorg desktop and expose that desktop through noVNC. The VNC and HTTP listeners
+bind to loopback only; VS Code forwards the web port through the authenticated
+SSH connection.
+
+From the repository root:
+
+```bash
+# First start installs user-local GUI dependencies without sudo, starts the
+# virtual desktop, launches the dual-node simulation, and starts noVNC.
+small-node/renode/tools/renode-gui-web.sh start
+
+# Inspect or stop the managed processes.
+small-node/renode/tools/renode-gui-web.sh status
+small-node/renode/tools/renode-gui-web.sh stop
+```
+
+Open the forwarded URL printed by `status`:
+
+```text
+http://127.0.0.1:6080/vnc.html?autoconnect=1&resize=scale
+```
+
+The workspace marks port 6080 for automatic forwarding and browser opening.
+The same commands are available from **Terminal → Run Task** as `Renode GUI:
+Start`, `Renode GUI: Status`, and `Renode GUI: Stop`.
+
+To use another Renode script, pass its path to `start` or `restart`:
+
+```bash
+small-node/renode/tools/renode-gui-web.sh restart \
+    renode/scripts/dual-node-socketcan.resc
+```
+
+Runtime logs are stored under `$XDG_RUNTIME_DIR/bac-renode-gui`. The native
+dependencies are unpacked under `$XDG_DATA_HOME/bac-renode-gui` (or
+`~/.local/share/bac-renode-gui`) and do not modify system packages.
 
 ### EPS Main Board bring-up
 
@@ -91,6 +132,90 @@ nominal trace the PGOOD pins can be forced high in the Renode monitor
 with `sysbus.gpioPortC WritePin 1 true; sysbus.gpioPortC WritePin 2 true`
 before `start`.
 
+### EPS to F Prime integration over SocketCAN
+
+The simulation-specific EPS overlay disables the unmodelled STM32 USB CDC
+console and routes logging/shell traffic to UART4. It does not change the
+physical-board firmware configuration.
+
+Build the operational EPS image from the repository root:
+
+```bash
+export ZEPHYR_SDK_INSTALL_DIR="$HOME/.local/opt/zephyr-sdk-0.17.4"
+.venv/bin/west build -p always -b eps_stm32f405 small-node/app \
+    -d small-node/app/build_eps_renode -- \
+    -DOVERLAY_CONFIG='eps_node.conf;eps_renode.conf' \
+    -DDTC_OVERLAY_FILE=eps_renode.overlay \
+    -DPython3_EXECUTABLE="$PWD/.venv/bin/python"
+```
+
+With `vcan0` up, use three terminals:
+
+```bash
+# Terminal 1: native GDS with the native build dictionary
+cd large-node/fprime/BacSbc
+../fprime-venv/bin/fprime-gds --no-app --gui-addr 127.0.0.1 \
+    --dictionary ../build-artifacts/Linux/BacSbc/dict/BacSbcTopologyDictionary.json \
+    --communication-selection ip --ip-address 0.0.0.0 --ip-port 50000
+```
+
+```bash
+# Terminal 2: F Prime SBC process, CSP node 1
+large-node/fprime/build-fprime-linux-csp/bin/Linux/BacSbc \
+    -a 127.0.0.1 -p 50000 -c vcan0
+```
+
+```bash
+# Terminal 3: simulated EPS, CSP node 4
+cd small-node
+renode --console --disable-xwt --plain \
+    renode/scripts/eps-fprime-socketcan.resc
+```
+
+Open `http://127.0.0.1:5000`. The expected bridge telemetry is
+`lastRxNode=4`, `aliveNodes=0x10`, a rising `rxCount`, and updated `epsHk`.
+In another terminal, connect `nc localhost 3459`, then type `start` at the
+Renode prompt to capture the complete UART4 boot log. CSP tracing is enabled
+in this simulation build: `INP` and
+`OUT` lines show source/destination nodes and ports, while the service log that
+follows shows the decoded command or request. Off-board EPS sensors and PGOOD
+inputs are not modelled, so sensor values are placeholders and the EPS will
+autonomously enter SAFE mode; CSP heartbeat and HK transport remain live.
+
+#### Combined SBC/EPS GUI over VS Code Remote SSH
+
+The complete integration can also be started as one managed GUI stack. It
+provides two SSH-forwarded browser interfaces:
+
+- `http://127.0.0.1:5000` — F Prime GDS for SBC commands, events, and telemetry.
+- `http://127.0.0.1:6080/vnc.html?autoconnect=1&resize=scale` — Renode Monitor
+  and the simulated EPS UART4 analyzer.
+
+Because `vcan0` is a kernel network interface, create it once after each host
+boot (or run the VS Code task `SBC EPS GUI: Setup vcan0 (sudo)`):
+
+```bash
+sudo small-node/renode/tools/setup-vcan.sh vcan0
+```
+
+Then start, inspect, or stop the complete stack from the repository root:
+
+```bash
+small-node/renode/tools/sbc-eps-gui.sh start
+small-node/renode/tools/sbc-eps-gui.sh status
+small-node/renode/tools/sbc-eps-gui.sh stop
+```
+
+The same operations are available under **Terminal → Run Task** as `SBC EPS
+GUI: Start`, `SBC EPS GUI: Status`, and `SBC EPS GUI: Stop`. The start command
+launches the virtual desktop, F Prime GDS, the native `BacSbc` process (CSP
+node 1), and the Renode EPS simulation (CSP node 4). The Renode GUI variant is
+`scripts/eps-fprime-socketcan-gui.resc`; it connects CAN1 to `vcan0` while
+rendering UART4 in noVNC.
+
+Integration logs are stored under `$XDG_RUNTIME_DIR/bac-sbc-eps-gui`, and the
+virtual-desktop logs remain under `$XDG_RUNTIME_DIR/bac-renode-gui`.
+
 ### Automated tests
 
 ```bash
@@ -114,12 +239,14 @@ renode/
 ├── peripherals/
 │   └── BacStmCan.cs                   Repository-local STMCAN compatibility wrapper
 ├── platforms/
+│   ├── bac_stmcan.repl               Replaces CAN1 with the compatibility model
 │   ├── micromod_stm32f405.repl       Extends stm32f4.repl (CCM RAM, Cortex-M4F, 168 MHz)
-│   ├── eps_stm32f405.repl            Extends stm32f4.repl (CCM RAM, Cortex-M4F, 72 MHz)
-│   └── bac_stmcan.repl               Replaces CAN1 with BacStmCan
+│   └── eps_stm32f405.repl            Extends stm32f4.repl (CCM RAM, Cortex-M4F, 72 MHz)
 ├── scripts/
 │   ├── single-node.resc              1 MCU (MicroMod) — debug and unit testing
 │   ├── single-node-eps.resc          1 MCU (EPS Main Board v2r3) — EPS node app
+│   ├── eps-fprime-socketcan.resc      EPS node 4 ↔ native F Prime node 1 via vcan0
+│   ├── eps-fprime-socketcan-gui.resc  Same integration with UART4 GUI analyzer
 │   ├── dual-node.resc                2 MCUs via virtual CAN bus (GUI mode)
 │   ├── dual-node-headless.resc       2 MCUs headless — UART via TCP sockets
 │   └── dual-node-socketcan.resc      2 MCUs + SocketCAN bridge to host
@@ -147,8 +274,8 @@ renode/
 
 The headless script uses `--console --disable-xwt --plain` to run Renode
 without a GUI.  UART output is available via TCP sockets (`nc localhost 3457`
-for MCU-1, `nc localhost 3458` for MCU-2).  CAN debug logs appear in the Renode
-console (Terminal 1).
+for MCU-1, `nc localhost 3458` for MCU-2). Enable peripheral debug logging in
+the monitor with `logLevel -1 sysbus.can1` when needed.
 
 Diagnostic macros are available in the Renode monitor:
 
@@ -265,10 +392,9 @@ Related upstream model discussions include
 wrapper can be removed once upstream STMCAN handles both compatibility cases.
 
 ## Limitations
-
 - Not cycle-accurate — functional emulation only
 - CAN error injection (BUS_OFF) depends on STMCAN model completeness
-- Virtual time != wall clock — ~10-15x slower (16 s virtual ≈ 200 s wall)
+- Virtual time != wall clock; performance depends on logging and host load
 - SocketCAN bridge requires Linux `vcan` kernel module (not available in stock WSL2)
 - picolibc module required (`CONFIG_PICOLIBC_USE_MODULE=y`) due to SDK 0.17.0 missing `struct itimerspec`
 - WSL2 NTFS (drvfs) file stability — files on `/mnt/` may occasionally disappear; prefer native Linux filesystem for scripts

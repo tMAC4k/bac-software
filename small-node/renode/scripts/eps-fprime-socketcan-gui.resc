@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# BAC CubeSat — simulated EPS connected to the native F' SBC over SocketCAN.
+# GUI variant for the virtual Xorg/noVNC desktop.
+#
+# Usage (from small-node/):
+#   renode renode/scripts/eps-fprime-socketcan-gui.resc
+#   (monitor) start
+
+using sysbus
+
+include @renode/peripherals/BacStmCan.cs
+
+$bin       ?= @app/build_eps_renode/zephyr/zephyr.elf
+$platform  ?= @renode/platforms/eps_stm32f405.repl
+$fixed_can ?= @renode/platforms/bac_stmcan.repl
+$vcan      ?= "vcan0"
+
+emulation CreateCANHub "canHub"
+
+mach create "eps"
+machine LoadPlatformDescription $platform
+sysbus Unregister sysbus.can1
+machine LoadPlatformDescription $fixed_can
+sysbus LoadELF $bin
+connector Connect sysbus.can1 canHub
+cpu PerformanceInMips 72
+
+# UART4 is the EPS J803 debug console. In this GUI variant it is rendered in
+# the virtual desktop instead of being exposed as a raw TCP terminal.
+showAnalyzer uart4
+
+# Attach the host-side SocketCAN endpoint to the same virtual CAN bus.
+machine CreateSocketCANBridge "socketcan" $vcan
+connector Connect socketcan canHub
+
+emulation SetGlobalQuantum "0.000025"
+
+echo ""
+echo "=== BAC CubeSat — EPS to F Prime GUI integration ==="
+echo "  EPS:       CSP node 4"
+echo "  SBC:       CSP node 1 on host vcan0"
+echo "  EPS UART:  virtual desktop analyzer"
+echo "  CAN:       Renode CANHub <-> SocketCAN vcan0"
+echo ""
+echo "Type 'start' to begin the simulation."
+echo ""

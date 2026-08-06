@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# BAC CubeSat — simulated EPS connected to the native F' SBC over SocketCAN.
+#
+# Usage (from small-node/):
+#   renode --console --disable-xwt --plain \
+#       renode/scripts/eps-fprime-socketcan.resc
+#   (monitor) start
+#
+# EPS UART is exposed at: nc localhost 3459
+# Host CAN interface:     vcan0
+
+using sysbus
+
+include @renode/peripherals/BacStmCan.cs
+
+$bin       ?= @app/build_eps_renode/zephyr/zephyr.elf
+$platform  ?= @renode/platforms/eps_stm32f405.repl
+$fixed_can ?= @renode/platforms/bac_stmcan.repl
+$vcan      ?= "vcan0"
+
+emulation CreateCANHub "canHub"
+
+mach create "eps"
+machine LoadPlatformDescription $platform
+sysbus Unregister sysbus.can1
+machine LoadPlatformDescription $fixed_can
+sysbus LoadELF $bin
+connector Connect sysbus.can1 canHub
+cpu PerformanceInMips 72
+
+# EPS firmware uses USB CDC for its primary shell. UART4 is the J803 debug
+# header and is still useful when a build routes logging there.
+# Raw socket mode keeps the documented `nc localhost 3459` viewer free of
+# Telnet negotiation bytes.
+emulation CreateServerSocketTerminal 3459 "eps_uart" false
+connector Connect sysbus.uart4 eps_uart
+
+# Attach the host-side SocketCAN endpoint to the same virtual CAN bus.
+machine CreateSocketCANBridge "socketcan" $vcan
+connector Connect socketcan canHub
+
+emulation SetGlobalQuantum "0.000025"
+
+echo ""
+echo "=== BAC CubeSat — EPS to F Prime integration ==="
+echo "  EPS:       CSP node 4"
+echo "  SBC:       CSP node 1 on host vcan0"
+echo "  EPS UART:  nc localhost 3459"
+echo ""
+echo "Type 'start' to begin the simulation."
+echo ""

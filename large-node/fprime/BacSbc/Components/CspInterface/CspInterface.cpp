@@ -50,13 +50,10 @@ void CspInterface ::configure(const char* canInterface) {
         this->log_WARNING_HI_TRANSPORT_ERROR(Fw::String("Failed to open SocketCAN interface"));
         return;
     }
-    if (canIface == nullptr) {
-        this->log_WARNING_HI_TRANSPORT_ERROR(Fw::String("SocketCAN returned no CSP interface"));
-        return;
-    }
-
-    // Adding an interface does not add a route. Mark this single flight CAN
-    // interface as the default so locally generated traffic reaches the MCUs.
+    // libcsp does not automatically make newly-added interfaces routable.
+    // Without a default interface, inbound SocketCAN packets work but locally
+    // generated packets are dropped by csp_send() because no route is found.
+    FW_ASSERT(canIface != nullptr);
     canIface->is_default = 1;
 
     m_cspInitialized = true;

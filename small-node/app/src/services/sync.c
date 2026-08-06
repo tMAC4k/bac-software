@@ -55,7 +55,11 @@ static void sync_task(void *p1, void *p2, void *p3)
 
 		/* Emit a fresh, time-aligned HK snapshot in response to the sync. */
 		bac_hk_publish_now();
+#if defined(CONFIG_BAC_CSP_TRACE)
+		LOG_INF("sync received -> HK snapshot published");
+#else
 		LOG_DBG("sync received -> HK snapshot published");
+#endif
 	}
 }
 

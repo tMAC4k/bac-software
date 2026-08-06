@@ -90,6 +90,17 @@ obj*/
 # F Prime build/GDS logs
 large-node/fprime/logs/
 
+# Renode Robot Framework output
+/log.html
+/report.html
+/robot_output.xml
+/logs/
+/small-node/log.html
+/small-node/report.html
+/small-node/robot_output.xml
+/small-node/logs/
+/small-node/snapshots/
+
 # -----------------------------------------------------------------------------
 # Rust
 # -----------------------------------------------------------------------------

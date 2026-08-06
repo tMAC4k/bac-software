@@ -7,8 +7,13 @@
 #include <zephyr/devicetree.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/sys/atomic.h>
+#if defined(CONFIG_BAC_CSP_TRACE)
+#include <stdarg.h>
+#include <zephyr/sys/printk.h>
+#endif
 
 #include <csp/csp.h>
+#include <csp/csp_debug.h>
 #include <csp/drivers/can_zephyr.h>
 #if defined(CONFIG_BAC_CSP_UART)
 #include <csp/drivers/usart.h>
@@ -25,6 +30,20 @@ static struct k_thread router_thread;
 /* Primary CAN interface (the chosen zephyr,canbus); kept for runtime stats
  * and, on boards with a redundant bus, for failover. */
 static csp_iface_t *g_can_iface;
+
+#if defined(CONFIG_BAC_CSP_TRACE)
+/* libcsp enables its packet trace code for Zephyr, but deliberately supplies
+ * an empty weak print backend. Override it in trace builds so the INP/OUT
+ * lines reach the board console (UART4 in the Renode EPS overlay). */
+void csp_print_func(const char *fmt, ...)
+{
+	va_list args;
+
+	va_start(args, fmt);
+	vprintk(fmt, args);
+	va_end(args);
+}
+#endif
 
 /*
  * Redundant CAN failover. The EPS node app (the only build with a second
@@ -65,6 +84,10 @@ int bac_csp_init(void)
 	LOG_INF("Initializing CSP — node address %d", CONFIG_BAC_NODE_ADDRESS);
 
 	csp_init();
+#if defined(CONFIG_BAC_CSP_TRACE)
+	csp_dbg_packet_print = 1U;
+	LOG_INF("CSP packet trace enabled (INP/OUT on console)");
+#endif
 
 	/* Open CAN interface via Zephyr CAN driver.
 	 * Filter: accept packets addressed to this node only.

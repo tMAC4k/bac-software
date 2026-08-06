@@ -107,7 +107,7 @@ int main(void)
 	/* LED blink thread started automatically by K_THREAD_DEFINE */
 
 	/* T1 uses raw CAN — no CSP init needed */
-#ifdef CONFIG_LIBCSP
+#if defined(CONFIG_LIBCSP) && !defined(CONFIG_BAC_TEST_T1)
 	int ret = bac_csp_init();
 	if (ret != 0) {
 		LOG_ERR("CSP init failed: %d — aborting", ret);

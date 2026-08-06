@@ -68,6 +68,16 @@ config BAC_NODE_EPS
 
 endchoice
 
+config BAC_CSP_TRACE
+	bool "Trace CSP packets on the console"
+	depends on LIBCSP
+	default n
+	help
+	  Print one line for every incoming and outgoing CSP packet, including
+	  source and destination node, ports, flags, size, and interface. This is
+	  intended for simulation and bench debugging; leave it disabled in
+	  flight builds because packet tracing is noisy and adds UART overhead.
+
 config BAC_NODE_ADDRESS
 	int "CSP node address"
 	default 2

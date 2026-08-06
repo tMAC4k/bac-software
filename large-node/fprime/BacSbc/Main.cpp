@@ -22,7 +22,12 @@
  * @param app: name of application
  */
 void print_usage(const char* app) {
-    (void)printf("Usage: ./%s [options]\n-a\thostname/IP address\n-p\tport_number\n", app);
+    (void)printf(
+        "Usage: ./%s [options]\n"
+        "-a\thostname/IP address\n"
+        "-p\tport_number\n"
+        "-c\tSocketCAN interface (default: can0)\n",
+        app);
 }
 
 /**
@@ -55,7 +60,8 @@ int main(int argc, char* argv[]) {
     Os::init();
 
     // Loop while reading the getopt supplied options
-    while ((option = getopt(argc, argv, "hp:a:")) != -1) {
+    const CHAR* can_interface = "can0";
+    while ((option = getopt(argc, argv, "hc:p:a:")) != -1) {
         switch (option) {
             // Handle the -a argument for address/hostname
             case 'a':
@@ -64,6 +70,10 @@ int main(int argc, char* argv[]) {
             // Handle the -p port number argument
             case 'p':
                 port_number = static_cast<U16>(atoi(optarg));
+                break;
+            // Handle the SocketCAN interface name
+            case 'c':
+                can_interface = optarg;
                 break;
             // Cascade intended: help output
             case 'h':
@@ -79,6 +89,7 @@ int main(int argc, char* argv[]) {
     BacSbc::TopologyState inputs;
     inputs.hostname = hostname;
     inputs.port = port_number;
+    inputs.canInterface = can_interface;
 
     // Setup program shutdown via Ctrl-C
     signal(SIGINT, signalHandler);

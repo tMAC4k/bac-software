@@ -1,0 +1,47 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Renode GUI: Start",
+            "type": "shell",
+            "command": "${workspaceFolder}/small-node/renode/tools/renode-gui-web.sh start",
+            "problemMatcher": []
+        },
+        {
+            "label": "Renode GUI: Status",
+            "type": "shell",
+            "command": "${workspaceFolder}/small-node/renode/tools/renode-gui-web.sh status",
+            "problemMatcher": []
+        },
+        {
+            "label": "Renode GUI: Stop",
+            "type": "shell",
+            "command": "${workspaceFolder}/small-node/renode/tools/renode-gui-web.sh stop",
+            "problemMatcher": []
+        },
+        {
+            "label": "SBC EPS GUI: Setup vcan0 (sudo)",
+            "type": "shell",
+            "command": "sudo ${workspaceFolder}/small-node/renode/tools/setup-vcan.sh vcan0",
+            "problemMatcher": []
+        },
+        {
+            "label": "SBC EPS GUI: Start",
+            "type": "shell",
+            "command": "${workspaceFolder}/small-node/renode/tools/sbc-eps-gui.sh start",
+            "problemMatcher": []
+        },
+        {
+            "label": "SBC EPS GUI: Status",
+            "type": "shell",
+            "command": "${workspaceFolder}/small-node/renode/tools/sbc-eps-gui.sh status",
+            "problemMatcher": []
+        },
+        {
+            "label": "SBC EPS GUI: Stop",
+            "type": "shell",
+            "command": "${workspaceFolder}/small-node/renode/tools/sbc-eps-gui.sh stop",
+            "problemMatcher": []
+        }
+    ]
+}

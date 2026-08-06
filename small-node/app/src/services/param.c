@@ -109,6 +109,10 @@ static void param_task(void *p1, void *p2, void *p3)
 			resp.param_id = req->param_id;
 			resp.status = status;
 			resp.value = (status == 0) ? value : 0;
+#if defined(CONFIG_BAC_CSP_TRACE)
+			LOG_INF("param read id=0x%04x -> status %d value %d", req->param_id, status,
+				resp.value);
+#endif
 		} else {
 			/* Malformed request: distinct from -ENOENT (unknown param) so
 			 * the caller can tell a short packet from a bad id. */
