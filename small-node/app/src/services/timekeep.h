@@ -7,8 +7,8 @@
 #include <stdint.h>
 
 /**
- * EPS timekeeping: the STM32 RTC (LSE-backed, held by the RTC backup battery)
- * plus a time-distribution listener on BAC_PORT_TIME.
+ * MCU timekeeping: the STM32 RTC plus a time-distribution listener on
+ * BAC_PORT_TIME. Boards with RTC backup power retain the value across resets.
  *
  * When CONFIG_BAC_TIME is disabled the helpers resolve to no-ops so callers
  * (e.g. the HK builder, shared with non-EPS test builds) need no #ifdef guard.

@@ -66,6 +66,22 @@ config BAC_NODE_EPS
 	  publishing and EPS_OK / FDIR triggers land in follow-up PRs
 	  (#56 and #57).
 
+config ROCI_NODE_MCU1
+	bool "MCU-1 radio-node skeleton"
+	depends on LIBCSP
+	help
+	  Run the MCU-1 application at CSP address 2. The initial skeleton starts
+	  heartbeat, housekeeping, time, SYNC, and command services. It accepts
+	  common NOP and reboot commands; LoRa and GNSS handlers are added later.
+
+config ROCI_NODE_MCU2
+	bool "MCU-2 radio-node skeleton"
+	depends on LIBCSP
+	help
+	  Run the MCU-2 application at CSP address 3. The initial skeleton starts
+	  heartbeat, housekeeping, time, SYNC, and command services. It accepts
+	  common NOP and reboot commands; NTN/nRF9151 handlers are added later.
+
 endchoice
 
 config BAC_CSP_TRACE
@@ -77,6 +93,16 @@ config BAC_CSP_TRACE
 	  source and destination node, ports, flags, size, and interface. This is
 	  intended for simulation and bench debugging; leave it disabled in
 	  flight builds because packet tracing is noisy and adds UART overhead.
+
+config BAC_CSP_ROUTER_STACK_SIZE
+	int "CSP router thread stack size"
+	default 2048 if BAC_CSP_TRACE
+	default 1024
+	range 1024 4096
+	help
+	  Stack reserved for csp_route_work(). Packet trace builds need additional
+	  space because packet formatting runs in the router thread before the
+	  reconstructed packet is dispatched.
 
 config BAC_NODE_ADDRESS
 	int "CSP node address"

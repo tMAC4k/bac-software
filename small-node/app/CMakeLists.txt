@@ -70,3 +70,20 @@ target_sources_ifdef(CONFIG_BAC_NODE_EPS app PRIVATE
     src/services/sync.c
     src/services/param.c
 )
+
+# ── MCU radio-node skeletons ───────────────────────────────────────
+target_sources_ifdef(CONFIG_ROCI_NODE_MCU1 app PRIVATE
+    src/mcu1_node.c
+    src/services/heartbeat.c
+    src/services/hk.c
+    src/services/command.c
+    src/services/sync.c
+)
+
+target_sources_ifdef(CONFIG_ROCI_NODE_MCU2 app PRIVATE
+    src/mcu2_node.c
+    src/services/heartbeat.c
+    src/services/hk.c
+    src/services/command.c
+    src/services/sync.c
+)

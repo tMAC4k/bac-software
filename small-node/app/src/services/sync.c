@@ -67,5 +67,5 @@ void bac_sync_server_start(void)
 {
 	k_thread_create(&sync_thread, sync_stack, K_THREAD_STACK_SIZEOF(sync_stack), sync_task,
 			NULL, NULL, NULL, SYNC_PRIORITY, 0, K_NO_WAIT);
-	k_thread_name_set(&sync_thread, "eps_sync");
+	k_thread_name_set(&sync_thread, "sync_server");
 }

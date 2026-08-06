@@ -8,15 +8,36 @@ SMALL_NODE=$(cd -- "$SCRIPT_DIR/../.." && pwd)
 REPO_ROOT=$(cd -- "$SMALL_NODE/.." && pwd)
 GUI_MANAGER="$SCRIPT_DIR/renode-gui-web.sh"
 VCAN_IFACE=${VCAN_IFACE:-vcan0}
+GUI_VARIANT=${BAC_GUI_VARIANT:-eps}
 RUNTIME_BASE="${XDG_RUNTIME_DIR:-/tmp}"
 RUNTIME_DIR="$RUNTIME_BASE/bac-sbc-eps-gui"
 GDS_PORT=5000
 FSW_PORT=50000
-RENODE_RESC="renode/scripts/eps-fprime-socketcan-gui.resc"
 GDS="$REPO_ROOT/large-node/fprime/fprime-venv/bin/fprime-gds"
 DICTIONARY="$REPO_ROOT/large-node/fprime/build-artifacts/Linux/BacSbc/dict/BacSbcTopologyDictionary.json"
 SBC="$REPO_ROOT/large-node/fprime/build-fprime-linux-csp/bin/Linux/BacSbc"
 EPS_ELF="$SMALL_NODE/app/build_eps_renode/zephyr/zephyr.elf"
+MCU1_ELF="$SMALL_NODE/app/build_mcu1_renode/zephyr/zephyr.elf"
+MCU2_ELF="$SMALL_NODE/app/build_mcu2_renode/zephyr/zephyr.elf"
+
+case "$GUI_VARIANT" in
+    eps)
+        RENODE_RESC="renode/scripts/eps-fprime-socketcan-gui.resc"
+        STACK_LABEL="SBC/EPS"
+        CONSOLE_LABEL="EPS console"
+        REQUIRED_FIRMWARE=("$EPS_ELF")
+        ;;
+    four-node)
+        RENODE_RESC="renode/scripts/four-node-fprime-socketcan-gui.resc"
+        STACK_LABEL="SBC/four-node"
+        CONSOLE_LABEL="MCU consoles"
+        REQUIRED_FIRMWARE=("$MCU1_ELF" "$MCU2_ELF" "$EPS_ELF")
+        ;;
+    *)
+        echo "Unknown BAC_GUI_VARIANT: $GUI_VARIANT" >&2
+        exit 2
+        ;;
+esac
 
 mkdir -p "$RUNTIME_DIR"
 
@@ -51,12 +72,18 @@ stop_process() {
         return
     fi
 
-    if kill -0 "$pid" 2>/dev/null; then
-        kill -- "-$pid" 2>/dev/null || kill "$pid" 2>/dev/null || true
+    # start_process uses setsid, so PID is also the process-group ID.  Wait on
+    # the whole group: fprime-gds can exit before its communication workers,
+    # leaving those workers connected to the shared ZeroMQ endpoints.
+    if kill -0 -- "-$pid" 2>/dev/null; then
+        kill -TERM -- "-$pid" 2>/dev/null || true
         for _ in {1..25}; do
-            kill -0 "$pid" 2>/dev/null || break
+            kill -0 -- "-$pid" 2>/dev/null || break
             sleep 0.2
         done
+        kill -KILL -- "-$pid" 2>/dev/null || true
+    elif kill -0 "$pid" 2>/dev/null; then
+        kill "$pid" 2>/dev/null || true
     fi
     rm -f -- "$(pid_file "$name")"
 }
@@ -75,7 +102,7 @@ wait_for_port() {
 
 require_artifacts() {
     local artifact
-    for artifact in "$GDS" "$DICTIONARY" "$SBC" "$EPS_ELF"; do
+    for artifact in "$GDS" "$DICTIONARY" "$SBC" "${REQUIRED_FIRMWARE[@]}"; do
         if [[ ! -e "$artifact" ]]; then
             echo "Missing required artifact: $artifact" >&2
             exit 1
@@ -141,7 +168,7 @@ print_status() {
     "$GUI_MANAGER" status
     echo
     echo "F Prime GDS: http://127.0.0.1:$GDS_PORT"
-    echo "EPS console: http://127.0.0.1:6080/vnc.html?autoconnect=1&resize=scale"
+    printf '%-12s %s\n' "$CONSOLE_LABEL:" "http://127.0.0.1:6080/vnc.html?autoconnect=1&resize=scale"
     echo "Logs:        $RUNTIME_DIR"
 }
 
@@ -159,7 +186,7 @@ case "$command_name" in
         "$GUI_MANAGER" stop >/dev/null
         stop_process sbc
         stop_process gds
-        echo "SBC/EPS GUI stack stopped."
+        echo "$STACK_LABEL GUI stack stopped."
         ;;
     restart)
         "$0" stop

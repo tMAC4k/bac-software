@@ -76,12 +76,18 @@ stop_process() {
         return
     fi
 
-    if kill -0 "$pid" 2>/dev/null; then
-        kill -- "-$pid" 2>/dev/null || kill "$pid" 2>/dev/null || true
+    # start_process uses setsid, so PID is also the process-group ID.  A
+    # launcher may exit before one of its child processes; stop the complete
+    # group and wait on the group rather than only on its leader.
+    if kill -0 -- "-$pid" 2>/dev/null; then
+        kill -TERM -- "-$pid" 2>/dev/null || true
         for _ in {1..25}; do
-            kill -0 "$pid" 2>/dev/null || break
+            kill -0 -- "-$pid" 2>/dev/null || break
             sleep 0.2
         done
+        kill -KILL -- "-$pid" 2>/dev/null || true
+    elif kill -0 "$pid" 2>/dev/null; then
+        kill "$pid" 2>/dev/null || true
     fi
     rm -f -- "$(pid_file "$name")"
 }

@@ -42,6 +42,24 @@
             "type": "shell",
             "command": "${workspaceFolder}/small-node/renode/tools/sbc-eps-gui.sh stop",
             "problemMatcher": []
+        },
+        {
+            "label": "SBC Four Node GUI: Start",
+            "type": "shell",
+            "command": "${workspaceFolder}/small-node/renode/tools/sbc-four-node-gui.sh start",
+            "problemMatcher": []
+        },
+        {
+            "label": "SBC Four Node GUI: Status",
+            "type": "shell",
+            "command": "${workspaceFolder}/small-node/renode/tools/sbc-four-node-gui.sh status",
+            "problemMatcher": []
+        },
+        {
+            "label": "SBC Four Node GUI: Stop",
+            "type": "shell",
+            "command": "${workspaceFolder}/small-node/renode/tools/sbc-four-node-gui.sh stop",
+            "problemMatcher": []
         }
     ]
 }

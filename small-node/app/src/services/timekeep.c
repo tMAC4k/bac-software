@@ -128,5 +128,5 @@ void bac_time_server_start(void)
 {
 	k_thread_create(&time_thread, time_stack, K_THREAD_STACK_SIZEOF(time_stack),
 			time_server_task, NULL, NULL, NULL, TIME_PRIORITY, 0, K_NO_WAIT);
-	k_thread_name_set(&time_thread, "eps_time");
+	k_thread_name_set(&time_thread, "time_server");
 }

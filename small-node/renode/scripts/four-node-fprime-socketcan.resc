@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# BAC CubeSat — native F' SBC plus EPS, MCU-1 and MCU-2 in Renode.
+#
+# F' runs natively as CSP node 1 on vcan0. Renode runs the three STM32
+# firmware images and joins their shared CANHub to vcan0 through SocketCAN.
+#
+# Usage (from small-node/):
+#   renode --console --disable-xwt --plain \
+#       renode/scripts/four-node-fprime-socketcan.resc
+#   (monitor) start
+#
+# UARTs:
+#   MCU-1: nc localhost 3457
+#   MCU-2: nc localhost 3458
+#   EPS:   nc localhost 3459
+
+using sysbus
+
+include @renode/peripherals/BacStmCan.cs
+
+$mcu1_bin    ?= @app/build_mcu1_renode/zephyr/zephyr.elf
+$mcu2_bin    ?= @app/build_mcu2_renode/zephyr/zephyr.elf
+$eps_bin     ?= @app/build_eps_renode/zephyr/zephyr.elf
+$mcu_platform ?= @renode/platforms/micromod_stm32f405.repl
+$eps_platform ?= @renode/platforms/eps_stm32f405.repl
+$fixed_can   ?= @renode/platforms/bac_stmcan.repl
+$vcan        ?= "vcan0"
+
+emulation CreateCANHub "canHub"
+
+# MCU-1 — CSP node 2
+mach create "mcu1"
+machine LoadPlatformDescription $mcu_platform
+sysbus Unregister sysbus.can2
+sysbus Unregister sysbus.can1
+machine LoadPlatformDescription $fixed_can
+sysbus LoadELF $mcu1_bin
+connector Connect sysbus.can1 canHub
+cpu PerformanceInMips 168
+emulation CreateServerSocketTerminal 3457 "mcu1_uart" false
+connector Connect sysbus.usart1 mcu1_uart
+
+# MCU-2 — CSP node 3
+mach create "mcu2"
+machine LoadPlatformDescription $mcu_platform
+sysbus Unregister sysbus.can2
+sysbus Unregister sysbus.can1
+machine LoadPlatformDescription $fixed_can
+sysbus LoadELF $mcu2_bin
+connector Connect sysbus.can1 canHub
+cpu PerformanceInMips 168
+emulation CreateServerSocketTerminal 3458 "mcu2_uart" false
+connector Connect sysbus.usart1 mcu2_uart
+
+# EPS — CSP node 4
+mach create "eps"
+machine LoadPlatformDescription $eps_platform
+sysbus Unregister sysbus.can2
+sysbus Unregister sysbus.can1
+machine LoadPlatformDescription $fixed_can
+sysbus LoadELF $eps_bin
+connector Connect sysbus.can1 canHub
+cpu PerformanceInMips 72
+emulation CreateServerSocketTerminal 3459 "eps_uart" false
+connector Connect sysbus.uart4 eps_uart
+
+# Native F' SBC — CSP node 1 on the host SocketCAN interface.
+mach set "mcu1"
+machine CreateSocketCANBridge "socketcan" $vcan
+connector Connect socketcan canHub
+
+emulation SetGlobalQuantum "0.000025"
+
+echo ""
+echo "=== BAC CubeSat — F' plus three simulated MCU nodes ==="
+echo "  F' SBC: node 1 on host $vcan"
+echo "  MCU-1:  node 2, UART localhost:3457"
+echo "  MCU-2:  node 3, UART localhost:3458"
+echo "  EPS:    node 4, UART localhost:3459"
+echo ""
+echo "Type 'start' to begin the simulation."
+echo ""

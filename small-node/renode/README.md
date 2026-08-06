@@ -19,6 +19,7 @@ callback dispatch without patching firmware binaries.
 | CAN RX interrupt delivery | Done |
 | T1 Raw CAN TX/RX | Passing |
 | T2–T5 CSP/CAN tests | Passing |
+| F' + MCU-1 + MCU-2 + EPS command/ack | **Done (T6 integration)** |
 
 ## Documentation
 
@@ -182,6 +183,72 @@ follows shows the decoded command or request. Off-board EPS sensors and PGOOD
 inputs are not modelled, so sensor values are placeholders and the EPS will
 autonomously enter SAFE mode; CSP heartbeat and HK transport remain live.
 
+### Four-node F Prime integration
+
+MCU-1 (CSP node 2) and MCU-2 (node 3) have minimal operational firmware that
+starts the shared heartbeat, housekeeping, command, and SYNC services. Along
+with the EPS (node 4), they can be connected to the native F' SBC (node 1) on
+one simulated CAN bus.
+
+Build the three firmware images from the repository root:
+
+```bash
+.venv/bin/west build -p always -b micromod_stm32f405 small-node/app \
+    -d small-node/app/build_mcu1_renode -- \
+    -DOVERLAY_CONFIG='mcu1_node.conf;mcu_renode.conf'
+.venv/bin/west build -p always -b micromod_stm32f405 small-node/app \
+    -d small-node/app/build_mcu2_renode -- \
+    -DOVERLAY_CONFIG='mcu2_node.conf;mcu_renode.conf'
+.venv/bin/west build -p always -b eps_stm32f405 small-node/app \
+    -d small-node/app/build_eps_renode -- \
+    -DOVERLAY_CONFIG='eps_node.conf;eps_renode.conf' \
+    -DDTC_OVERLAY_FILE=eps_renode.overlay
+```
+
+With `vcan0`, GDS, and `BacSbc -c vcan0` running, launch the Renode side:
+
+```bash
+cd small-node
+renode --console --disable-xwt --plain \
+    renode/scripts/four-node-fprime-socketcan.resc
+# Type: start
+```
+
+The node consoles are available at ports 3457 (MCU-1), 3458 (MCU-2), and
+3459 (EPS). `BacSbc.cspBridge.SEND_MCU_CMD` can target `MCU1`, `MCU2`, or
+`EPS`; a `NOP` command should produce an `MCU_CMD_ACK` event with status zero.
+
+The T6 Robot test automates those three command paths. It expects the native
+GDS and `BacSbc` processes to already be running and owns the Renode machines
+for the duration of the test:
+
+```bash
+cd small-node
+source ../.venv/bin/activate
+~/.local/bin/renode-test renode/tests/t6_fprime_four_node.robot
+```
+
+For the GUI version, start the entire F' and four-node stack from the
+repository root:
+
+```bash
+small-node/renode/tools/sbc-four-node-gui.sh start
+small-node/renode/tools/sbc-four-node-gui.sh status
+```
+
+Open the two forwarded browser interfaces:
+
+- `http://127.0.0.1:5000` for F Prime GDS.
+- `http://127.0.0.1:6080/vnc.html?autoconnect=1&resize=scale` for the Renode
+  monitor and separate MCU-1, MCU-2, and EPS UART analyzers.
+
+The same controls are available from **Terminal → Run Task** under `SBC Four
+Node GUI`. Stop the stack with:
+
+```bash
+small-node/renode/tools/sbc-four-node-gui.sh stop
+```
+
 #### Combined SBC/EPS GUI over VS Code Remote SSH
 
 The complete integration can also be started as one managed GUI stack. It
@@ -247,6 +314,8 @@ renode/
 │   ├── single-node-eps.resc          1 MCU (EPS Main Board v2r3) — EPS node app
 │   ├── eps-fprime-socketcan.resc      EPS node 4 ↔ native F Prime node 1 via vcan0
 │   ├── eps-fprime-socketcan-gui.resc  Same integration with UART4 GUI analyzer
+│   ├── four-node-fprime-socketcan.resc F' node 1 ↔ MCU-1, MCU-2, and EPS
+│   ├── four-node-fprime-socketcan-gui.resc Same topology with three GUI analyzers
 │   ├── dual-node.resc                2 MCUs via virtual CAN bus (GUI mode)
 │   ├── dual-node-headless.resc       2 MCUs headless — UART via TCP sockets
 │   └── dual-node-socketcan.resc      2 MCUs + SocketCAN bridge to host
@@ -255,8 +324,10 @@ renode/
 │   ├── t2_csp_ping.robot             T2: CSP Ping (10 exchanges)
 │   ├── t3_heartbeat.robot            T3: Heartbeat 2 Hz
 │   ├── t4_fragmented.robot           T4: Fragmented HK 64B
-│   └── t5_bus_error.robot            T5: Bus Error Recovery
+│   ├── t5_bus_error.robot            T5: Bus Error Recovery
+│   └── t6_fprime_four_node.robot     F' command/ack with all three MCU nodes
 └── tools/
+    ├── sbc-four-node-gui.sh          Start F', Renode, and three UART GUI windows
     └── setup-vcan.sh                 Create vcan0 interface on host Linux
 ```
 
@@ -269,6 +340,8 @@ renode/
 | `dual-node.resc` | 2 (MicroMod) | CANHub | GUI (showAnalyzer) | PoC tests T1–T5 with GUI |
 | `dual-node-headless.resc` | 2 (MicroMod) | CANHub | TCP sockets (3457/3458) | Headless CI/WSL testing |
 | `dual-node-socketcan.resc` | 2 (MicroMod) | CANHub + vcan0 | GUI | SBC integration, Wireshark |
+| `four-node-fprime-socketcan.resc` | F' + 3 MCUs | CANHub + vcan0 | TCP sockets (3457–3459) | Full command/ack integration |
+| `four-node-fprime-socketcan-gui.resc` | F' + 3 MCUs | CANHub + vcan0 | GUI analyzers | Full integration over noVNC |
 
 ### Headless mode
 

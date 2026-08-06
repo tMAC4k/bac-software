@@ -95,6 +95,7 @@ large-node/fprime/logs/
 /report.html
 /robot_output.xml
 /logs/
+/snapshots/
 /small-node/log.html
 /small-node/report.html
 /small-node/robot_output.xml

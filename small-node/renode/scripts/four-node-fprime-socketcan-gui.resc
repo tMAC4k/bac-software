@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# BAC CubeSat — native F' SBC plus three simulated MCU nodes, GUI variant.
+#
+# The Renode monitor and all three UART analyzers are rendered on the virtual
+# Xorg/noVNC desktop managed by renode-gui-web.sh.
+
+using sysbus
+
+include @renode/peripherals/BacStmCan.cs
+
+$mcu1_bin     ?= @app/build_mcu1_renode/zephyr/zephyr.elf
+$mcu2_bin     ?= @app/build_mcu2_renode/zephyr/zephyr.elf
+$eps_bin      ?= @app/build_eps_renode/zephyr/zephyr.elf
+$mcu_platform ?= @renode/platforms/micromod_stm32f405.repl
+$eps_platform ?= @renode/platforms/eps_stm32f405.repl
+$fixed_can    ?= @renode/platforms/bac_stmcan.repl
+$vcan         ?= "vcan0"
+
+emulation CreateCANHub "canHub"
+
+# MCU-1 — CSP node 2, intended for UHF/LoRa and GNSS.
+mach create "mcu1"
+machine LoadPlatformDescription $mcu_platform
+sysbus Unregister sysbus.can2
+sysbus Unregister sysbus.can1
+machine LoadPlatformDescription $fixed_can
+sysbus LoadELF $mcu1_bin
+connector Connect sysbus.can1 canHub
+cpu PerformanceInMips 168
+showAnalyzer usart1
+
+# MCU-2 — CSP node 3, intended for the nRF9151 NTN module.
+mach create "mcu2"
+machine LoadPlatformDescription $mcu_platform
+sysbus Unregister sysbus.can2
+sysbus Unregister sysbus.can1
+machine LoadPlatformDescription $fixed_can
+sysbus LoadELF $mcu2_bin
+connector Connect sysbus.can1 canHub
+cpu PerformanceInMips 168
+showAnalyzer usart1
+
+# EPS — CSP node 4.
+mach create "eps"
+machine LoadPlatformDescription $eps_platform
+sysbus Unregister sysbus.can2
+sysbus Unregister sysbus.can1
+machine LoadPlatformDescription $fixed_can
+sysbus LoadELF $eps_bin
+connector Connect sysbus.can1 canHub
+cpu PerformanceInMips 72
+showAnalyzer uart4
+
+# Native F' SBC — CSP node 1 on the host SocketCAN interface.
+mach set "mcu1"
+machine CreateSocketCANBridge "socketcan" $vcan
+connector Connect socketcan canHub
+
+emulation SetGlobalQuantum "0.000025"
+
+echo ""
+echo "=== BAC CubeSat — F' plus three MCU nodes (GUI) ==="
+echo "  F' SBC: node 1 on host $vcan"
+echo "  MCU-1:  node 2, UART analyzer"
+echo "  MCU-2:  node 3, UART analyzer"
+echo "  EPS:    node 4, UART analyzer"
+echo "  CAN:    Renode CANHub <-> SocketCAN $vcan"
+echo ""
+echo "The simulation starts automatically when launched by sbc-four-node-gui.sh."
+echo ""

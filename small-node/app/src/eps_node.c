@@ -2,6 +2,8 @@
 
 #include "eps_node.h"
 
+#include <errno.h>
+
 #include <zephyr/kernel.h>
 #include <zephyr/devicetree.h>
 #include <zephyr/drivers/can.h>
@@ -111,6 +113,27 @@ static K_THREAD_STACK_DEFINE(led_stack, LED_STACK_SIZE);
 static struct k_thread led_thread_data;
 static K_THREAD_STACK_DEFINE(rail_mon_stack, RAIL_MON_STACK_SIZE);
 static struct k_thread rail_mon_thread_data;
+
+static int eps_exec_cmd(const struct bac_cmd_msg *cmd)
+{
+	switch (cmd->cmd_id) {
+	case BAC_CMD_SET_RAIL:
+		return bac_power_set_rail((enum bac_pwr_rail)cmd->payload[0],
+					  cmd->payload[1] != 0U);
+	case BAC_CMD_SET_CHARGER:
+		return bac_power_set_charger(cmd->payload[0] != 0U);
+	case BAC_CMD_SET_LSW_DIAG:
+		return bac_power_set_lsw_diag(cmd->payload[0] != 0U);
+	case BAC_CMD_ENTER_SAFE:
+		bac_eps_set_mode(BAC_STATE_SAFE);
+		return 0;
+	case BAC_CMD_EXIT_SAFE:
+		bac_eps_set_mode(BAC_STATE_NOMINAL);
+		return 0;
+	default:
+		return -ENOTSUP;
+	}
+}
 
 enum bac_node_state bac_eps_get_mode(void)
 {
@@ -462,7 +485,7 @@ void bac_eps_node_run(void)
 	bac_heartbeat_tx_start();
 	bac_hk_server_start();
 	bac_hk_publish_start();
-	bac_cmd_server_start();
+	bac_cmd_server_start(BAC_NODE_EPS, eps_exec_cmd);
 	bac_time_server_start();
 	bac_sync_server_start();
 	bac_param_server_start();

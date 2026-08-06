@@ -13,10 +13,6 @@
 
 #include <bac/csp_ports.h>
 #include <bac/msg_defs.h>
-#include <bac/node_ids.h>
-
-#include "eps_node.h"
-#include "power.h"
 
 LOG_MODULE_REGISTER(command, CONFIG_LOG_DEFAULT_LEVEL);
 
@@ -30,6 +26,8 @@ LOG_MODULE_REGISTER(command, CONFIG_LOG_DEFAULT_LEVEL);
 
 static K_THREAD_STACK_DEFINE(cmd_stack, CMD_STACK_SIZE);
 static struct k_thread cmd_thread;
+static uint8_t local_node_address;
+static bac_cmd_exec_fn_t node_exec_fn;
 
 /* Clamp an int errno-style return into the int8_t bac_cmd_resp.status field so
  * a driver code outside [-128, 127] cannot alias to a wrong (even positive)
@@ -49,47 +47,35 @@ static int8_t clamp_status(int r)
  * Execute a telecommand and return a status (0 = OK, negative errno-style on
  * failure). BAC_CMD_REBOOT does not reset here: the caller sends the response
  * first and reboots afterwards, so the SBC sees the acknowledgement.
- * Rail-id range checking is delegated to bac_power_set_rail (its switch default
- * rejects out-of-range / non-switchable ids), so the raw payload byte can be
- * cast to the enum here.
  *
  * NOTE: command authentication is intentionally deferred for the Dev Kit; the
- * EPS executes any well-formed command addressed to it. Authenticated uplink is
- * on the roadmap (see issue #39).
+ * nodes execute any well-formed command addressed to them. Authenticated
+ * uplink is on the roadmap (see issue #39).
  */
 static int8_t exec_cmd(const struct bac_cmd_msg *cmd)
 {
 	/* Defense in depth: CSP already routes by node address, but reject any
 	 * command not addressed to this node so a misrouted or mis-forwarded
 	 * frame becomes a no-op rather than acting on another node's command. */
-	if (cmd->target_node != BAC_NODE_EPS) {
+	if (cmd->target_node != local_node_address) {
 		LOG_WRN("command for node %u ignored (this is node %u)", cmd->target_node,
-			BAC_NODE_EPS);
+			local_node_address);
 		return -EINVAL;
 	}
 
 	switch (cmd->cmd_id) {
 	case BAC_CMD_NOP:
 		return 0;
-	case BAC_CMD_SET_RAIL:
-		return clamp_status(bac_power_set_rail((enum bac_pwr_rail)cmd->payload[0],
-						       cmd->payload[1] != 0U));
-	case BAC_CMD_SET_CHARGER:
-		return clamp_status(bac_power_set_charger(cmd->payload[0] != 0U));
-	case BAC_CMD_SET_LSW_DIAG:
-		return clamp_status(bac_power_set_lsw_diag(cmd->payload[0] != 0U));
-	case BAC_CMD_ENTER_SAFE:
-		bac_eps_set_mode(BAC_STATE_SAFE);
-		return 0;
-	case BAC_CMD_EXIT_SAFE:
-		bac_eps_set_mode(BAC_STATE_NOMINAL);
-		return 0;
 	case BAC_CMD_REBOOT:
 		LOG_WRN("reboot commanded");
 		return 0;
 	default:
-		LOG_WRN("unknown command id %u", cmd->cmd_id);
-		return -EINVAL;
+		if (node_exec_fn != NULL) {
+			return clamp_status(node_exec_fn(cmd));
+		}
+		LOG_WRN("command id %u is not supported by node %u", cmd->cmd_id,
+			local_node_address);
+		return clamp_status(-ENOTSUP);
 	}
 }
 
@@ -160,9 +146,12 @@ static void cmd_server_task(void *p1, void *p2, void *p3)
 	}
 }
 
-void bac_cmd_server_start(void)
+void bac_cmd_server_start(uint8_t node_address, bac_cmd_exec_fn_t exec_fn)
 {
+	local_node_address = node_address;
+	node_exec_fn = exec_fn;
+
 	k_thread_create(&cmd_thread, cmd_stack, K_THREAD_STACK_SIZEOF(cmd_stack), cmd_server_task,
 			NULL, NULL, NULL, CMD_PRIORITY, 0, K_NO_WAIT);
-	k_thread_name_set(&cmd_thread, "eps_cmd");
+	k_thread_name_set(&cmd_thread, "cmd_server");
 }

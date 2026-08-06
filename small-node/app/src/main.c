@@ -41,6 +41,12 @@
 #ifdef CONFIG_BAC_NODE_EPS
 #include "eps_node.h"
 #endif
+#ifdef CONFIG_ROCI_NODE_MCU1
+#include "mcu1_node.h"
+#endif
+#ifdef CONFIG_ROCI_NODE_MCU2
+#include "mcu2_node.h"
+#endif
 
 LOG_MODULE_REGISTER(main, CONFIG_LOG_DEFAULT_LEVEL);
 
@@ -130,8 +136,12 @@ int main(void)
 	test_t6_run();
 #elif defined(CONFIG_BAC_NODE_EPS)
 	bac_eps_node_run();
+#elif defined(CONFIG_ROCI_NODE_MCU1)
+	roci_mcu1_node_run();
+#elif defined(CONFIG_ROCI_NODE_MCU2)
+	roci_mcu2_node_run();
 #else
-	LOG_WRN("No runtime mode selected — enable BAC_TEST_T1..T6 or BAC_NODE_EPS in Kconfig");
+	LOG_WRN("No runtime mode selected — enable a BAC test or Roci node application");
 #endif
 
 	return 0;
