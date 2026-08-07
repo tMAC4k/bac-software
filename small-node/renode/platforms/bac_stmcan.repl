@@ -1,0 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Repository-local replacement for the STM32F4 CAN1 peripheral.
+
+can1: CAN.BacStmCan @ sysbus <0x40006400, +0x400>
+    [0-3] -> nvic@[19-22]

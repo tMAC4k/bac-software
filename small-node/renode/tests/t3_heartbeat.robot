@@ -3,13 +3,12 @@
 # BAC CubeSat — T3: Heartbeat 2 Hz test in Renode
 #
 # Validates heartbeat exchange at 2 Hz (500 ms interval) between two nodes.
-# The full test on hardware runs 10 minutes; in Renode we validate the first
-# 30 seconds (60 heartbeats) for practical CI runtime.
+# The firmware runs continuously; in Renode we validate its first periodic
+# health report on both nodes.
 #
 # Expected UART output:
-#   "=== T3: Heartbeat 2 Hz / 10 min Test ==="
-#   "T3 Report [N min]: TX seq=N, RX gaps=N"
-#   "T3 PASS"
+#   "=== T3: Heartbeat 2 Hz (infinite, LED visual) ==="
+#   "T3: TX=N gaps=0 lost_events=0 peer=ALIVE"
 
 *** Settings ***
 Library          String
@@ -18,34 +17,44 @@ Suite Teardown   Teardown
 Test Timeout     300 seconds
 
 *** Variables ***
-${NODE_A_ELF}    ${CURDIR}/../../app/build_node_a/zephyr/zephyr.elf
-${NODE_B_ELF}    ${CURDIR}/../../app/build_node_b/zephyr/zephyr.elf
+${NODE_A_ELF}    ${CURDIR}/../../app/build_t3_a/zephyr/zephyr.elf
+${NODE_B_ELF}    ${CURDIR}/../../app/build_t3_b/zephyr/zephyr.elf
 ${PLATFORM}      ${CURDIR}/../platforms/micromod_stm32f405.repl
+${FIXED_CAN}     ${CURDIR}/../platforms/bac_stmcan.repl
+${FIXED_CAN_CS}  ${CURDIR}/../peripherals/BacStmCan.cs
 
 *** Keywords ***
-Setup
+Setup Simulation
+    Execute Command          include @${FIXED_CAN_CS}
     Execute Command          emulation CreateCANHub "canHub"
 
     Execute Command          mach create "mcu1"
     Execute Command          machine LoadPlatformDescription @${PLATFORM}
+    Execute Command          sysbus Unregister sysbus.can1
+    Execute Command          machine LoadPlatformDescription @${FIXED_CAN}
     Execute Command          sysbus LoadELF @${NODE_A_ELF}
     Execute Command          connector Connect sysbus.can1 canHub
 
     Execute Command          mach create "mcu2"
     Execute Command          machine LoadPlatformDescription @${PLATFORM}
+    Execute Command          sysbus Unregister sysbus.can1
+    Execute Command          machine LoadPlatformDescription @${FIXED_CAN}
     Execute Command          sysbus LoadELF @${NODE_B_ELF}
     Execute Command          connector Connect sysbus.can1 canHub
 
     Execute Command          emulation SetGlobalQuantum "0.000025"
 
-    Create Terminal Tester   sysbus.usart1  machine=mcu1  timeout=120
-    Create Terminal Tester   sysbus.usart1  machine=mcu2  timeout=120
+    ${mcu1_uart}=             Create Terminal Tester  sysbus.usart1  machine=mcu1  timeout=120
+    ${mcu2_uart}=             Create Terminal Tester  sysbus.usart1  machine=mcu2  timeout=120
+    Set Suite Variable       ${MCU1}  ${mcu1_uart}
+    Set Suite Variable       ${MCU2}  ${mcu2_uart}
 
 *** Test Cases ***
 T3 Heartbeat Exchange
     [Documentation]    Two nodes exchange heartbeats at 2 Hz
+    Setup Simulation
     Start Emulation
 
-    # Verify first periodic report (1 minute mark) on each node
-    Wait For Line On Uart    T3 Report    machine=mcu1
-    Wait For Line On Uart    T3 Report    machine=mcu2
+    # Verify both nodes received gap-free heartbeats from an alive peer.
+    Wait For Line On Uart    T3: TX=10 gaps=0 lost_events=0 peer=ALIVE    testerId=${MCU1}
+    Wait For Line On Uart    T3: TX=10 gaps=0 lost_events=0 peer=ALIVE    testerId=${MCU2}
