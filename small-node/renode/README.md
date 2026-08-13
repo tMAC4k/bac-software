@@ -14,7 +14,6 @@ callback dispatch without patching firmware binaries.
 | Zephyr boots in Renode | Done |
 | bxCAN initialization handshake | Done (`BacStmCan`) |
 | CAN filter callback dispatch | Done (`BacStmCan`) |
-| CSP filter conflict fixed (T1 only) | Done |
 | Robot Framework test harness | Done (keywords, testerId pattern) |
 | Headless dual-node simulation | Done (dual-node-headless.resc) |
 | CAN RX interrupt delivery | Done |
@@ -38,34 +37,8 @@ callback dispatch without patching firmware binaries.
 ### Build firmware
 
 ```bash
-# From bac-software/ root
-west build -b micromod_stm32f405 small-node/app \
-    -d small-node/app/build_node_a \
-    -- -DOVERLAY_CONFIG=node_a.conf -DPython3_EXECUTABLE=$(command -v python3)
-west build -b micromod_stm32f405 small-node/app \
-    -d small-node/app/build_node_b \
-    -- -DOVERLAY_CONFIG=node_b.conf -DPython3_EXECUTABLE=$(command -v python3)
-```
-
-T2–T5 select their test mode through role-specific overlay files. The helper
-below builds every image expected by the Robot suites:
-
-```bash
-build_renode_role() {
-    west build -p always -b micromod_stm32f405 small-node/app \
-        -d "small-node/app/$1" -- \
-        -DOVERLAY_CONFIG="$2" \
-        -DPython3_EXECUTABLE="$(command -v python3)"
-}
-
-build_renode_role build_t2_a weact_t2_server.conf
-build_renode_role build_t2_b weact_t2_client.conf
-build_renode_role build_t3_a weact_t3_a.conf
-build_renode_role build_t3_b weact_t3_b.conf
-build_renode_role build_t4_a weact_t4_server.conf
-build_renode_role build_t4_b weact_t4_client.conf
-build_renode_role build_t5_a weact_t5_a.conf
-build_renode_role build_t5_b weact_t5_b.conf
+# From bac-software/ root; builds all ten T1-T5 role images plus EPS.
+small-node/renode/tools/build-renode-images.sh
 ```
 
 ### Interactive simulation (headless, 3 terminals)
@@ -127,6 +100,10 @@ renode-test renode/tests/t2_csp_ping.robot
 renode-test renode/tests/t3_heartbeat.robot
 renode-test renode/tests/t4_fragmented.robot
 renode-test renode/tests/t5_bus_error.robot
+renode-test renode/tests/eps_dual_can_init.robot
+
+# Or run all suites in one Renode test process.
+renode-test renode/tests/t[1-5]*.robot renode/tests/eps_dual_can_init.robot
 ```
 
 ## Directory Layout
@@ -258,10 +235,11 @@ output from unmodified Zephyr firmware.
 
 ## Renode bxCAN compatibility wrapper
 
-The simulation loads `peripherals/BacStmCan.cs` and replaces the CAN1 instance
-from Renode's STM32F4 platform with `platforms/bac_stmcan.repl`. This keeps the
-workaround entirely in the simulation and runs the same ELF that is flashed to
-hardware.
+The simulation loads `peripherals/BacStmCan.cs` and replaces the CAN1 and CAN2
+instances from Renode's STM32F4 platform with `platforms/bac_stmcan.repl`.
+CAN2 keeps CAN1 as its shared filter-bank master, matching the upstream
+platform. This keeps the workaround entirely in the simulation and runs the
+same ELF that is flashed to hardware.
 
 The wrapper addresses two STMCAN/Zephyr integration differences:
 
@@ -276,21 +254,15 @@ The wrapper addresses two STMCAN/Zephyr integration differences:
 No firmware function addresses, forced CAN register values, or test-specific
 binary patches are required.
 
-### CSP Filter Conflict (T1 only)
+T4 uses a 5 microsecond global quantum because Renode completes CAN
+transmission without modeling physical wire time. The tighter scheduling lets
+the receiving CPU drain the three-entry modeled bxCAN FIFO during each
+nine-frame CSP/CFP response; this is why T4 takes longer in wall-clock time.
 
-In Renode, the STMCAN model delivers each CAN frame to **one** filter callback
-only.  If CSP is initialized before T1, CSP's catch-all CAN filter intercepts
-Standard ID frames intended for T1's filter, discarding them ("discarding
-Standard ID frame").
-
-**Fix**: Skip CSP initialization when T1 is selected (in `app/src/main.c`):
-
-```c
-#if defined(CONFIG_LIBCSP) && !defined(CONFIG_BAC_TEST_T1)
-```
-
-This is safe for real hardware — T1 does not use CSP, and on real bxCAN multiple
-filters coexist independently.  T2–T5 still initialize CSP normally.
+Related upstream model discussions include
+[renode/renode#643](https://github.com/renode/renode/issues/643) and
+[renode/renode#660](https://github.com/renode/renode/issues/660). The local
+wrapper can be removed once upstream STMCAN handles both compatibility cases.
 
 ## Limitations
 

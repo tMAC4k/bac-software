@@ -31,6 +31,7 @@ Setup Simulation
 
     Execute Command          mach create "mcu1"
     Execute Command          machine LoadPlatformDescription @${PLATFORM}
+    Execute Command          sysbus Unregister sysbus.can2
     Execute Command          sysbus Unregister sysbus.can1
     Execute Command          machine LoadPlatformDescription @${FIXED_CAN}
     Execute Command          sysbus LoadELF @${NODE_A_ELF}
@@ -38,6 +39,7 @@ Setup Simulation
 
     Execute Command          mach create "mcu2"
     Execute Command          machine LoadPlatformDescription @${PLATFORM}
+    Execute Command          sysbus Unregister sysbus.can2
     Execute Command          sysbus Unregister sysbus.can1
     Execute Command          machine LoadPlatformDescription @${FIXED_CAN}
     Execute Command          sysbus LoadELF @${NODE_B_ELF}

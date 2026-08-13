@@ -43,6 +43,7 @@ emulation CreateCANHub "canHub"
 
 mach create "mcu1"
 machine LoadPlatformDescription $platform
+sysbus Unregister sysbus.can2
 sysbus Unregister sysbus.can1
 machine LoadPlatformDescription $fixed_can
 sysbus LoadELF $node_a
@@ -54,6 +55,7 @@ showAnalyzer usart1
 
 mach create "mcu2"
 machine LoadPlatformDescription $platform
+sysbus Unregister sysbus.can2
 sysbus Unregister sysbus.can1
 machine LoadPlatformDescription $fixed_can
 sysbus LoadELF $node_b

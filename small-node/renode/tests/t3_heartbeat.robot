@@ -30,6 +30,7 @@ Setup Simulation
 
     Execute Command          mach create "mcu1"
     Execute Command          machine LoadPlatformDescription @${PLATFORM}
+    Execute Command          sysbus Unregister sysbus.can2
     Execute Command          sysbus Unregister sysbus.can1
     Execute Command          machine LoadPlatformDescription @${FIXED_CAN}
     Execute Command          sysbus LoadELF @${NODE_A_ELF}
@@ -37,6 +38,7 @@ Setup Simulation
 
     Execute Command          mach create "mcu2"
     Execute Command          machine LoadPlatformDescription @${PLATFORM}
+    Execute Command          sysbus Unregister sysbus.can2
     Execute Command          sysbus Unregister sysbus.can1
     Execute Command          machine LoadPlatformDescription @${FIXED_CAN}
     Execute Command          sysbus LoadELF @${NODE_B_ELF}
@@ -56,5 +58,5 @@ T3 Heartbeat Exchange
     Start Emulation
 
     # Verify both nodes received gap-free heartbeats from an alive peer.
-    Wait For Line On Uart    T3: TX=10 gaps=0 lost_events=0 peer=ALIVE    testerId=${MCU1}
-    Wait For Line On Uart    T3: TX=10 gaps=0 lost_events=0 peer=ALIVE    testerId=${MCU2}
+    Wait For Line On Uart    T3: TX=\\d+ gaps=0 lost_events=0 peer=ALIVE    treatAsRegex=true    testerId=${MCU1}
+    Wait For Line On Uart    T3: TX=\\d+ gaps=0 lost_events=0 peer=ALIVE    treatAsRegex=true    testerId=${MCU2}

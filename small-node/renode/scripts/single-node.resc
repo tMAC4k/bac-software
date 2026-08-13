@@ -20,6 +20,7 @@ $fixed_can ?= @renode/platforms/bac_stmcan.repl
 
 mach create "mcu1"
 machine LoadPlatformDescription $platform
+sysbus Unregister sysbus.can2
 sysbus Unregister sysbus.can1
 machine LoadPlatformDescription $fixed_can
 

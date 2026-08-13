@@ -26,6 +26,7 @@ emulation CreateCANHub "canHub"
 # --- MCU-1 (Node A — server) ---
 mach create "mcu1"
 machine LoadPlatformDescription $platform
+sysbus Unregister sysbus.can2
 sysbus Unregister sysbus.can1
 machine LoadPlatformDescription $fixed_can
 sysbus LoadELF $node_a
@@ -39,6 +40,7 @@ connector Connect sysbus.usart1 uart1_sock
 # --- MCU-2 (Node B — client) ---
 mach create "mcu2"
 machine LoadPlatformDescription $platform
+sysbus Unregister sysbus.can2
 sysbus Unregister sysbus.can1
 machine LoadPlatformDescription $fixed_can
 sysbus LoadELF $node_b
