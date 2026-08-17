@@ -5,20 +5,20 @@ MCU nodes (STM32F405) without physical hardware.
 
 ## Status
 
-**In Progress** — Zephyr boots correctly in Renode.  CAN frames transit the
-virtual bus and pass through the bxCAN filter, but the CAN RX interrupt does
-not reach the firmware callback.  Investigation ongoing.
+**Functional** — Zephyr boots correctly in Renode and the repository-local
+`BacStmCan` compatibility wrapper supports bxCAN initialization and receive
+callback dispatch without patching firmware binaries.
 
 | Milestone | Status |
 |-----------|--------|
 | Zephyr boots in Renode | Done |
-| Binary patch bypasses bxCAN init handshake | Done |
-| CSP filter conflict fixed (T1 only) | Done |
+| bxCAN initialization handshake | Done (`BacStmCan`) |
+| CAN filter callback dispatch | Done (`BacStmCan`) |
 | Robot Framework test harness | Done (keywords, testerId pattern) |
 | Headless dual-node simulation | Done (dual-node-headless.resc) |
-| CAN RX interrupt delivery | **Investigating** |
-| T1 Raw CAN TX/RX passes | Blocked on RX interrupt |
-| T2–T5 tests pass | Blocked on T1 |
+| CAN RX interrupt delivery | Done |
+| T1 Raw CAN TX/RX | Passing |
+| T2–T5 CSP/CAN tests | Passing |
 
 ## Documentation
 
@@ -30,20 +30,15 @@ not reach the firmware callback.  Investigation ongoing.
 
 ### Prerequisites
 
-- Renode >= 1.15 (portable Linux package at `~/.local/renode/`)
+- Renode 1.16.1 (validated version; `renode` and `renode-test` on `PATH`)
 - Zephyr SDK 0.17.x, west
-- Robot Framework 6.1 (required by Renode 1.15.3; version 7.x is incompatible)
+- Python dependencies from Renode's `tests/requirements.txt`
 
 ### Build firmware
 
 ```bash
-# From bac-software/ root
-west build -b micromod_stm32f405 small-node/app \
-    -d small-node/app/build_node_a \
-    -- -DOVERLAY_CONFIG=node_a.conf -DPython3_EXECUTABLE=$(which python3.11)
-west build -b micromod_stm32f405 small-node/app \
-    -d small-node/app/build_node_b \
-    -- -DOVERLAY_CONFIG=node_b.conf -DPython3_EXECUTABLE=$(which python3.11)
+# From bac-software/ root; builds all ten T1-T5 role images plus EPS.
+small-node/renode/tools/build-renode-images.sh
 ```
 
 ### Interactive simulation (headless, 3 terminals)
@@ -99,8 +94,16 @@ before `start`.
 ### Automated tests
 
 ```bash
-pip install robotframework==6.1
+cd small-node
 renode-test renode/tests/t1_can_raw.robot
+renode-test renode/tests/t2_csp_ping.robot
+renode-test renode/tests/t3_heartbeat.robot
+renode-test renode/tests/t4_fragmented.robot
+renode-test renode/tests/t5_bus_error.robot
+renode-test renode/tests/eps_dual_can_init.robot
+
+# Or run all suites in one Renode test process.
+renode-test renode/tests/t[1-5]*.robot renode/tests/eps_dual_can_init.robot
 ```
 
 ## Directory Layout
@@ -108,9 +111,12 @@ renode-test renode/tests/t1_can_raw.robot
 ```
 renode/
 ├── README.md
+├── peripherals/
+│   └── BacStmCan.cs                   Repository-local STMCAN compatibility wrapper
 ├── platforms/
 │   ├── micromod_stm32f405.repl       Extends stm32f4.repl (CCM RAM, Cortex-M4F, 168 MHz)
-│   └── eps_stm32f405.repl            Extends stm32f4.repl (CCM RAM, Cortex-M4F, 72 MHz)
+│   ├── eps_stm32f405.repl            Extends stm32f4.repl (CCM RAM, Cortex-M4F, 72 MHz)
+│   └── bac_stmcan.repl               Replaces CAN1 with BacStmCan
 ├── scripts/
 │   ├── single-node.resc              1 MCU (MicroMod) — debug and unit testing
 │   ├── single-node-eps.resc          1 MCU (EPS Main Board v2r3) — EPS node app
@@ -149,7 +155,6 @@ Diagnostic macros are available in the Renode monitor:
 | Macro | Description |
 |-------|-------------|
 | `candiag` | Pause and dump CAN registers (IER, FA1R, RF0R, filter banks) |
-| `canfix` | Force-configure CAN filter (pass-all) and enable RX interrupt |
 
 ## Platforms
 
@@ -209,14 +214,14 @@ RCC, IWDG, RNG, EXTI, timers.
 | `t4_fragmented.robot` | Fragmented HK — 64-byte CSP packets over CAN | 300 s |
 | `t5_bus_error.robot` | Bus error recovery — CAN error state monitoring | 300 s |
 
-Tests use Robot Framework and the `renode-test` runner.  Each test creates two
-machines, patches the bxCAN init function (see below), connects them via a
-CANHub, and validates UART output patterns from the firmware.
+Tests use Robot Framework and the `renode-test` runner. Each test creates two
+machines with `BacStmCan`, connects them through a CANHub, and validates UART
+output from unmodified Zephyr firmware.
 
 ### Robot Framework notes
 
-- **Version**: Renode 1.15.3 requires `robotframework==6.1` (version 7.x breaks
-  the remote keyword library listener).
+- **Version**: the suite is validated with Renode 1.16.1 and the Python
+  dependencies shipped in its `tests/requirements.txt`.
 - **Keywords**: Test files define a `Setup Simulation` keyword for machine
   creation; the suite-level `Setup` comes from `renode-keywords.robot` (injected
   by `renode-test`) and starts the Renode remote server.
@@ -228,89 +233,38 @@ CANHub, and validates UART output patterns from the firmware.
   Wait For Line On Uart  T1 PASS  testerId=${MCU1}
   ```
 
-## Workarounds
+## Renode bxCAN compatibility wrapper
 
-### Binary Patching: bxCAN Init Handshake
+The simulation loads `peripherals/BacStmCan.cs` and replaces the CAN1 and CAN2
+instances from Renode's STM32F4 platform with `platforms/bac_stmcan.repl`.
+CAN2 keeps CAN1 as its shared filter-bank master, matching the upstream
+platform. This keeps the workaround entirely in the simulation and runs the
+same ELF that is flashed to hardware.
 
-Renode's STMCAN model does not implement the MCR.INRQ → MSR.INAK handshake.
-The Zephyr `can_stm32_bxcan` driver writes MCR.INRQ=1 and polls MSR.INAK —
-Renode never sets INAK, so the driver times out.
+The wrapper addresses two STMCAN/Zephyr integration differences:
 
-**Workaround**: Patch `can_stm32_enter_init_mode()` in the loaded ELF to
-immediately return 0 (`movs r0, #0; bx lr` = `0x47702000`):
+1. STM32 bxCAN resets with `MCR.SLEEP` set. Zephyr requests initialization
+   before clearing sleep, while Renode 1.16.1 only acknowledges `MCR.INRQ` when
+   sleep is already clear. The wrapper clears `MCR.SLEEP` on that write before
+   delegating to STMCAN.
+2. STMCAN generates `RDTR` before filter evaluation assigns
+   `FilterMatchIndex`. Zephyr uses the RDTR filter-match index to locate the RX
+   callback. The wrapper regenerates RDTR after a successful filter match.
 
-```
-sysbus WriteDoubleWord <addr> 0x47702000
-```
+No firmware function addresses, forced CAN register values, or test-specific
+binary patches are required.
 
-The patch address changes on every firmware rebuild.  Find it with:
+T4 uses a 5 microsecond global quantum because Renode completes CAN
+transmission without modeling physical wire time. The tighter scheduling lets
+the receiving CPU drain the three-entry modeled bxCAN FIFO during each
+nine-frame CSP/CFP response; this is why T4 takes longer in wall-clock time.
 
-```bash
-arm-zephyr-eabi-nm app/build_node_a/zephyr/zephyr.elf | grep enter_init
-arm-zephyr-eabi-nm app/build_node_b/zephyr/zephyr.elf | grep enter_init
-```
-
-Current addresses (after CSP filter fix rebuild):
-
-| Node | Address |
-|------|---------|
-| Node A (server) | `0x08002a14` |
-| Node B (client) | `0x08002a38` |
-
-These addresses are set as defaults in the `.resc` scripts and `.robot` test
-files via `$patch_addr_a` / `$patch_addr_b` variables.
-
-### CSP Filter Conflict (T1 only)
-
-In Renode, the STMCAN model delivers each CAN frame to **one** filter callback
-only.  If CSP is initialized before T1, CSP's catch-all CAN filter intercepts
-Standard ID frames intended for T1's filter, discarding them ("discarding
-Standard ID frame").
-
-**Fix**: Skip CSP initialization when T1 is selected (in `app/src/main.c`):
-
-```c
-#if defined(CONFIG_LIBCSP) && !defined(CONFIG_BAC_TEST_T1)
-```
-
-This is safe for real hardware — T1 does not use CSP, and on real bxCAN multiple
-filters coexist independently.  T2–T5 still initialize CSP normally.
-
-## Current Investigation: CAN RX Interrupt
-
-CAN frames arrive at the STMCAN model and pass the filter (Renode logs
-`Message received RIR=20000000`), but the firmware's RX callback is never
-invoked (reports `received 0/100 frames`).
-
-Possible causes under investigation:
-
-1. **CAN_IER.FMPIE0 not set** — The FIFO 0 message pending interrupt may not
-   be enabled if the init flow was disrupted by the binary patch.
-2. **NVIC IRQ 20 not firing** — The STMCAN model may not correctly assert the
-   CAN1_RX0 interrupt line after enqueuing a message.
-3. **Filter match index mismatch** — The FMI field in CAN_RDTR may not match
-   the driver's internal filter ID mapping.
-
-Use the `candiag` macro in headless mode to inspect register state.
+Related upstream model discussions include
+[renode/renode#643](https://github.com/renode/renode/issues/643) and
+[renode/renode#660](https://github.com/renode/renode/issues/660). The local
+wrapper can be removed once upstream STMCAN handles both compatibility cases.
 
 ## Limitations
-
-### Partially resolved: bxCAN initialization
-
-The binary patching workaround bypasses the INRQ/INAK handshake.  CAN frames
-now transit the virtual bus and pass filters.  The remaining issue is interrupt
-delivery (see above).
-
-**Tracking**:
-- Renode issue [#643](https://github.com/renode/renode/issues/643) — STM32F103 CAN
-- Renode issue [#660](https://github.com/renode/renode/issues/660) — FDCAN CCCR_INIT
-
-**Possible upstream fixes** (future work):
-1. Contribute STMCAN INRQ/INAK fix to Renode upstream
-2. Create a custom C# peripheral wrapper
-3. Use Renode's Python peripheral API to replace STMCAN
-
-### Other limitations
 
 - Not cycle-accurate — functional emulation only
 - CAN error injection (BUS_OFF) depends on STMCAN model completeness

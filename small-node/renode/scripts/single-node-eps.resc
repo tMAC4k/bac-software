@@ -20,12 +20,18 @@
 
 using sysbus
 
+include @renode/peripherals/BacStmCan.cs
+
 # Default paths (relative to small-node/)
 $bin      ?= @app/build_eps_node/zephyr/zephyr.elf
 $platform ?= @renode/platforms/eps_stm32f405.repl
+$fixed_can ?= @renode/platforms/bac_stmcan.repl
 
 mach create "eps"
 machine LoadPlatformDescription $platform
+sysbus Unregister sysbus.can2
+sysbus Unregister sysbus.can1
+machine LoadPlatformDescription $fixed_can
 
 # The EPS firmware uses USB CDC ACM as `zephyr,console`, not USART1.
 # The UART4 PC10/PC11 peripheral remains available as a secondary

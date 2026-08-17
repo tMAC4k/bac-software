@@ -26,10 +26,13 @@
 
 using sysbus
 
+include @renode/peripherals/BacStmCan.cs
+
 # Default paths (relative to small-node/)
 $node_a   ?= @app/build_node_a/zephyr/zephyr.elf
 $node_b   ?= @app/build_node_b/zephyr/zephyr.elf
 $platform ?= @renode/platforms/micromod_stm32f405.repl
+$fixed_can ?= @renode/platforms/bac_stmcan.repl
 $vcan     ?= "vcan0"
 
 # --- Virtual CAN bus ---
@@ -40,6 +43,9 @@ emulation CreateCANHub "canHub"
 
 mach create "mcu1"
 machine LoadPlatformDescription $platform
+sysbus Unregister sysbus.can2
+sysbus Unregister sysbus.can1
+machine LoadPlatformDescription $fixed_can
 sysbus LoadELF $node_a
 connector Connect sysbus.can1 canHub
 cpu PerformanceInMips 168
@@ -49,6 +55,9 @@ showAnalyzer usart1
 
 mach create "mcu2"
 machine LoadPlatformDescription $platform
+sysbus Unregister sysbus.can2
+sysbus Unregister sysbus.can1
+machine LoadPlatformDescription $fixed_can
 sysbus LoadELF $node_b
 connector Connect sysbus.can1 canHub
 cpu PerformanceInMips 168
