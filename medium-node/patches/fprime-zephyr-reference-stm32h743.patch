@@ -1,0 +1,66 @@
+diff --git a/FprimeZephyrReference/ReferenceDeployment/Main.cpp b/FprimeZephyrReference/ReferenceDeployment/Main.cpp
+index a1eb8db..f953caa 100644
+--- a/FprimeZephyrReference/ReferenceDeployment/Main.cpp
++++ b/FprimeZephyrReference/ReferenceDeployment/Main.cpp
+@@ -11 +11 @@
+-const struct device *serial = DEVICE_DT_GET(DT_NODELABEL(cdc_acm_uart0));
++const struct device *serial = DEVICE_DT_GET(DT_CHOSEN(zephyr_console));
+@@ -14,5 +14 @@ int main(int argc, char* argv[]) {
+-    // ** DO NOT REMOVE **//
+-    //
+-    // This sleep is necessary to allow the USB CDC ACM interface to initialize before
+-    // the application starts writing to it.
+-    k_sleep(K_MSEC(3000));
++    printk("BAC medium-node F Prime/Zephyr simulation starting\n");
+@@ -27,0 +23 @@ int main(int argc, char* argv[]) {
++    printk("BAC medium-node F Prime topology ready\n");
+diff --git a/boards/nucleo_h743zi.overlay b/boards/nucleo_h743zi.overlay
+new file mode 100644
+index 0000000..27315e5
+--- /dev/null
++++ b/boards/nucleo_h743zi.overlay
+@@ -0,0 +1,10 @@
++/ {
++    chosen {
++        zephyr,console = &usart3;
++    };
++};
++
++&usart3 {
++    current-speed = <115200>;
++    status = "okay";
++};
+diff --git a/prj.conf b/prj.conf
+index 4928b46..1bb93e4 100644
+--- a/prj.conf
++++ b/prj.conf
+@@ -64 +64 @@ CONFIG_UART_CONSOLE=y
+-CONFIG_USB_DEVICE_STACK_NEXT=y
++CONFIG_USB_DEVICE_STACK_NEXT=n
+@@ -66 +66 @@ CONFIG_USB_DEVICE_STACK_NEXT=y
+-CONFIG_USBD_CDC_ACM_CLASS=y
++CONFIG_USBD_CDC_ACM_CLASS=n
+@@ -68 +68 @@ CONFIG_USBD_CDC_ACM_CLASS=y
+-CONFIG_CDC_ACM_SERIAL_ENABLE_AT_BOOT=y
++CONFIG_CDC_ACM_SERIAL_ENABLE_AT_BOOT=n
+@@ -70 +70 @@ CONFIG_CDC_ACM_SERIAL_ENABLE_AT_BOOT=y
+-CONFIG_CDC_ACM_SERIAL_INITIALIZE_AT_BOOT=y
++CONFIG_CDC_ACM_SERIAL_INITIALIZE_AT_BOOT=n
+diff --git a/settings.ini b/settings.ini
+index 395bfdb..74454dd 100644
+--- a/settings.ini
++++ b/settings.ini
+@@ -9 +9 @@ default_cmake_options:  FPRIME_ENABLE_FRAMEWORK_UTS=OFF
+-                        BOARD=teensy41
++                        BOARD=nucleo_h743zi
+diff --git a/west.yml b/west.yml
+index 7d256b6..b47e1a8 100644
+--- a/west.yml
++++ b/west.yml
+@@ -65,0 +66,6 @@ manifest:
++    - name: hal_stm32
++      revision: 286dd285b5bb4fddafdfff27b5405264e5a61bfe
++      path: lib/zephyr-workspace/modules/hal/stm32
++      groups:
++        - hal
++

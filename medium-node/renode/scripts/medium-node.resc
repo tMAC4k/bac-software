@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+
+using sysbus
+
+$bin ?= @medium-node/.workspace/fprime-zephyr-reference/build-fprime-automatic-zephyr/zephyr/zephyr.elf
+
+mach create "medium"
+include @platforms/boards/nucleo_h753zi.repl
+machine LoadPlatformDescription @medium-node/renode/platforms/stm32h7_pwr.repl
+
+showAnalyzer sysbus.usart3
+sysbus LoadELF $bin
+cpu PerformanceInMips 480
+
+echo "=== BAC medium node: F Prime on Zephyr/STM32H743 ==="
+echo "Firmware: $bin"
+echo "Console/GDS transport: USART3"
+echo "Enter 'start' to begin the simulation."

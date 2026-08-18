@@ -1,0 +1,8 @@
+// Zephyr's STM32H7 startup enables backup-domain access and waits for the
+// PWR CR1 DBP bit to read back. Renode 1.16.1 does not model this register
+// bank, so retain its writes in a small mapped-memory peripheral.
+pwr: Memory.MappedMemory @ sysbus 0x58024800
+    size: 0x400
+    init:
+        // D3CR.VOSRDY is set after reset on the emulated platform.
+        WriteDoubleWord 0x18 0x2000

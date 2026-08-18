@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+
+include @medium-node/renode/scripts/medium-node.resc
+
+# Expose the emulated STM32 USART as a stable host-side serial device.  F Prime
+# GDS opens this link with pyserial just as it would open /dev/ttyACM0 for a
+# physical board.
+emulation CreateUartPtyTerminal "gds_uart" "/tmp/bac-medium-uart" true
+connector Connect sysbus.usart3 gds_uart
+
+echo "GDS UART: /tmp/bac-medium-uart"

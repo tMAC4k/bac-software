@@ -18,7 +18,8 @@ This is a monorepo containing all spacecraft software, organized around the
 node classes of the BAC architecture. Each top-level directory is a node
 class (or the glue between them), so the mental model from the videos carries
 straight over to the code. Each node class has its own build system:
-West/Zephyr for the small nodes, CMake/F Prime plus Yocto for the large node.
+West/Zephyr for the small nodes, F Prime/Zephyr for the medium-node proof of
+concept, and CMake/F Prime plus Yocto for the large node.
 
 ```
 bac-software/
@@ -37,6 +38,11 @@ bac-software/
 │   │   └── meta-bac/    Machine config, kernel config, recipes
 │   └── docs/            SBC-specific documentation
 │
+├── medium-node/         Isolated F Prime + Zephyr MCU simulation
+│   ├── renode/          STM32H743 platform shim, launch script, smoke test
+│   ├── patches/         Pinned reference-project adaptation
+│   └── tools/           Setup, build, run, and test commands
+│
 ├── shared/              The inter-node contract (MCU ↔ SBC)
 │   └── include/bac/     CSP port numbers, node IDs, message structs
 │
@@ -54,11 +60,12 @@ exist in code today each map to one top-level directory:
 | Node class | Role today | Hardware | OS / framework | Build system | Directory |
 |------------|-----------|----------|----------------|--------------|-----------|
 | Small node | EPS (more MCU nodes planned) | STM32F405 | Zephyr RTOS, custom app | West + CMake | `small-node/` |
-| Medium node | none yet (future class) | TBD | Zephyr + F Prime | TBD | created when real code exists |
+| Medium node | isolated framework proof of concept | STM32H743 (Renode) | Zephyr + F Prime | West + CMake | `medium-node/` |
 | Large node | SBC, the Dev Kit OBC | Raspberry Pi CM5 | Yocto Linux + NASA F Prime | Yocto + CMake | `large-node/` |
 
-Medium nodes (higher-end MCUs running F Prime on Zephyr) are a future
-direction; the directory will appear when the first one does.
+The medium-node directory currently proves that F Prime can initialize and
+run on a higher-end STM32 under Zephyr in Renode. CSP/CAN and mission-specific
+components remain future work.
 
 The node classes are kept in one repository because:
 
@@ -67,9 +74,9 @@ The node classes are kept in one repository because:
    A single source of truth prevents ID drift between MCU and SBC firmware.
 2. **Atomic changes** — a protocol change that touches both MCU and SBC lands
    in one commit / one PR, so the two sides never go out of sync.
-3. **Independent builds** — West/Zephyr only touches `small-node/` and its
-   dependencies; F Prime/Yocto only touches `large-node/`. Neither build system interferes
-   with the other.
+3. **Independent builds** — each node class has its own workspace and build
+   output. Small-node Zephyr, medium-node F Prime/Zephyr, and large-node
+   F Prime/Yocto dependencies do not interfere with one another.
 
 ### [small-node/](small-node/)
 MCU firmware running Zephyr RTOS on STM32F405. Communicates over CAN 2.0B
@@ -80,6 +87,12 @@ BQ25306 charger control, NOMINAL/SAFE mode with autonomous FDIR recovery,
 telecommands and parameter read, RTC time distribution, housekeeping,
 external watchdog kick, and a bench interface (Zephyr shell plus CSP-over-UART)
 for operating the board without CAN.
+
+### [medium-node/](medium-node/)
+An isolated F Prime-on-Zephyr proof of concept targeting an STM32H743 in
+Renode. It pins the upstream F Prime Zephyr reference, initializes a real F
+Prime topology, and includes reproducible setup/build/run scripts plus an
+automated boot test. CSP/CAN integration is the next planned increment.
 
 ### [large-node/](large-node/)
 SBC software running NASA F Prime (v4.1.1) on a minimal Yocto Linux image for
