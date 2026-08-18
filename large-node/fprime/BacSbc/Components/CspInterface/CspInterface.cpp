@@ -41,14 +41,23 @@ void CspInterface ::configure(const char* canInterface) {
     csp_init();
 
     // Open the SocketCAN interface
+    csp_iface_t* canIface = nullptr;
     int error = csp_can_socketcan_open_and_add_interface(canInterface, CSP_IF_CAN_DEFAULT_NAME, BAC_NODE_SBC,
                                                          500000,  // 500 kbps — matches MCU CAN configuration
                                                          true,    // promiscuous for bus monitoring
-                                                         nullptr);
+                                                         &canIface);
     if (error != CSP_ERR_NONE) {
         this->log_WARNING_HI_TRANSPORT_ERROR(Fw::String("Failed to open SocketCAN interface"));
         return;
     }
+    if (canIface == nullptr) {
+        this->log_WARNING_HI_TRANSPORT_ERROR(Fw::String("SocketCAN returned no CSP interface"));
+        return;
+    }
+
+    // Adding an interface does not add a route. Mark this single flight CAN
+    // interface as the default so locally generated traffic reaches the MCUs.
+    canIface->is_default = 1;
 
     m_cspInitialized = true;
     m_running = true;
@@ -173,6 +182,9 @@ Roci::CspStatus CspInterface ::cspTransact_handler(FwIndexType portNum,
                                                    Fw::Buffer& txPayload,
                                                    Fw::Buffer& rxPayload) {
 #ifdef BAC_HAS_LIBCSP
+    // Fw::Buffer carries its writable capacity in size. Preserve it before
+    // clearing the logical response length for the caller.
+    const U32 rxCapacity = static_cast<U32>(rxPayload.getSize());
     rxPayload.setSize(0);
     if (!m_cspInitialized) {
         return CspStatus::CSP_ERROR;
@@ -203,8 +215,7 @@ Roci::CspStatus CspInterface ::cspTransact_handler(FwIndexType portNum,
         return CspStatus::CSP_ERROR;
     }
 
-    const U32 capacity = static_cast<U32>(rxPayload.getSize());
-    const U32 len = (reply->length < capacity) ? reply->length : capacity;
+    const U32 len = (reply->length < rxCapacity) ? reply->length : rxCapacity;
     std::memcpy(rxPayload.getData(), reply->data, len);
     rxPayload.setSize(len);
     csp_buffer_free(reply);
