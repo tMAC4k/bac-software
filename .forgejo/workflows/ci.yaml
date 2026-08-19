@@ -88,22 +88,57 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        board:
-          - micromod_stm32f405
-          - stm32f405_core
-        overlay:
-          - node_a.conf
-          - node_b.conf
-          - weact_t2_server.conf
-          - weact_t2_client.conf
-          - weact_test.conf
-        # NOTE: the T3-T5 WeAct hardware-test stages (weact_t3/t4/t5_*) and the
-        # EPS board overlays (eps_node, eps_t4) are intentionally NOT built in CI:
-        # their firmware does not build yet (refs #22, #28), so they would keep
-        # main red. (continue-on-error does not help here: Forgejo Actions still
-        # reports a failed status per job, which fails the combined commit status.)
-        # Re-add an overlay here, and the EPS board via `include`, once it builds
-        # reliably.
+        # Keep the valid board/overlay combinations explicit. This avoids an
+        # accidental Cartesian product when board-specific roles are added.
+        include:
+          - board: micromod_stm32f405
+            overlay: node_a.conf
+          - board: micromod_stm32f405
+            overlay: node_b.conf
+          - board: micromod_stm32f405
+            overlay: weact_t2_server.conf
+          - board: micromod_stm32f405
+            overlay: weact_t2_client.conf
+          - board: micromod_stm32f405
+            overlay: weact_t3_a.conf
+          - board: micromod_stm32f405
+            overlay: weact_t3_b.conf
+          - board: micromod_stm32f405
+            overlay: weact_t4_server.conf
+          - board: micromod_stm32f405
+            overlay: weact_t4_client.conf
+          - board: micromod_stm32f405
+            overlay: weact_t5_a.conf
+          - board: micromod_stm32f405
+            overlay: weact_t5_b.conf
+          - board: micromod_stm32f405
+            overlay: weact_test.conf
+          - board: stm32f405_core
+            overlay: node_a.conf
+          - board: stm32f405_core
+            overlay: node_b.conf
+          - board: stm32f405_core
+            overlay: weact_t2_server.conf
+          - board: stm32f405_core
+            overlay: weact_t2_client.conf
+          - board: stm32f405_core
+            overlay: weact_t3_a.conf
+          - board: stm32f405_core
+            overlay: weact_t3_b.conf
+          - board: stm32f405_core
+            overlay: weact_t4_server.conf
+          - board: stm32f405_core
+            overlay: weact_t4_client.conf
+          - board: stm32f405_core
+            overlay: weact_t5_a.conf
+          - board: stm32f405_core
+            overlay: weact_t5_b.conf
+          - board: stm32f405_core
+            overlay: weact_test.conf
+          - board: eps_stm32f405
+            overlay: eps_node.conf
+          - board: eps_stm32f405
+            overlay: eps_t4.conf
 
     steps:
       - name: Checkout
