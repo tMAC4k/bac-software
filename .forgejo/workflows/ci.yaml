@@ -139,6 +139,8 @@ jobs:
             overlay: eps_node.conf
           - board: eps_stm32f405
             overlay: eps_t4.conf
+          - board: eps_stm32f405
+            overlay: "eps_node.conf;eps_bench.conf"
 
     steps:
       - name: Checkout
@@ -165,7 +167,7 @@ jobs:
           ZEPHYR_BASE="${WEST_CACHE}/zephyr" \
           uv run west -z "${WEST_CACHE}/zephyr" build -b ${{ matrix.board }} \
             small-node/app --pristine \
-            -- -DOVERLAY_CONFIG=${{ matrix.overlay }} \
+            -- -DOVERLAY_CONFIG="${{ matrix.overlay }}" \
             -DEXTRA_CFLAGS="-Wno-conversion -Wno-sign-conversion"
 
   static_analysis:
