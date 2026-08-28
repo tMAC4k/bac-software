@@ -11,9 +11,9 @@
 ####
 
 # ----------------------------------------------------------------------
-# libcsp (CSP v2) — aarch64 (CM5) target build only. Native (x86) builds stay
-# in stub mode (BAC_HAS_LIBCSP undefined). Gated on the target processor (set
-# by the aarch64-linux toolchain), not on the compiler path.
+# libcsp (CSP v2) — always enabled for the aarch64 CM5 target and optionally
+# enabled for native Linux system simulation. Native builds otherwise stay in
+# stub mode (BAC_HAS_LIBCSP undefined).
 #
 # Built from source with our toolchain via add_subdirectory (F Prime "integrate
 # external libraries", Approach 1). The source is a West module, not vendored;
@@ -22,7 +22,18 @@
 # See large-node/fprime/README.md, "Building for the CM5".
 # ----------------------------------------------------------------------
 set(CSPINTERFACE_DEPENDS "")
+option(BAC_ENABLE_NATIVE_LIBCSP
+    "Enable libcsp/SocketCAN in native Linux BacSbc builds"
+    OFF
+)
+set(BAC_CSP_TRANSPORT_ENABLED OFF)
 if(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
+    set(BAC_CSP_TRANSPORT_ENABLED ON)
+elseif(BAC_ENABLE_NATIVE_LIBCSP AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set(BAC_CSP_TRANSPORT_ENABLED ON)
+endif()
+
+if(BAC_CSP_TRANSPORT_ENABLED)
     set(BAC_LIBCSP_SRC "${FPRIME_PROJECT_ROOT}/../../modules/lib/libcsp")
     if(NOT EXISTS "${BAC_LIBCSP_SRC}/CMakeLists.txt")
         message(FATAL_ERROR
@@ -67,9 +78,9 @@ register_fprime_library(${CSPINTERFACE_REGISTER_ARGS})
 target_include_directories(${FPRIME_CURRENT_MODULE} PUBLIC "${FPRIME_PROJECT_ROOT}/../../shared/include")
 
 # ----------------------------------------------------------------------
-# Wire libcsp and the SocketCAN driver into CspInterface (aarch64 only).
+# Wire libcsp and the SocketCAN driver into CspInterface.
 # ----------------------------------------------------------------------
-if(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
+if(BAC_CSP_TRANSPORT_ENABLED)
     target_compile_definitions(${FPRIME_CURRENT_MODULE} PRIVATE BAC_HAS_LIBCSP)
 
     # libcsp only compiles its SocketCAN driver when pkg-config finds
